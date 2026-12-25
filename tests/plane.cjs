@@ -14,6 +14,8 @@ near(slope(wing(400, 0, 60, 1)), 2 * Math.PI, 0.1, 'endless wing, 2 pi');
 const all = new P.Lattice(P.panels()), go = (c) => all.solve({ ...still, ...c }), show = (n, f) => console.log(n, Object.entries(f).map(([k, v]) => `${k} ${v.toFixed(4)}`).join('  '));
 const a = go({}), b = go({ angle: 4 }), ail = go({ ailerons: 10 }), ele = go({ elevator: 10 }), rud = go({ rudder: 10 }); show('level', a); show('4 deg', b); show('ailerons', ail); show('elevator', ele); show('rudder', rud);
 assert(b.lift > a.lift + 0.3 && b.pitch < a.pitch, 'not stable'); assert(Math.abs(a.roll) + Math.abs(a.yaw) + Math.abs(a.side) < 1e-9, 'lopsided');
-assert(ail.roll > 0.02 && Math.abs(ail.lift - a.lift) < 0.01 && ele.pitch < a.pitch - 0.1 && ele.lift > a.lift && rud.yaw > 0.01);
+/* Ailerons change lift only through the square of their angle: the same for left and right, four times as much for twice the angle, while roll simply reverses. */
+{ const other = go({ ailerons: -10 }), twice = go({ ailerons: 20 }), grown = (twice.lift - a.lift) / (ail.lift - a.lift); assert(Math.abs(other.lift - ail.lift) < 1e-9 && Math.abs(other.roll + ail.roll) < 1e-9, 'left and right differ'); near(grown, 4, 0.4, 'lift change for twice the aileron'); }
+assert(ail.roll > 0.02 && ele.pitch < a.pitch - 0.1 && ele.lift > a.lift && rud.yaw > 0.01);
 assert(go({ angle: 4, ailerons: 10 }).yaw < 0, 'adverse yaw missing'); console.log('ok steering: ailerons roll right and drag the nose left, elevator down pitches down, rudder swings right');
 const t = performance.now(); go({ angle: 3 }); console.log('plane ok', all.panels.length, 'panels', (performance.now() - t).toFixed(0), 'ms');
