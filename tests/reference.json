@@ -1,0 +1,14 @@
+{
+  "source": "Read from the chart of an ordinary demo run of digitaldynamics.studio, Airfoil Aerodynamics - Flaps, 26 Dec 2026",
+  "steady": [
+    { "angle": 0, "flap": 0, "lift": 0.572, "drag": 0.033 },
+    { "angle": 12, "flap": 0, "lift": 3.32, "drag": 0.122 },
+    { "angle": 0, "flap": 20, "lift": 3.28, "drag": 0.0954 }
+  ],
+  "stalled": [
+    { "angle": 25, "flap": 0, "lift": [4.1, 6.3], "drag": [0.7, 3.0] },
+    { "angle": 40, "flap": 0, "lift": [3.0, 8.5], "drag": [2.9, 6.3] },
+    { "angle": -12, "flap": 0, "lift": [-4.0, -0.7], "drag": [0.1, 1.05] }
+  ],
+  "tolerance": { "lift": 0.1, "drag": 0.25 }
+}
