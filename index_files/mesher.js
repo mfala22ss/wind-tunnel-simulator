@@ -163,10 +163,10 @@ Tunnel.part(function (Tunnel) {
   const BOX = { left: -10, right: 30, bottom: -10, top: 10 };
   Tunnel.BOX = BOX;
   /* Fine near the noses, tails and slot, medium around the wing and in the wake, coarse far away. */
-  Tunnel.wingMesh = function (flapDegrees, detail = 1) {
+  Tunnel.wingMesh = function (flapDegrees, detail = 1, noseSize = 0.012) {
     const bodies = Tunnel.wing(flapDegrees), [main, flap] = bodies;
     const nose = [-2.5, 0], flapNose = flap.points.reduce((a, b) => (b[0] < a[0] ? b : a)), tail = flap.corners[0];
-    const marks = [[nose, 0.025], [main.corners[0], 0.012], [main.corners[1], 0.012], [flapNose, 0.014], [tail, 0.014]];
+    const marks = [[nose, noseSize], [main.corners[0], 0.012], [main.corners[1], 0.012], [flapNose, 0.014], [tail, 0.014]];
     const other = (list, x, y) => { let d = Infinity; for (let i = 0; i < list.length; i += 3) d = Math.min(d, (list[i][0] - x) ** 2 + (list[i][1] - y) ** 2); return Math.sqrt(d); };
     const bodySize = (x, y) => {
       let h = 0.045; for (const [p, s] of marks) h = Math.min(h, s + 0.1 * Math.hypot(p[0] - x, p[1] - y));

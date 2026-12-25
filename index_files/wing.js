@@ -52,7 +52,7 @@ Tunnel.part(function (Tunnel) {
     const a = (degrees * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), x = point[0] - about[0], y = point[1] - about[1];
     return [about[0] + c * x + s * y, about[1] - s * x + c * y];
   };
-  Tunnel.CHORD = CHORD;
+  Tunnel.CHORD = CHORD; Tunnel.PIVOT = PIVOT;
   Tunnel.wing = function (flapDegrees) {
     const flap = flapOutline(), move = (p) => Tunnel.turn(p, flapDegrees, PIVOT);
     return [mainOutline(), { points: flap.points.map(move), corners: flap.corners.map(move) }];

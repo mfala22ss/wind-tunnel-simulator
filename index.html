@@ -4,58 +4,82 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Smoke Tunnel</title>
-<meta name="claude:search" content="An interactive wind tunnel that solves airflow live on the graphics card. Pitch a wing, lower its flap, spin a cylinder or space two cylinders apart, and watch smoke lines, vorticity, pressure, speed and lift and drag traces respond. Green enamel control room look. A computational fluid dynamics (CFD) teaching simulator.">
-<meta name="description" content="A wind tunnel in your browser. Pitch a wing, spin a cylinder, and watch the air and the forces respond.">
+<meta name="claude:search" content="A live wind tunnel for a wing with a slotted flap. Tilt the wing, lower the flap and watch arrows, swirl colours, pressure, streaklines and the lift and drag chart respond. Full-screen pale grey air with a white wing, teal labels and a rainbow colour bar. A computational fluid dynamics (CFD) airfoil simulator.">
+<meta name="description" content="A live wind tunnel: tilt a wing, lower its flap and watch the air, the lift and the drag respond.">
 <link rel="stylesheet" href="index_files/fonts/fonts.css">
 <link rel="stylesheet" href="index_files/style.css">
 </head>
 <body>
-<header class="lintel">
-  <h1>Smoke Tunnel</h1>
-  <nav class="models" aria-label="Models"><span class="models-plate" aria-hidden="true"></span></nav>
-  <div class="lintel-end">
-    <button type="button" class="plain" id="lesson-toggle" aria-expanded="false" aria-controls="lesson">What to look for</button>
-    <button type="button" class="plain" id="lights" aria-pressed="false">Lights down</button>
-  </div>
-</header>
+<main>
+  <canvas id="air" role="img" aria-label="Air flowing from left to right around a wing with a flap"></canvas>
+  <canvas id="wing" aria-hidden="true"></canvas>
 
-<main class="room">
-  <section class="console" aria-label="Controls">
-    <div class="fan">
-      <button type="button" id="run" class="push push-run">Pause</button>
-      <button type="button" id="restart" class="push">Restart</button>
+  <header>
+    <p class="brand">Smoke Tunnel</p>
+    <h1>Wing with a slotted flap</h1>
+    <button type="button" class="text" id="learn" aria-expanded="false" aria-controls="lesson">Learn more
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7v.5"/></svg></button>
+  </header>
+
+  <section class="controls" aria-label="Wing">
+    <div class="dial">
+      <label for="angle">Angle of attack</label><output id="angle-now" for="angle">0</output>
+      <input type="range" id="angle" min="-46" max="46" step="1" value="0">
+      <span class="ends" aria-hidden="true"><span>−46 min</span><span>46 max</span></span>
     </div>
-    <div id="dials" class="dials"></div>
-    <fieldset class="choices" id="fields"><legend>Colour the air by</legend></fieldset>
-    <fieldset class="choices" id="overlays"><legend>Add to the air</legend></fieldset>
-    <label class="switch switch-wide"><input type="checkbox" id="fine" role="switch"><span class="lever" aria-hidden="true"></span><span>Fine grid<small>Sharper and slower. Restarts the flow.</small></span></label>
+    <div class="dial">
+      <label for="flap">Flap angle</label><output id="flap-now" for="flap">0</output>
+      <input type="range" id="flap" class="ticked" min="0" max="40" step="2.5" value="0">
+      <span class="ends" aria-hidden="true"><span>0 min</span><span>40 max</span></span>
+    </div>
+    <label class="switch"><span>High resolution</span><input type="checkbox" role="switch" id="fine"><i aria-hidden="true"></i></label>
   </section>
 
-  <section class="window" id="window" aria-label="Test section">
-    <canvas id="air" role="img" aria-label="Air flowing from left to right around the model"></canvas>
-    <canvas id="overlay" aria-hidden="true"></canvas>
-    <p class="hint" id="hint"></p>
-    <figure class="scale" id="scale" hidden><figcaption id="scale-name"></figcaption><div class="scale-body"><div class="scale-bar" id="scale-bar"></div><ol id="scale-ticks"></ol></div></figure>
-    <p class="probe" id="probe"></p>
-    <div class="fault" id="fault" role="alert" hidden></div>
+  <section class="display" aria-labelledby="display-title">
+    <h2 id="display-title">Display</h2>
+    <div id="layers"></div>
   </section>
 
-  <section class="recorder" aria-label="Force recorder">
-    <div class="readouts" id="readouts"></div>
-    <div class="strip"><canvas id="chart" role="img" aria-label="Recent force history"></canvas></div>
-  </section>
+  <figure class="scale" id="scale"><figcaption id="scale-name">Vorticity</figcaption><div class="bar" id="scale-bar"></div><ol id="scale-ticks"></ol></figure>
 
-  <aside class="lesson" id="lesson" aria-label="What to look for" hidden><div class="lesson-page" id="lesson-page"></div></aside>
+  <div class="run">
+    <button type="button" id="reset" aria-label="Start the flow again" title="Start the flow again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5V8.5H9"/></svg></button>
+    <button type="button" id="run" aria-label="Pause" title="Pause"><span aria-hidden="true"></span></button>
+  </div>
+
+  <figure class="chart">
+    <canvas id="chart" role="img" aria-label="Lift and drag over the last 800 steps"></canvas>
+    <figcaption><span class="lift">Lift</span><span class="drag">Drag</span></figcaption>
+    <p class="hidden" id="spoken" aria-live="polite"></p>
+  </figure>
+
+  <p class="notice" id="notice" role="status" hidden></p>
+
+  <aside id="lesson" aria-label="Learn more" hidden>
+    <button type="button" class="text" id="lesson-close">Close</button>
+    <h2>How a wing holds itself up</h2>
+    <p>Air comes in from the left. The wing bends it downward, and the push back is lift. The part of the push that points along the wind is drag.</p>
+    <h3>Try these</h3>
+    <div id="lessons"></div>
+    <h3>What the colours mean</h3>
+    <p>Vorticity is how fast the air is spinning. Red spins anticlockwise and blue clockwise. Most of it is born in the thin layer that rubs along the wing. Pressure is measured against the still tunnel: red pushes, blue pulls.</p>
+    <h3>What the numbers mean</h3>
+    <p>The wing is 5 units long in wind of speed 1 and density 1, at a Reynolds number of 500,000. Lift and drag are forces per unit of span on the wing and flap together. Divide by 2.5 for the usual coefficients.</p>
+    <h3>How far to trust it</h3>
+    <p>The page solves the flow equations on about 6,000 mesh points while you watch. The method was checked on a standard cylinder test, where it lands within about 2% of published results. Turbulence and wall friction are modelled, not resolved, and real stall is three-dimensional. Use it to build intuition, not to design an aircraft.</p>
+  </aside>
 </main>
-
 <script src="index_files/motion.js"></script>
-<script src="index_files/geometry.js"></script>
-<script src="index_files/shaders.js"></script>
-<script src="index_files/solver.js"></script>
-<script src="index_files/experiments.js"></script>
+<script src="index_files/wing.js"></script>
+<script src="index_files/mesher.js"></script>
+<script src="index_files/linear.js"></script>
+<script src="index_files/flow.js"></script>
+<script src="index_files/locate.js"></script>
+<script src="index_files/engine.js"></script>
+<script src="index_files/view.js"></script>
 <script src="index_files/tracers.js"></script>
-<script src="index_files/recorder.js"></script>
-<script src="index_files/panel.js"></script>
+<script src="index_files/chart.js"></script>
+<script src="index_files/controls.js"></script>
 <script src="index_files/app.js"></script>
 </body>
 </html>

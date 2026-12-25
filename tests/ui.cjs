@@ -1,28 +1,51 @@
-/* node tests/ui.cjs <shotDir> : drives the page offline from file:// and checks behaviour. */
-const path=require('path');const {chromium}=require(process.env.PW||'playwright-core');const dir=process.argv[2]||'.';
-const bad=[];const check=(n,ok,x='')=>{console.log(ok?'ok  ':'FAIL',n,x);if(!ok)bad.push(n)};
-const url='file://'+path.join(__dirname,'../index.html');
-(async()=>{const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
-const open=async(o,hash='')=>{const c=await b.newContext({offline:true,...o});const p=await c.newPage();p.errs=[];p.setDefaultTimeout(5000);
- p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(['error','warning'].includes(m.type()))p.errs.push(m.text().slice(0,160))});await p.goto(url+hash);return p};
-const st=(p)=>p.evaluate(()=>{const s=Tunnel.state;return{steps:s.solver.steps,max:s.maxSteps,a:{...s.actual},t:{...s.target},x:s.experiment.id,W:s.solver.width,now:s.recorder.v.map(v=>v.at(-1))}});
-const p=await open({viewport:{width:1440,height:900}});
-check('motion loaded',await p.evaluate(()=>typeof Motion.animate==='function'));
-check('fonts loaded offline',await p.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('600 20px "Saira Condensed"')&&document.fonts.check('14px B612')&&[...document.fonts].some(f=>f.status==='loaded')}));
-await p.waitForTimeout(5000);let s=await st(p);check('flow advances',s.steps>5000,JSON.stringify(s));await p.screenshot({path:dir+'/u1.png'});
-const mv=await p.evaluate(()=>new Promise(done=>{const a=Tunnel.state.tracers.arrows,out=[];let q=a.map(p=>p.x),n=0;requestAnimationFrame(function f(){const d=a.map((p,i)=>p.x-q[i]).filter(v=>v>0).sort((x,y)=>x-y);out.push(d[d.length>>1]||0);q=a.map(p=>p.x);if(++n<90)requestAnimationFrame(f);else done(out.slice(1))})}));
-const mean=mv.reduce((a,b)=>a+b)/mv.length;check('arrows on and moving evenly every frame',await p.getByLabel('Arrows').isChecked()&&Math.min(...mv)>mean*.6&&Math.max(...mv)<mean*1.4,[Math.min(...mv),mean,Math.max(...mv)].map(v=>v.toFixed(2)).join(' '));
-await p.locator('#run').click();const x=await st(p);await p.waitForTimeout(300);check('pause holds',(await st(p)).steps===x.steps);await p.locator('#run').click();
-await p.locator('#dial-angle').focus();for(let i=0;i<4;i++)await p.keyboard.press('ArrowRight');check('keyboard moves dial',(await st(p)).t.angle===10);
-const pt=await p.evaluate(()=>{const s=Tunnel.state,r=document.getElementById('overlay').getBoundingClientRect();return[r.left+(290-s.view.x)*s.px,r.top+r.height-(190-s.view.y)*s.px]});
-await p.mouse.move(...pt);await p.mouse.down();await p.mouse.move(pt[0]-5,pt[1]+30,{steps:4});await p.mouse.up();s=await st(p);check('drag pitches wing',s.t.angle>14,s.t.angle);
-await p.locator('#lesson-toggle').click();await p.getByText('Lower the flap to 30°').click();await p.waitForTimeout(2500);s=await st(p);check('trial sets dials',s.a.flap===30&&s.a.angle===0,JSON.stringify(s.a));
-check('field follows trial',await p.locator('input[value=pressure]').isChecked());await p.screenshot({path:dir+'/u2.png'});await p.locator('#lesson-toggle').click();await p.waitForTimeout(900);check('lesson closes',await p.locator('#lesson').isHidden());
-await p.getByRole('button',{name:'Cylinder'}).click();await p.getByText('Yarn tufts').click();await p.waitForTimeout(6000);await p.screenshot({path:dir+'/u3.png'});check('no false rhythm early',!/1\.\d/.test(await p.locator('.rhythm').innerText()));s=await st(p);check('cylinder runs',s.x==='cylinder'&&s.now.every(Number.isFinite),JSON.stringify(s.now));
-await p.getByText('Fine grid').click();await p.waitForTimeout(1500);s=await st(p);check('fine grid',s.W===1152&&s.steps>300,s.steps);
-await p.getByText('Fine grid').click();await p.locator('#lights').click();await p.getByRole('button',{name:'Drafting pair'}).click();await p.getByText('Speed',{exact:true}).click();await p.getByText('Solver grid').click();await p.waitForTimeout(3500);await p.screenshot({path:dir+'/u4.png'});
-check('no errors',p.errs.length===0,[...new Set(p.errs)].slice(0,4).join(' | ')+' n='+p.errs.length);
-const m=await open({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true},'#cylinder');await m.waitForTimeout(3500);await m.screenshot({path:dir+'/u5.png',fullPage:true});
-check('no sideways scroll on phone',await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-const r=await open({viewport:{width:1280,height:720},reducedMotion:'reduce'});await r.waitForTimeout(500);check('reduced motion starts paused',(await st(r)).steps<3&&await r.locator('#run').innerText()==='Run');check('reduced: no errors',!r.errs.length,r.errs[0]);
-await b.close();process.exit(bad.length?1:0)})().catch(e=>{console.error(e.message);process.exit(1)});
+/* Opens the real page from disk, offline, and uses it. node tests/ui.cjs <part> [screenshot folder]
+   Parts: motion, use, small, blocked. Run one at a time: they share one graphics card. */
+const { chromium } = require(process.env.PW), path = require('path'), assert = require('assert');
+const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
+const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);
+const until = async (p, test, limit, what) => { const end = Date.now() + limit; let s; do { s = await peek(p); if (test(s)) return s; await p.waitForTimeout(60); } while (Date.now() < end); throw new Error('waited too long for ' + what + ' ' + JSON.stringify({ ...s, arrows: 0 })); };
+const parts = {
+  async motion(open) {
+    const p = await open(); await until(p, (s) => s.step > 60, 9000, 'first steps');
+    const run = () => p.evaluate(() => new Promise((done) => { /* how far the same arrows move in each frame, against the time the frame took */
+      const rates = [], times = []; let before = Tunnel.peek(), t0 = performance.now(), n = 0, matched = Infinity;
+      requestAnimationFrame(function tick() { const now = Tunnel.peek(), t = performance.now(); let sum = 0, count = 0;
+        now.arrows.forEach((a, i) => { const b = before.arrows[i]; if (a && b && Math.abs(a[0] - b[0]) < 0.3 && a[0] < -2) { sum += a[0] - b[0]; count++; } }); matched = Math.min(matched, count);
+        const steps = now.step + now.clock - before.step - before.clock; rates.push(count ? sum / count : 0); times.push([t - t0, steps]); before = now; t0 = t; if (++n < 240) requestAnimationFrame(tick); else done({ rates: rates.slice(5), times: times.slice(5), matched }); }); }));
+    const { rates, times, matched } = await run(), frozen = rates.filter((r) => r < 1e-4).length, ms = times.map((t) => t[0]).sort((a, b) => a - b), steps = times.reduce((s, t) => s + t[1], 0), wall = times.reduce((s, t) => s + t[0], 0) / 1000;
+    assert(matched > 50, 'only ' + matched + ' arrows followed'); assert.equal(frozen, 0, frozen + ' frozen frames'); say('arrows move in every frame', `${rates.length} frames, 0 frozen, at least ${matched} arrows followed`);
+    assert(ms[Math.floor(ms.length * 0.95)] < 22, 'slow frames'); say('frame time', `median ${ms[ms.length >> 1].toFixed(1)} ms, 95% under ${ms[Math.floor(ms.length * 0.95)].toFixed(1)} ms`);
+    assert(steps / wall > 28, 'plays at ' + steps / wall); say('playback', `${(steps / wall).toFixed(1)} steps per second`);
+    /* while the wing turns and the flap moves the picture must keep going */
+    await p.locator('#angle').fill('18'); await p.locator('#flap').fill('20'); const busy = await run(), stuck = busy.times.filter((t) => t[1] < 1e-6).length; assert(stuck < 24, stuck + ' stuck frames while turning'); say('while turning and lowering the flap', `${stuck} of ${busy.times.length} frames waited for the solver`);
+    const s = await until(p, (q) => q.angle === 18 && q.flap === 20, 9000, 'the wing to arrive'); say('arrives', `angle ${s.angle}, flap ${s.flap}`);
+  },
+  async use(open) {
+    const p = await open(); await until(p, (s) => s.step > 30, 9000, 'start');
+    await p.locator('#angle').focus(); for (let i = 0; i < 12; i++) await p.keyboard.press('ArrowRight');
+    const label = await p.locator('#angle-now').textContent(); assert.match(label, /^12( \(\d+\))?$/); say('angle by keyboard', label);
+    const s = await until(p, (q) => q.step > 330, 14000, 'settled lift'); assert(Math.abs(s.lift - 3.32) < 0.5 && Math.abs(s.drag - 0.122) < 0.03); say('12 degrees on the page', `lift ${s.lift.toFixed(2)}, drag ${s.drag.toFixed(3)}`);
+    const on = () => p.$$eval('#layers button', (b) => b.filter((x) => x.ariaPressed === 'true').map((x) => x.dataset.layer).join());
+    assert.equal(await on(), 'vorticity,arrows'); await p.click('[data-layer=pressure]'); await p.click('[data-layer=smoke]'); assert.equal(await on(), 'pressure,smoke'); assert.equal(await p.locator('#scale-name').textContent(), 'Pressure'); await p.click('[data-layer=mesh]'); await p.click('[data-layer=velocity]'); await p.waitForTimeout(500); if (shots) await p.screenshot({ path: shots + '/all.png' }); say('layers', await on());
+    for (const key of ['mesh', 'velocity', 'vorticity', 'arrows']) await p.click(`[data-layer=${key}]`);
+    await p.click('#run'); const a = await peek(p); await p.waitForTimeout(400); const b = await peek(p); assert.equal(a.step + a.clock, b.step + b.clock); assert.equal(await p.getAttribute('#run', 'aria-label'), 'Start'); await p.click('#run'); await until(p, (q) => q.step > b.step + 5, 3000, 'resume'); say('pause and start', 'ok');
+    await p.click('#learn'); await p.waitForTimeout(700); if (shots) await p.screenshot({ path: shots + '/learn.png' }); await p.click('[data-lesson="2"]'); await until(p, (q) => q.flap === 20 && q.angle === 0, 9000, 'lesson'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); assert(await p.locator('#lesson').isHidden()); say('lesson sets the wing', 'angle 0, flap 20');
+    await p.mouse.move(700, 450); await p.mouse.wheel(0, -900); await p.waitForTimeout(300); if (shots) await p.screenshot({ path: shots + '/zoom.png' }); await p.mouse.dblclick(700, 700);
+    await p.locator('.switch').click(); const fine = await until(p, (q) => q.nodes > 8000 && q.step > 40, 9000, 'high resolution'); say('high resolution', `${fine.nodes} points`);
+    await p.click('#reset'); await until(p, (q) => q.step < 25, 3000, 'reset'); say('reset', 'ok');
+  },
+  async small(open) {
+    const p = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }); await until(p, (s) => s.step > 90, 12000, 'phone start');
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390); const small = await p.$$eval('button', (b) => b.filter((x) => x.offsetParent && (x.offsetHeight < 43 || x.offsetWidth < 43)).map((x) => x.id || x.textContent)); assert.deepEqual(small, []); if (shots) await p.screenshot({ path: shots + '/phone.png' }); say('phone', 'fits, all buttons at least 43 px');
+    const q = await open({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } }); await until(q, (s) => s.waiting > 2, 9000, 'still page'); const s = await peek(q); assert.equal(s.running, false); if (shots) await q.screenshot({ path: shots + '/still.png' }); await q.click('#run'); await until(q, (t) => t.step > 10, 4000, 'start on request'); say('reduced motion', 'waits for Start');
+  },
+  async blocked(open) {
+    const p = await open({}, () => { window.Worker = function () { throw new Error('blocked'); }; }); const s = await until(p, (q) => q.step > 60, 15000, 'page without workers'); say('workers blocked', `still runs, step ${s.step}`);
+    const q = await open({}, () => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...r) { return t === 'webgl2' ? null : get.call(this, t, ...r); }; }, true); await q.waitForTimeout(300); assert.match(await q.locator('#notice').textContent(), /WebGL 2/); say('no WebGL', 'says so');
+  },
+};
+(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] }), faults = [];
+  const open = async (options = {}, before, expected) => { const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, offline: true, ...options }), p = await c.newPage(); if (before) await p.addInitScript(before); if (!expected) { p.on('console', (m) => ['error', 'warning'].includes(m.type()) && faults.push(m.text())); p.on('pageerror', (e) => faults.push(e.message)); } await p.goto(page_); return p; };
+  try { await parts[part](open); assert.deepEqual(faults, []); console.log(part + ' ok'); } catch (e) { console.log('FAIL', part, e.message, faults.slice(0, 3)); process.exitCode = 1; } finally { await browser.close(); }
+})();

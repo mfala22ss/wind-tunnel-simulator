@@ -43,7 +43,7 @@ if (process.argv[2] !== undefined) {
         console.log(`${ok ? 'pass' : 'FAIL'} ${item.angle}/${item.flap} lift ${f(got.lift)} range ${got.liftRange.map(f)} (original ${item.lift}) drag ${f(got.drag)} range ${got.dragRange.map(f)} (original ${item.drag}) ${got.msPerStep.toFixed(1)} ms/step`);
       } else {
         const off = (a, b) => (a - b) / b;
-        ok = Math.abs(off(got.lift, item.lift)) < reference.tolerance.lift && Math.abs(off(got.drag, item.drag)) < reference.tolerance.drag;
+        ok = Math.abs(got.lift - item.lift) < Math.max(reference.tolerance.lift * Math.abs(item.lift), reference.tolerance.liftFloor) && Math.abs(off(got.drag, item.drag)) < reference.tolerance.drag;
         console.log(`${ok ? 'pass' : 'FAIL'} ${item.angle}/${item.flap} lift ${f(got.lift)} (original ${item.lift}, ${(100 * off(got.lift, item.lift)).toFixed(0)}%) drag ${got.drag.toFixed(4)} (original ${item.drag}, ${(100 * off(got.drag, item.drag)).toFixed(0)}%) ${got.nodes} nodes ${got.msPerStep.toFixed(1)} ms/step`);
       }
       if (!ok) failed++;

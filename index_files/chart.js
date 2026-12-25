@@ -1,0 +1,42 @@
+/* Lift and drag against step number, drawn like a strip chart. */
+(function () {
+  const RED = '#e00000', BLUE = '#0050e0', SHOWN = 800;
+  const nice = (span) => { const base = 10 ** Math.floor(Math.log10(span)); return [1, 2, 2.5, 5, 10].find((k) => k * base >= span) * base; };
+  Tunnel.format = (v) => (Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 0.0995 ? v.toPrecision(3) : v.toFixed(4)).replace('-', '\u2212');
+  Tunnel.Chart = class {
+    constructor(canvas) { this.canvas = canvas; this.pen = canvas.getContext('2d'); this.clear(); }
+    clear() { this.lift = []; this.drag = []; this.top = 1; }
+    add(lift, drag) { this.lift.push(lift); this.drag.push(drag); }
+    draw() {
+      const { canvas, pen } = this, ratio = Math.min(2, window.devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight, total = this.lift.length;
+      if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
+      pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, w, h);
+      const from = Math.max(0, total - SHOWN), span = Math.max(100, Math.min(SHOWN, total)), plot = w - 22, X = (i) => ((i - from) / (span * 1.02)) * plot;
+      /* A sudden start or turn jolts the forces for a few steps. Those steps are drawn, running off the edge, but the scale follows the other 94%. */
+      const sizes = []; for (let i = from; i < total; i++) sizes.push(Math.max(Math.abs(this.lift[i]), Math.abs(this.drag[i]))); sizes.sort((p, q) => p - q);
+      const latest = total ? Math.max(Math.abs(this.lift[total - 1]), Math.abs(this.drag[total - 1])) : 0, peak = Math.max(0.05, sizes[Math.floor(0.94 * (sizes.length - 1))] || 0, total < 40 ? 0 : latest);
+      this.top += (peak * 1.18 - this.top) * 0.12; const Y = (v) => h / 2 - (v / this.top) * (h / 2);
+      /* The two live values, kept clear of each other and of the axis numbers. */
+      const now = (total ? [[this.lift[total - 1], RED], [this.drag[total - 1], BLUE]] : []).map(([v, colour]) => ({ v, colour, y: Math.max(9, Math.min(h - 9, Y(v))) }));
+      const gap = 18, [a, b] = now; if (total) { a.text = a.y - 6; b.text = b.y - 6; if (Math.abs(a.text - b.text) < gap) { const upper = a.y <= b.y ? a : b; (upper === a ? b : a).text = Math.max(upper.text + gap, 34); } }
+      pen.font = '11px "B612", sans-serif'; pen.lineWidth = 1; pen.strokeStyle = 'rgb(16 24 27 / .5)'; pen.fillStyle = '#3d484c'; pen.beginPath();
+      const every = nice(this.top / 2.6), steps = nice(span / 6), line = (a, b, c, d) => { pen.moveTo(a, b); pen.lineTo(c, d); };
+      for (let v = -Math.floor(this.top / every) * every; v <= this.top; v += every) { line(0, Math.round(Y(v)) + 0.5, w, Math.round(Y(v)) + 0.5); }
+      for (let i = Math.ceil(from / steps) * steps; i < from + span * 1.02; i += steps) line(Math.round(X(i)) + 0.5, 0, Math.round(X(i)) + 0.5, h);
+      pen.stroke(); pen.textAlign = 'right';
+      for (let v = -Math.floor(this.top / every) * every; v <= this.top; v += every) if (Math.abs(v) > every / 2 && h > 150 && now.every((q) => Math.abs(Y(v) + 9 - Math.max(16, Math.min(h - 6, q.text)) + 5) > 13)) pen.fillText(String(+v.toFixed(3)).replace('-', '\u2212'), w - 6, Y(v) + 13);
+      for (let i = Math.ceil(from / steps) * steps; i < from + span * 1.02; i += steps) if (i > from && X(i) < plot - 4) pen.fillText(String(i), X(i) - 4, h - 7);
+      pen.lineWidth = 2; pen.strokeStyle = '#10181b'; pen.beginPath(); line(0, h / 2, w, h / 2); pen.stroke(); if (!total) return;
+      pen.save(); pen.beginPath(); pen.rect(0, 0, plot, h); pen.clip();
+      for (const [list, colour, fill] of [[this.lift, RED, 'rgb(224 0 0 / .3)'], [this.drag, BLUE, 'rgb(0 80 224 / .3)']]) {
+        pen.beginPath(); for (let i = from; i < total; i++) pen.lineTo(X(i), Y(list[i])); pen.strokeStyle = colour; pen.lineWidth = 2; pen.stroke();
+        pen.lineTo(X(total - 1), h / 2); pen.lineTo(X(from), h / 2); pen.fillStyle = fill; pen.fill();
+      }
+      pen.restore();
+      for (const { v, colour, y, text } of now) {
+        pen.fillStyle = colour; pen.beginPath(); pen.moveTo(w - 10, y); pen.lineTo(w, y - 8); pen.lineTo(w, y + 8); pen.fill(); pen.beginPath(); pen.arc(X(total - 1), y, 3, 0, 7); pen.fill();
+        pen.font = '700 15px "B612", sans-serif'; const at = Math.max(16, Math.min(h - 6, text)); pen.lineWidth = 4; pen.strokeStyle = 'rgb(228 228 228 / .85)'; pen.strokeText(Tunnel.format(v), w - 14, at); pen.fillText(Tunnel.format(v), w - 14, at);
+      }
+    }
+  };
+})();

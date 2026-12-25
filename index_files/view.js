@@ -1,0 +1,120 @@
+/* Draws the air (colour, mesh, arrows) with WebGL and the wing on a second canvas above it. */
+(function () {
+  const VORTICITY = [[-15, 0, 0, 255], [-10, 0, 136, 255], [-6, 0, 240, 255], [-2.6, 74, 74, 255], [-0.9, 0, 240, 255], [-0.3, 218, 218, 218, 0], [0.3, 218, 218, 218, 0], [0.9, 255, 246, 0], [2.4, 255, 84, 66], [5, 255, 250, 0], [10, 255, 136, 0], [15, 255, 0, 0]];
+  const TURBO = [[48, 18, 59], [70, 105, 224], [41, 187, 236], [49, 241, 153], [163, 253, 60], [237, 208, 58], [251, 128, 34], [210, 49, 5], [122, 4, 3]];
+  const SCALES = {
+    vorticity: { name: 'Vorticity', low: -15, high: 15, ticks: [15, 10, 5, 0, -5, -10, -15], stops: VORTICITY },
+    pressure: { name: 'Pressure', low: -0.8, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5, -0.8], stops: TURBO.map((c, i) => [-0.8 + (1.3 * i) / 8, ...c]) },
+  };
+  Tunnel.SCALES = SCALES;
+  Tunnel.scaleGradient = ({ stops, low, high }) => `linear-gradient(to top, ${stops.map(([v, r, g, b]) => `rgb(${r} ${g} ${b}) ${((100 * (v - low)) / (high - low)).toFixed(1)}%`).join(', ')})`;
+
+  const FIELD_VERTEX = `#version 300 es
+    in vec2 pointA, pointB; in float valueA, valueB; uniform float blend; uniform vec4 view; out float value;
+    void main() { value = mix(valueA, valueB, blend); gl_Position = vec4((mix(pointA, pointB, blend) - view.xy) * view.zw, 0, 1); }`;
+  const FIELD_FRAGMENT = `#version 300 es
+    precision highp float; in float value; uniform vec2 range; uniform sampler2D colours; uniform vec4 flat_; out vec4 colour;
+    void main() { if (flat_.a > 0.0) { colour = flat_; return; } vec4 c = texture(colours, vec2(clamp((value - range.x) / (range.y - range.x), 0.002, 0.998), 0.5)); colour = vec4(c.rgb * c.a, c.a); }`;
+  /* One instance per arrow: tail, reach (head minus tail), strength. Corner runs along and across the arrow. */
+  const ARROW_VERTEX = `#version 300 es
+    in vec2 corner, tail, reach; in float strength; uniform vec4 view; uniform vec2 pixels; uniform float wide; out vec2 at; out float shown, longPx;
+    void main() {
+      vec2 a = (tail - view.xy) * view.zw * pixels * 0.5, along = reach * view.zw * pixels * 0.5; float len = max(length(along), 0.001); vec2 d = along / len, side = vec2(-d.y, d.x);
+      at = vec2(corner.x * (len + 2.0) - 1.0, corner.y * (wide + 1.0)); longPx = len; shown = strength;
+      gl_Position = vec4((a + d * at.x + side * at.y) / (pixels * 0.5), 0, 1);
+    }`;
+  const ARROW_FRAGMENT = `#version 300 es
+    precision highp float; in vec2 at; in float shown, longPx; uniform float wide, head; uniform vec3 tint; out vec4 colour;
+    void main() {
+      float s = clamp(at.x / longPx, 0.0, 1.0), tip = min(head, longPx * 0.55), back = longPx - at.x;
+      float half_ = head > 0.0 && back < tip ? wide * back / tip : wide * (head > 0.0 ? 0.32 : 0.5 + 0.5 * s);
+      float ink = clamp(half_ + 0.5 - abs(at.y), 0.0, 1.0) * clamp(at.x + 1.0, 0.0, 1.0) * clamp(back + 0.5, 0.0, 1.0);
+      float a = ink * shown * mix(0.12, 1.0, s); colour = vec4(mix(tint, tint * 0.15, s * s) * a, a);
+    }`;
+
+  Tunnel.View = class {
+    constructor(air, wing) {
+      const gl = (this.gl = air.getContext('webgl2', { alpha: false, antialias: true })); if (!gl) throw new Error('WebGL 2 is not available');
+      this.air = air; this.wing = wing; this.pen = wing.getContext('2d'); this.centre = { x: 1.745, y: 0 }; this.zoom = 1; this.outlines = Tunnel.wing(0);
+      this.field = this.program(FIELD_VERTEX, FIELD_FRAGMENT); this.arrow = this.program(ARROW_VERTEX, ARROW_FRAGMENT);
+      this.buffers = { indices: gl.createBuffer(), lines: gl.createBuffer(), corner: gl.createBuffer(), arrows: gl.createBuffer() };
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.corner); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
+      this.textures = Object.fromEntries(Object.entries(SCALES).map(([key, scale]) => [key, this.texture(scale)]));
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    }
+    program(vertex, fragment) {
+      const { gl } = this, p = gl.createProgram();
+      for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); }
+      gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+      const at = {}, set = {};
+      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) { const { name } = gl.getActiveAttrib(p, i); at[name] = gl.getAttribLocation(p, name); }
+      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const { name } = gl.getActiveUniform(p, i); set[name] = gl.getUniformLocation(p, name); }
+      return { p, at, set };
+    }
+    texture({ stops, low, high }) {
+      const { gl } = this, N = 1024, data = new Uint8Array(4 * N), t = gl.createTexture();
+      for (let i = 0; i < N; i++) {
+        const v = low + ((high - low) * i) / (N - 1); let k = 1; while (k < stops.length - 1 && stops[k][0] < v) k++;
+        const a = stops[k - 1], b = stops[k], f = (v - a[0]) / (b[0] - a[0]); for (let c = 0; c < 4; c++) data[4 * i + c] = Math.round((a[c + 1] ?? 255) * (1 - f) + (b[c + 1] ?? 255) * f);
+        /* let the pale end borrow the hue of its neighbour, so faint swirl fades instead of greying */
+        if (data[4 * i + 3] < 255) { const hue = v < 0 ? stops[4] : stops[7]; for (let c = 0; c < 3; c++) data[4 * i + c] = hue[c + 1]; }
+      }
+      gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      return t;
+    }
+    resize() {
+      const ratio = Math.min(2, window.devicePixelRatio || 1), w = this.air.clientWidth, h = this.air.clientHeight;
+      if (this.width !== w || this.height !== h || this.ratio !== ratio) { Object.assign(this, { width: w, height: h, ratio }); for (const c of [this.air, this.wing]) { c.width = Math.round(w * ratio); c.height = Math.round(h * ratio); } }
+      this.scale = Math.min(Math.max(w / 12.8, h / 8), w / 6.2) * this.zoom;
+    }
+    get middle() { return this.zoom === 1 && !this.moved && this.width < 760 ? { x: 0.15, y: -0.3 } : this.centre; }
+    toScreen([x, y]) { const m = this.middle; return [this.width / 2 + (x - m.x) * this.scale, this.height / 2 - (y - m.y) * this.scale]; }
+    toAir(px, py) { const m = this.middle; return [m.x + (px - this.width / 2) / this.scale, m.y - (py - this.height / 2) / this.scale]; }
+
+    useMesh(triangles) {
+      const { gl } = this, seen = new Set(), lines = [];
+      for (let k = 0; k < triangles.length; k++) { const a = triangles[k], b = triangles[k % 3 === 2 ? k - 2 : k + 1], key = Math.min(a, b) * 65536 + Math.max(a, b); if (!seen.has(key)) { seen.add(key); lines.push(a, b); } }
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.indices); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, triangles, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.lines); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Int32Array.from(lines), gl.STATIC_DRAW);
+      this.counts = { indices: triangles.length, lines: lines.length };
+    }
+    /* Each state keeps its own small buffer: x, y, swirl, pressure per node. */
+    upload(state) {
+      const { gl } = this, n = state.x.length, data = new Float32Array(4 * n);
+      for (let i = 0; i < n; i++) { data[4 * i] = state.x[i]; data[4 * i + 1] = state.y[i]; data[4 * i + 2] = state.swirl[i]; data[4 * i + 3] = state.p[i]; }
+      state.buffer = this.spare?.pop() || gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, state.buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+    }
+    release(state) { if (state.buffer) (this.spare ||= []).push(state.buffer); state.buffer = null; }
+    frame() { const { gl, scale, width, height } = this, m = this.middle; return [m.x, m.y, (2 * scale) / width, (2 * scale) / height]; }
+
+    clear() { const { gl } = this; gl.viewport(0, 0, this.air.width, this.air.height); gl.clearColor(218 / 255, 218 / 255, 218 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    drawField(a, b, blend, { colour, mesh }) {
+      const { gl, field: { p, at, set } } = this; if (!colour && !mesh) return;
+      gl.useProgram(p); gl.uniform4fv(set.view, this.frame()); gl.uniform1f(set.blend, blend);
+      const read = (name, buffer, size, offset) => { if (at[name] === undefined || at[name] < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, 16, offset); gl.vertexAttribDivisor(at[name], 0); };
+      const offset = colour === 'pressure' ? 12 : 8;
+      read('pointA', a.buffer, 2, 0); read('pointB', b.buffer, 2, 0); read('valueA', a.buffer, 1, offset); read('valueB', b.buffer, 1, offset);
+      if (colour) { gl.uniform4f(set.flat_, 0, 0, 0, 0); gl.uniform2f(set.range, SCALES[colour].low, SCALES[colour].high); gl.bindTexture(gl.TEXTURE_2D, this.textures[colour]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.indices); gl.drawElements(gl.TRIANGLES, this.counts.indices, gl.UNSIGNED_INT, 0); }
+      if (mesh) { gl.uniform4f(set.flat_, 0.05, 0.12, 0.14, 0.42); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.lines); gl.drawElements(gl.LINES, this.counts.lines, gl.UNSIGNED_INT, 0); }
+      for (const name of Object.values(at)) gl.disableVertexAttribArray(name);
+    }
+    /* list holds x, y, reach x, reach y, strength for each arrow. */
+    drawArrows(list, count, { wide, head, tint }) {
+      const { gl, ratio, arrow: { p, at, set } } = this; if (!count) return;
+      gl.useProgram(p); gl.uniform4fv(set.view, this.frame()); gl.uniform2f(set.pixels, this.air.width, this.air.height); gl.uniform1f(set.wide, wide * ratio); gl.uniform1f(set.head, head * ratio); gl.uniform3fv(set.tint, tint);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.corner); gl.enableVertexAttribArray(at.corner); gl.vertexAttribPointer(at.corner, 2, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(at.corner, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.arrows); gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, 5 * count), gl.DYNAMIC_DRAW);
+      for (const [name, size, offset] of [['tail', 2, 0], ['reach', 2, 8], ['strength', 1, 16]]) { gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, 20, offset); gl.vertexAttribDivisor(at[name], 1); }
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+      for (const name of ['tail', 'reach', 'strength', 'corner']) { gl.vertexAttribDivisor(at[name], 0); gl.disableVertexAttribArray(at[name]); }
+    }
+    drawWing(angle, flap) {
+      const { pen, ratio } = this; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1.2; pen.lineJoin = 'round';
+      this.outlines.forEach(({ points }, i) => {
+        pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(Tunnel.turn(i ? Tunnel.turn(q, flap, Tunnel.PIVOT) : q, angle)); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); });
+        pen.closePath(); pen.fill(); pen.stroke();
+      });
+    }
+  };
+})();

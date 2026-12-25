@@ -4,17 +4,18 @@
 Tunnel.part(function (Tunnel) {
   const FREE = 0, GIVEN = 1, WALL = 2, SIDE = 3;
   const LEAD = 1.5; // weight of the new level in the second-order time formula
+  const LOOK_AHEAD = 0.4; // largest velocity change the next step may assume
+  const TOP_SPEED = 10; // safety limit, in wind speeds; ordinary flow here stays below about 5
   const KARMAN = 0.41, WALL_CONSTANT = 9.8;
   const SPIN_FROM = 2.95, SPIN_TO = 9.5; // the mesh turns rigidly inside, not at all outside
   Tunnel.STEP = 0.075;
 
   Tunnel.Flow = class {
     constructor(mesh, options = {}) {
-      Object.assign(this, { substeps: 2, viscosity: 1e-5, turbulent: true, slip: true, eddy: 0.12, eddyFar: 0.35, friction: 1, inflow: () => 1, sides: 'slip', turnRate: 0.8 }, options);
-      this.dt = (options.stepSize || Tunnel.STEP) / this.substeps; this.time = 0;
+      Object.assign(this, { substeps: 2, viscosity: 1e-5, turbulent: true, slip: true, eddy: 0.12, eddyFar: 0.35, crosswind: 0, friction: 1, inflow: () => 1, sides: 'slip', turnRate: 0.4, turnPickup: 0.5 }, options);
+      this.dt = (options.stepSize || Tunnel.STEP) / this.substeps; this.time = 0; this.spin = 0;
       this.angle = this.target = options.angle || 0;
-      const n = mesh.nodeCount, field = () => new Float64Array(n);
-      for (const name of ['u', 'v', 'uOld', 'vOld', 'p', 'px', 'py', 'swirl', 'mass', 'bu', 'bv', 'q', 'wu', 'wv', 'nx', 'ny', 'tx', 'ty', 'drag', 'cu', 'cv', 'gx', 'gy']) this[name] = field();
+      const n = mesh.nodeCount;
       this.setMesh(mesh);
       this.place(this.angle);
       for (let i = 0; i < n; i++) this.u[i] = this.inflow(this.y[i]);
@@ -26,9 +27,10 @@ Tunnel.part(function (Tunnel) {
 
     setMesh(mesh) {
       this.mesh = mesh; const n = mesh.nodeCount, t = mesh.triangles;
+      for (const name of ['u', 'v', 'uOld', 'vOld', 'p', 'px', 'py', 'swirl', 'mass', 'bu', 'bv', 'q', 'before', 'wu', 'wv', 'su', 'sv', 'hold', 'nx', 'ny', 'tx', 'ty', 'drag', 'cu', 'cv', 'gx', 'gy']) this[name] = new Float64Array(n);
       this.x = Float64Array.from(mesh.x); this.y = Float64Array.from(mesh.y);
-      this.graph = Tunnel.graph(n, t); this.matrix = new Float64Array(this.graph.column.length); this.stiff = new Float64Array(this.graph.column.length);
-      this.solver = new Tunnel.DirectSolver(this.graph, mesh.x, mesh.y);
+      this.graph = mesh.graph || (mesh.graph = Tunnel.graph(n, t)); this.matrix = new Float64Array(this.graph.column.length); this.stiff = new Float64Array(this.graph.column.length);
+      this.solver = mesh.solver || (mesh.solver = new Tunnel.DirectSolver(this.graph, mesh.x, mesh.y));
       this.area = new Float64Array(t.length / 3); this.slope = new Float64Array(2 * t.length); this.calm = new Float64Array(t.length / 3); this.length = new Float64Array(t.length / 3); this.nut = new Float64Array(t.length / 3);
       this.kind = new Uint8Array(n); this.outlet = [];
       const box = mesh.loops.at(-1), left = Math.min(...box.map((i) => mesh.x[i])), right = Math.max(...box.map((i) => mesh.x[i]));
@@ -38,12 +40,24 @@ Tunnel.part(function (Tunnel) {
       this.still = new Uint8Array(n); for (const i of this.wallNodes) { this.kind[i] = this.slip ? WALL : GIVEN; this.still[i] = 1; }
       this.sweep = Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => mesh.x[a] - mesh.x[b]);
       /* distance from each triangle to the nearest wall point, for the mixing length */
-      this.gap = new Float64Array(t.length / 3);
+      if (mesh.gap) { this.gap = mesh.gap; return; }
+      this.gap = mesh.gap = new Float64Array(t.length / 3);
       for (let e = 0; e < this.gap.length; e++) {
         const x = (mesh.x[t[3 * e]] + mesh.x[t[3 * e + 1]] + mesh.x[t[3 * e + 2]]) / 3, y = (mesh.y[t[3 * e]] + mesh.y[t[3 * e + 1]] + mesh.y[t[3 * e + 2]]) / 3; let best = 1e9;
         for (const i of this.wallNodes) { const d = (mesh.x[i] - x) ** 2 + (mesh.y[i] - y) ** 2; if (d < best) best = d; }
         this.gap[e] = Math.sqrt(best);
       }
+    }
+    /* The flap moved: carry the flow over to a new mesh by reading the old one at the new nodes. */
+    changeMesh(mesh) {
+      const names = ['u', 'v', 'uOld', 'vOld', 'p', 'px', 'py'], old = names.map((name) => this[name]), find = new Tunnel.Locator(this.mesh.triangles, this.mesh.nodeCount);
+      find.move(this.x, this.y); this.setMesh(mesh); this.place(this.angle);
+      for (let i = 0, from = 0; i < mesh.nodeCount; i++) {
+        const X = this.x[i], Y = this.y[i]; let e = find.find(X, Y, from), w;
+        if (e < 0) { e = find.blocked; w = find.weights(e, X, Y); let sum = 0; for (let k = 3; k < 6; k++) { w[k] = Math.max(0, w[k]); sum += w[k]; } for (let k = 3; k < 6; k++) w[k] /= sum; } else w = find.weights(e, X, Y);
+        from = e; names.forEach((name, f) => { this[name][i] = w[3] * old[f][w[0]] + w[4] * old[f][w[1]] + w[5] * old[f][w[2]]; });
+      }
+      this.prepare(); this.moveWalls(); this.holdWalls(this.u, this.v); this.holdWalls(this.uOld, this.vOld);
     }
     onSide(box, i) { const ys = box.map((k) => this.mesh.y[k]); return this.mesh.y[i] === Math.min(...ys) || this.mesh.y[i] === Math.max(...ys); }
 
@@ -86,31 +100,45 @@ Tunnel.part(function (Tunnel) {
     }
     /* Keep only the sliding part of the velocity at walls. */
     holdWalls(u, v) {
-      const { kind, tx, ty, wu, wv } = this;
+      const { kind, tx, ty, su, sv } = this;
       for (let i = 0; i < u.length; i++) {
         if (kind[i] < WALL) { if (kind[i] === GIVEN) { u[i] = this.given(i); v[i] = 0; } continue; }
-        const s = (u[i] - wu[i]) * tx[i] + (v[i] - wv[i]) * ty[i]; u[i] = wu[i] + s * tx[i]; v[i] = wv[i] + s * ty[i];
+        const s = (u[i] - su[i]) * tx[i] + (v[i] - sv[i]) * ty[i]; u[i] = su[i] + s * tx[i]; v[i] = sv[i] + s * ty[i];
       }
     }
     given(i) { return this.kind[i] === GIVEN && this.still[i] ? 0 : this.inflow(this.mesh.y[i]); }
 
     advance() {
-      const { dt, turnRate } = this, left = this.target - this.angle;
-      if (left) {
-        const most = (turnRate * dt * 180) / Math.PI, oldX = Float64Array.from(this.x), oldY = Float64Array.from(this.y);
-        this.place(Math.abs(left) <= most ? this.target : this.angle + Math.sign(left) * most);
+      const { dt, turnRate, turnPickup } = this, degrees = 180 / Math.PI, left = this.target - this.angle;
+      if (left || this.spin) {
+        /* speed up and slow down gently, and arrive without overshooting */
+        const wanted = Math.sign(left) * Math.min(turnRate, Math.sqrt((1.6 * turnPickup * Math.abs(left)) / degrees)), change = turnPickup * dt;
+        this.spin += Math.max(-change, Math.min(change, wanted - this.spin));
+        const move = this.spin * dt * degrees, arrive = Math.abs(left) < 0.02 || (Math.abs(move) >= Math.abs(left) && Math.abs(this.spin) <= 2 * change), oldX = Float64Array.from(this.x), oldY = Float64Array.from(this.y);
+        this.place(arrive ? this.target : this.angle + move); if (arrive) this.spin = 0;
         for (let i = 0; i < oldX.length; i++) { this.wu[i] = (this.x[i] - oldX[i]) / dt; this.wv[i] = (this.y[i] - oldY[i]) / dt; }
         this.prepare(); this.moving = true;
       } else if (this.moving) { this.wu.fill(0); this.wv.fill(0); this.moving = false; }
-      this.momentum(); this.project(this.u, this.v, false);
+      this.moveWalls(); this.momentum(); this.limit(); this.project(this.u, this.v, false); this.limit();
       this.time += dt;
+    }
+    limit() {
+      const { u, v } = this;
+      for (let i = 0; i < u.length; i++) { const fast = Math.sqrt(u[i] * u[i] + v[i] * v[i]) / TOP_SPEED; if (fast > 1) { u[i] /= fast; v[i] /= fast; this.limited = (this.limited || 0) + 1; } }
+    }
+    /* Speed of the solid surface at each wall node: the turning wing plus the turning flap. */
+    moveWalls() {
+      const { su, sv, wu, wv, x, y } = this; su.set(wu); sv.set(wv);
+      if (!this.flapSpin) return;
+      const [px, py] = Tunnel.turn(Tunnel.PIVOT, this.angle);
+      for (const i of this.bodies[1]) { su[i] += this.flapSpin * (y[i] - py); sv[i] -= this.flapSpin * (x[i] - px); }
     }
     step() { for (let k = 0; k < this.substeps; k++) this.advance(); this.measureSwirl(); }
 
     momentum() {
       const { u, v, uOld, vOld, p, bu, bv, cu, cv, wu, wv, area, slope, matrix, length, gap, nut, dt, graph: { slot, start, column, diagonal } } = this, t = this.mesh.triangles, n = u.length;
       matrix.fill(0); bu.fill(0); bv.fill(0);
-      for (let i = 0; i < n; i++) { cu[i] = 2 * u[i] - uOld[i]; cv[i] = 2 * v[i] - vOld[i]; }
+      for (let i = 0; i < n; i++) { cu[i] = u[i] + Math.max(-LOOK_AHEAD, Math.min(LOOK_AHEAD, u[i] - uOld[i])); cv[i] = v[i] + Math.max(-LOOK_AHEAD, Math.min(LOOK_AHEAD, v[i] - vOld[i])); }
       const rate = LEAD / dt;
       for (let e = 0, o = 0; e < area.length; e++, o += 3) {
         const A = area[e], s = 2 * o, n0 = t[o], n1 = t[o + 1], n2 = t[o + 2];
@@ -121,16 +149,20 @@ Tunnel.part(function (Tunnel) {
         let nu = this.viscosity;
         if (this.turbulent) { const far = Math.min(1, Math.max(0, (gap[e] - 0.2) / 0.4)), l = Math.min(KARMAN * gap[e], (this.eddy + (this.eddyFar - this.eddy) * far) * length[e]); nut[e] = l * l * Math.sqrt(2 * ux * ux + 2 * vy * vy + (uy + vx) ** 2); nu += nut[e]; }
         const g0 = a * x0 + b * y0, g1 = a * x1 + b * y1, g2 = a * x2 + b * y2, h = (2 * speed) / (Math.abs(g0) + Math.abs(g1) + Math.abs(g2) + 1e-9);
-        const tau = 1 / Math.sqrt((2 / dt) ** 2 + ((2 * speed) / h) ** 2 + ((4 * nu) / (h * h)) ** 2), skew = ((ux + vy) / 2) * (A / 12), m = (rate * A) / 12;
+        const tau = 1 / Math.sqrt((2 / dt) ** 2 + ((2 * speed) / h) ** 2 + ((4 * nu) / (h * h)) ** 2), skew = Math.max((ux + vy) / 2, -rate / 2) * (A / 12), m = (rate * A) / 12;
         const pm = (p[n0] + p[n1] + p[n2]) / 3, dpx = p[n0] * x0 + p[n1] * x1 + p[n2] * x2, dpy = p[n0] * y0 + p[n1] * y1 + p[n2] * y2;
         const h0 = (2 * u[n0] - 0.5 * uOld[n0]) / dt, h1 = (2 * u[n1] - 0.5 * uOld[n1]) / dt, h2 = (2 * u[n2] - 0.5 * uOld[n2]) / dt, k0 = (2 * v[n0] - 0.5 * vOld[n0]) / dt, k1 = (2 * v[n1] - 0.5 * vOld[n1]) / dt, k2 = (2 * v[n2] - 0.5 * vOld[n2]) / dt;
         const hs = h0 + h1 + h2, ks = k0 + k1 + k2;
+        /* Where the local balance is off, spread momentum across the stream (not along it) to stop ripples beside thin layers. */
+        const missU = (rate * (cu[n0] + cu[n1] + cu[n2]) - hs) / 3 + a * ux + b * uy + dpx, missV = (rate * (cv[n0] + cv[n1] + cv[n2]) - ks) / 3 + a * vx + b * vy + dpy;
+        const across = Math.min(0.5 * speed * length[e], (this.crosswind * length[e] * Math.sqrt(missU * missU + missV * missV)) / (2 * Math.sqrt(ux * ux + uy * uy + vx * vx + vy * vy) + 0.1)), side = across * A;
+        const c0 = (b * x0 - a * y0) / speed, c1 = (b * x1 - a * y1) / speed, c2 = (b * x2 - a * y2) / speed;
         for (let i = 0; i < 3; i++) {
-          const row = i === 0 ? n0 : i === 1 ? n1 : n2, xi = i === 0 ? x0 : i === 1 ? x1 : x2, yi = i === 0 ? y0 : i === 1 ? y1 : y2, gi = i === 0 ? g0 : i === 1 ? g1 : g2, ai = i === 0 ? a0 : i === 1 ? a1 : a2, bi = i === 0 ? b0 : i === 1 ? b1 : b2;
+          const ci = side * (i === 0 ? c0 : i === 1 ? c1 : c2), row = i === 0 ? n0 : i === 1 ? n1 : n2, xi = i === 0 ? x0 : i === 1 ? x1 : x2, yi = i === 0 ? y0 : i === 1 ? y1 : y2, gi = i === 0 ? g0 : i === 1 ? g1 : g2, ai = i === 0 ? a0 : i === 1 ? a1 : a2, bi = i === 0 ? b0 : i === 1 ? b1 : b2;
           const push = tau * A * gi, cx = ((sa + ai) * A) / 12, cy = ((sb + bi) * A) / 12, k = 3 * o + 3 * i;
-          matrix[slot[k]] += (m + skew) * (i === 0 ? 2 : 1) + cx * x0 + cy * y0 + nu * A * (xi * x0 + yi * y0) + push * (g0 + rate / 3);
-          matrix[slot[k + 1]] += (m + skew) * (i === 1 ? 2 : 1) + cx * x1 + cy * y1 + nu * A * (xi * x1 + yi * y1) + push * (g1 + rate / 3);
-          matrix[slot[k + 2]] += (m + skew) * (i === 2 ? 2 : 1) + cx * x2 + cy * y2 + nu * A * (xi * x2 + yi * y2) + push * (g2 + rate / 3);
+          matrix[slot[k]] += (m + skew) * (i === 0 ? 2 : 1) + cx * x0 + cy * y0 + nu * A * (xi * x0 + yi * y0) + push * (g0 + rate / 3) + ci * c0;
+          matrix[slot[k + 1]] += (m + skew) * (i === 1 ? 2 : 1) + cx * x1 + cy * y1 + nu * A * (xi * x1 + yi * y1) + push * (g1 + rate / 3) + ci * c1;
+          matrix[slot[k + 2]] += (m + skew) * (i === 2 ? 2 : 1) + cx * x2 + cy * y2 + nu * A * (xi * x2 + yi * y2) + push * (g2 + rate / 3) + ci * c2;
           bu[row] += (A / 12) * (hs + (i === 0 ? h0 : i === 1 ? h1 : h2)) + A * xi * pm + push * (hs / 3 - dpx);
           bv[row] += (A / 12) * (ks + (i === 0 ? k0 : i === 1 ? k1 : k2)) + A * yi * pm + push * (ks / 3 - dpy);
         }
@@ -139,24 +171,26 @@ Tunnel.part(function (Tunnel) {
       uOld.set(u); vOld.set(v); u.set(cu); v.set(cv); this.holdWalls(u, v);
       this.relax(4);
     }
-    /* Sweep up and down the stream until the implicit momentum equations are satisfied. */
+    /* Sweep up and down the stream until the implicit momentum equations are satisfied.
+       hold[] is the divisor: the diagonal, raised where fast flow would make plain sweeps diverge. */
     relax(rounds) {
-      const { u, v, bu, bv, kind, tx, ty, wu, wv, drag, matrix, sweep, graph: { start, column, diagonal } } = this, n = u.length;
+      const { u, v, bu, bv, kind, tx, ty, su, sv, drag, matrix, hold, sweep, graph: { start, column, diagonal } } = this, n = u.length;
+      for (let i = 0; i < n; i++) { let others = 0; for (let k = start[i]; k < start[i + 1]; k++) others += Math.abs(matrix[k]); const d = matrix[diagonal[i]]; hold[i] = Math.max(d, 0.6 * (others - Math.abs(d))); }
       for (let r = 0; r < 2 * rounds; r++) for (let q = 0; q < n; q++) {
         const i = sweep[r % 2 ? n - 1 - q : q], type = kind[i];
         if (type === GIVEN) continue;
-        let a = bu[i], b = bv[i]; const d = diagonal[i];
-        for (let k = start[i]; k < start[i + 1]; k++) if (k !== d) { const j = column[k]; a -= matrix[k] * u[j]; b -= matrix[k] * v[j]; }
-        if (type === FREE) { u[i] = a / matrix[d]; v[i] = b / matrix[d]; continue; }
-        const X = tx[i], Y = ty[i], wt = wu[i] * X + wv[i] * Y, wn = wv[i] * X - wu[i] * Y, s = (a * X + b * Y + drag[i] * wt) / (matrix[d] + drag[i]);
-        u[i] = s * X - wn * Y; v[i] = s * Y + wn * X;
+        let a = bu[i], b = bv[i];
+        for (let k = start[i]; k < start[i + 1]; k++) { const j = column[k]; a -= matrix[k] * u[j]; b -= matrix[k] * v[j]; }
+        if (type === FREE) { u[i] += a / hold[i]; v[i] += b / hold[i]; continue; }
+        const X = tx[i], Y = ty[i], slide = (u[i] - su[i]) * X + (v[i] - sv[i]) * Y, s = slide + (a * X + b * Y - drag[i] * slide) / (hold[i] + drag[i]);
+        u[i] = su[i] + s * X; v[i] = sv[i] + s * Y;
       }
     }
     /* Log law of the wall: shear stress from the sliding speed one half-cell away. */
     wallFriction() {
-      const { cu, cv, wu, wv, nx, ny, drag, mass, viscosity } = this; if (!this.slip) return;
+      const { cu, cv, su, sv, nx, ny, drag, mass, viscosity } = this; if (!this.slip) return;
       for (const i of this.wallNodes) {
-        const span = Math.sqrt(nx[i] ** 2 + ny[i] ** 2), away = mass[i] / span, speed = Math.sqrt((cu[i] - wu[i]) ** 2 + (cv[i] - wv[i]) ** 2) + 1e-6;
+        const span = Math.sqrt(nx[i] ** 2 + ny[i] ** 2), away = mass[i] / span, speed = Math.sqrt((cu[i] - su[i]) ** 2 + (cv[i] - sv[i]) ** 2) + 1e-6;
         let shear = 0.05 * speed; for (let k = 0; k < 3; k++) shear = (KARMAN * speed) / Math.log(WALL_CONSTANT * Math.max(3, (away * shear) / viscosity));
         drag[i] = (this.friction * span * shear * shear) / speed;
       }
@@ -170,7 +204,7 @@ Tunnel.part(function (Tunnel) {
         const kx = fresh ? 0 : step * ax + (calm[e] * fx) / 3, ky = fresh ? 0 : step * ay + (calm[e] * fy) / 3;
         for (let i = 0; i < 3; i++) q[t[o + i]] += A * (kx * slope[s + 2 * i] + ky * slope[s + 2 * i + 1] - div / 3);
       }
-      const old = this.q2 || (this.q2 = new Float64Array(p.length)); old.set(p); this.solver.solve(q, p);
+      const old = this.before; old.set(p); this.solver.solve(q, p);
       gx.fill(0); gy.fill(0); px.fill(0); py.fill(0);
       for (let e = 0, o = 0; e < area.length; e++, o += 3) {
         const A = area[e] / 3, s = 2 * o; let ax = 0, ay = 0, dx = 0, dy = 0;
@@ -197,8 +231,8 @@ Tunnel.part(function (Tunnel) {
     }
     /* The same force added up over the surface: pressure plus wall friction. Used as a cross-check. */
     surfaceForces() {
-      const { p, nx, ny, drag, u, v, wu, wv } = this; let pressureX = 0, lift = 0, rubX = 0, rubY = 0;
-      for (const i of this.wallNodes) { pressureX += p[i] * nx[i]; lift += p[i] * ny[i]; rubX += drag[i] * (u[i] - wu[i]); rubY += drag[i] * (v[i] - wv[i]); }
+      const { p, nx, ny, drag, u, v, su, sv } = this; let pressureX = 0, lift = 0, rubX = 0, rubY = 0;
+      for (const i of this.wallNodes) { pressureX += p[i] * nx[i]; lift += p[i] * ny[i]; rubX += drag[i] * (u[i] - su[i]); rubY += drag[i] * (v[i] - sv[i]); }
       return { lift: lift + rubY, drag: pressureX + rubX, friction: rubX };
     }
   };
