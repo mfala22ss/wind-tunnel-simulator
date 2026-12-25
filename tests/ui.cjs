@@ -1,5 +1,5 @@
 /* Opens the real page from disk, offline, and uses it. node tests/ui.cjs <part> [screenshot folder]
-   Parts: motion, use, small, blocked. Run one at a time: they share one graphics card. */
+   Parts: motion, steady, use, small, blocked. Run one at a time: they share one graphics card. */
 const { chromium } = require(process.env.PW), path = require('path'), assert = require('assert');
 const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
 const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);
@@ -10,7 +10,7 @@ const parts = {
     const run = () => p.evaluate(() => new Promise((done) => { /* how far the same arrows move in each frame, against the time the frame took */
       const rates = [], times = []; let before = Tunnel.peek(), t0 = performance.now(), n = 0, matched = Infinity;
       requestAnimationFrame(function tick() { const now = Tunnel.peek(), t = performance.now(); let sum = 0, count = 0;
-        now.arrows.forEach((a, i) => { const b = before.arrows[i]; if (a && b && Math.abs(a[0] - b[0]) < 0.3 && a[0] < -2) { sum += a[0] - b[0]; count++; } }); matched = Math.min(matched, count);
+        const old = new Map(before.arrows.map((a) => [a[0], a])); now.arrows.forEach((a) => { const b = old.get(a[0]); if (b && a[1] < -2) { sum += a[1] - b[1]; count++; } }); matched = Math.min(matched, count);
         const steps = now.step + now.clock - before.step - before.clock; rates.push(count ? sum / count : 0); times.push([t - t0, steps]); before = now; t0 = t; if (++n < 240) requestAnimationFrame(tick); else done({ rates: rates.slice(5), times: times.slice(5), matched }); }); }));
     const { rates, times, matched } = await run(), frozen = rates.filter((r) => r < 1e-4).length, ms = times.map((t) => t[0]).sort((a, b) => a - b), steps = times.reduce((s, t) => s + t[1], 0), wall = times.reduce((s, t) => s + t[0], 0) / 1000;
     assert(matched > 50, 'only ' + matched + ' arrows followed'); assert.equal(frozen, 0, frozen + ' frozen frames'); say('arrows move in every frame', `${rates.length} frames, 0 frozen, at least ${matched} arrows followed`);
@@ -19,6 +19,27 @@ const parts = {
     /* while the wing turns and the flap moves the picture must keep going */
     await p.locator('#angle').fill('18'); await p.locator('#flap').fill('20'); const busy = await run(), stuck = busy.times.filter((t) => t[1] < 1e-6).length; assert(stuck < 24, stuck + ' stuck frames while turning'); say('while turning and lowering the flap', `${stuck} of ${busy.times.length} frames waited for the solver`);
     const s = await until(p, (q) => q.angle === 18 && q.flap === 20, 9000, 'the wing to arrive'); say('arrives', `angle ${s.angle}, flap ${s.flap}`);
+  },
+  /* Every arrow must come in at an edge, stay, and leave at an edge: none may appear, vanish or jump in view. */
+  async steady(open) {
+    const p = await open(); await until(p, (s) => s.step > 10, 9000, 'first steps');
+    const follow = (frames) => p.evaluate((frames) => new Promise((done) => {
+      const bad = { appeared: 0, vanished: 0, jumped: 0 }, where = [], counts = []; let before = Tunnel.peek(), n = 0;
+      requestAnimationFrame(function tick() {
+        const now = Tunnel.peek(), { box } = now, inside = ([, x, y]) => x > box.left && x < box.right && y > box.bottom && y < box.top, note = (kind, a) => { bad[kind]++; if (where.length < 6) where.push([kind, now.step, a[1].toFixed(2), a[2].toFixed(2)].join(' ')); };
+        const old = new Map(before.arrows.map((a) => [a[0], a]));
+        for (const a of now.arrows) { const b = old.get(a[0]); old.delete(a[0]); if (!b) { if (inside(a)) note('appeared', a); } else if (Math.hypot(a[1] - b[1], a[2] - b[2]) > 0.5) note('jumped', a); }
+        for (const a of old.values()) if (inside(a)) note('vanished', a);
+        counts.push(now.arrows.filter(inside).length); before = now; if (++n < frames) requestAnimationFrame(tick); else done({ bad, where, counts });
+      }); }), frames);
+    const check = ({ bad, where, counts }, name) => { assert.deepEqual(bad, { appeared: 0, vanished: 0, jumped: 0 }, `${name}: ${JSON.stringify(bad)} ${where.join('; ')}`); const low = Math.min(...counts), high = Math.max(...counts); assert(low > 400 && high / low < 1.3, `${name}: uneven number of arrows, ${low} to ${high}`); say(name, `${counts.length} frames, none appeared, vanished or jumped in view, ${low} to ${high} arrows`); };
+    check(await follow(480), 'level wing'); await p.locator('#angle').fill('25'); check(await follow(300), 'turning to 25'); await p.locator('#flap').fill('40'); check(await follow(300), 'lowering the flap'); check(await follow(480), 'stalled wing');
+    await p.locator('#angle').fill('-12'); await p.locator('#flap').fill('0'); check(await follow(400), 'turning back');
+    /* zooming in and out again must leave every part of the view about equally full */
+    const wheel = async (times, by) => { await p.mouse.move(900, 300); for (let i = 0; i < times; i++) { await p.mouse.wheel(0, by); await p.waitForTimeout(40); } };
+    await wheel(10, -90); await p.waitForTimeout(1500); await wheel(20, 90); await p.waitForTimeout(300); if (shots) await p.screenshot({ path: shots + '/out.png' });
+    const { arrows, box } = await peek(p), thirds = [0, 0, 0]; for (const [, x, y] of arrows) if (x > box.left && x < box.right && y > box.bottom && y < box.top) thirds[Math.floor((3 * (x - box.left)) / (box.right - box.left))]++;
+    assert(Math.min(...thirds) > 200 && Math.max(...thirds) < 2.2 * Math.min(...thirds), 'uneven after zooming: ' + thirds); say('zoomed in and out', `left, middle and right thirds hold ${thirds} arrows`);
   },
   async use(open) {
     const p = await open(); await until(p, (s) => s.step > 30, 9000, 'start');

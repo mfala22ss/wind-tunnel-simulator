@@ -43,13 +43,15 @@ Limits: two dimensional; turbulence and wall friction are modelled; node speed i
 
 `PW` must point to a `playwright-core` folder, and Google Chrome must be installed. Run the `ui.cjs` parts one at a time, because they share the graphics card.
 
+Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.cjs steady` fails if one appears or vanishes in view. More of them are let in on the stream that meets the wing, so arrow crowding shows nothing about the air. Zooming out thins them.
+
     node tests/mesh.cjs
     node tests/engine.cjs
     node tests/benchmark.cjs cylinder
     node tests/benchmark.cjs force
     node tests/compare.cjs
     node tests/motion.cjs turn          # also: start, flap
-    PW=... node tests/ui.cjs motion     # also: use, small, blocked
+    PW=... node tests/ui.cjs motion     # also: steady, use, small, blocked
 
 ## Credits
 

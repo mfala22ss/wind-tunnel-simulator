@@ -27,9 +27,9 @@
     precision highp float; in vec2 at; in float shown, longPx; uniform float wide, head; uniform vec3 tint; out vec4 colour;
     void main() {
       float s = clamp(at.x / longPx, 0.0, 1.0);
-      if (head < 0.0) { /* dart: a fading tail with one straight edge and one barb near the front */
-        float barb = wide * (s < 0.78 ? s / 0.78 : (1.0 - s) / 0.22), a = clamp(at.y + 0.6, 0.0, 1.0) * clamp(barb + 0.4 - at.y, 0.0, 1.0) * clamp(at.x + 1.0, 0.0, 1.0) * clamp(longPx - at.x + 0.5, 0.0, 1.0) * shown * mix(0.05, 1.0, s);
-        colour = vec4(mix(tint, tint * 0.1, s * s) * a, a); return;
+      if (head < 0.0) { /* dart: a thin sliver with a fading tail, a blunt front and a slightly slanted lower edge */
+        float a = clamp(at.y + 0.5 * wide + 0.5, 0.0, 1.0) * clamp(wide * (0.2 + 0.3 * s) + 0.5 - at.y, 0.0, 1.0) * clamp(at.x + 1.0, 0.0, 1.0) * clamp(longPx - at.x + 0.5, 0.0, 1.0) * shown * s;
+        colour = vec4(mix(tint, tint * 0.55, s * s) * a, a); return;
       }
       float tip = min(head, longPx * 0.55), back = longPx - at.x;
       float half_ = head > 0.0 && back < tip ? wide * back / tip : wide * (head > 0.0 ? 0.32 : 0.5 + 0.5 * s);

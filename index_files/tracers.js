@@ -1,37 +1,73 @@
 /* Things carried by the air: drifting arrows, streaklines, and fixed velocity arrows. */
 (function () {
-  const ARROWS = 1700, NEAR_WING = 0.42, LINES = 41, LINE_GAP = 0.085, LINE_CENTRE = -0.33, LINE_SPREAD = 1, REACH = 0.21;
+  const MOST = 9000, LINES = 41, LINE_GAP = 0.085, LINE_CENTRE = -0.33, LINE_SPREAD = 1, REACH = 0.155;
+  const PIXELS_EACH = 680, MARGIN = 0.7, FULL = 1.25; /* screen area per arrow; how far off screen they enter and leave; usual number against an even spread */
+  const EXTRA = 3, BAND = 0.22; /* the stream that meets the wing carries this many times more arrows, over this half-width */
+  const bell = () => Math.sqrt(-Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); /* spread as exp(-t^2) */
+  const chance = (rate) => Math.floor(rate + Math.random());
   Tunnel.Tracers = class {
     constructor(view) {
-      this.view = view; this.list = new Float32Array(5 * 9000);
-      this.arrows = Array.from({ length: ARROWS }, () => ({ life: 0 })); this.smoke = []; this.due = 0;
+      this.view = view; this.list = new Float32Array(5 * MOST);
+      this.arrows = []; this.made = 0; this.field = null; this.smoke = []; this.due = 0;
     }
     /* X, Y, U, V: node values at this moment, already blended between two solver steps. */
-    use(locator, U, V) { if (this.locator !== locator) { this.locator = locator; for (const p of this.arrows) p.e = 0; for (const p of this.smoke) p.e = 0; } this.U = U; this.V = V; }
+    use(locator, U, V) {
+      this.U = U; this.V = V; if (this.locator === locator) return;
+      this.locator = locator; for (const p of [...this.arrows, ...this.smoke]) p.e = locator.near(p.x, p.y);
+    }
     speed(p) {
       const e = this.locator.find(p.x, p.y, p.e || 0); if (e < 0) return false;
       const [a, b, c, q, r, s] = this.locator.weights(e, p.x, p.y); p.e = e; p.u = q * this.U[a] + r * this.U[b] + s * this.U[c]; p.v = q * this.V[a] + r * this.V[b] + s * this.V[c]; return true;
     }
-    drift(p, dt) { if (!this.speed(p)) return false; const x = p.x, y = p.y; p.x += p.u * dt * 0.5; p.y += p.v * dt * 0.5; if (!this.speed(p)) return false; p.x = x + p.u * dt; p.y = y + p.v * dt; return true; }
+    /* Moves p with the air. A step that would enter the wing is not taken; if the wing itself moved over p, p goes to its surface. */
+    drift(p, dt) {
+      if (!this.speed(p) && !(this.locator.surface(p) && this.speed(p))) return false;
+      const { x, y, u, v } = p; p.x += u * dt * 0.5; p.y += v * dt * 0.5; if (this.speed(p)) { p.x = x + p.u * dt; p.y = y + p.v * dt; if (this.speed(p)) return true; }
+      p.x = x; p.y = y; p.u = u; p.v = v; return p.x > -9.95 && p.x < 29.95 && Math.abs(p.y) < 9.95;
+    }
     bounds() { const { view } = this, [left, top] = view.toAir(0, 0), [right, bottom] = view.toAir(view.width, view.height); return { left: Math.max(-9.9, left), right: Math.min(29.9, right), top: Math.min(9.9, top), bottom: Math.max(-9.9, bottom) }; }
 
-    /* Some start anywhere in view, the rest in a random triangle: triangles are small near the wing, so particles gather where the detail is. */
-    place(p, box) {
-      if (Math.random() < NEAR_WING) { const spot = this.locator.randomSpot(); p.e = spot.e; p.x = spot.x; p.y = spot.y; if (p.x > box.left && p.x < box.right && p.y > box.bottom && p.y < box.top) return; }
-      p.x = box.left - 0.2 + Math.random() * (box.right - box.left); p.y = box.bottom + Math.random() * (box.top - box.bottom); p.e = 0;
+    /* Arrows fill the view and a margin around it. After that they only come in where air flows in at the edge of the margin, and only end off screen. */
+    add(x, y) { const p = { x, y, e: this.locator.near(x, y) }; if (this.arrows.length < MOST && this.speed(p)) { p.id = ++this.made; this.arrows.push(p); } }
+    fill(field, old, each) {
+      const step = Math.sqrt(each), { left, right, bottom, top } = field;
+      for (let x = left; x < right; x += step) for (let y = bottom; y < top; y += step) {
+        const px = x + Math.random() * step, py = y + Math.random() * step;
+        if (px < right && py < top && !(old && px > old.left && px < old.right && py > old.bottom && py < old.top)) this.add(px, py);
+      }
+    }
+    /* Height at which the stream that meets the wing comes in: follows the air backwards from the nose. */
+    aim(left) {
+      const p = { x: this.nose[0], y: this.nose[1], e: this.locator.near(...this.nose) };
+      for (let i = 0; i < 300; i++) { if (!this.speed(p)) return null; const fast = Math.hypot(p.u, p.v); if (fast < 1e-3) return null; p.x -= (0.05 * p.u) / fast; p.y -= (0.05 * p.v) / fast; if (p.x <= left) return p.y; }
+      return null;
+    }
+    /* Each edge lets in as many as the air crossing it carries, at random, so the crowding stays the same everywhere. */
+    enter({ left, right, bottom, top }, each, dt) {
+      const PARTS = 24, spot = { e: 0 }, sides = [[left, bottom, 0, top - bottom, 1, 0], [right, bottom, 0, top - bottom, -1, 0], [left, bottom, right - left, 0, 0, 1], [left, top, right - left, 0, 0, -1]];
+      sides.forEach(([x, y, w, h, inX, inY]) => {
+        for (let k = 0; k < PARTS; k++) {
+          spot.x = x + (w * (k + 0.5)) / PARTS; spot.y = y + (h * (k + 0.5)) / PARTS; spot.e = this.locator.near(spot.x, spot.y); if (!this.speed(spot)) continue;
+          const speed = spot.u * inX + spot.v * inY; if (speed <= 0) continue;
+          for (let due = chance((speed * dt * (w + h)) / PARTS / each); due > 0; due--) { const f = (k + Math.random()) / PARTS, back = Math.random() * speed * dt + 1e-6; this.add(x + w * f + inX * back, y + h * f + inY * back); }
+        }
+      });
+      const y = this.aim(left); if (y === null) return;
+      spot.x = left; spot.y = y; spot.e = this.locator.near(left, y); if (!this.speed(spot) || spot.u <= 0) return;
+      for (let due = chance((EXTRA * BAND * Math.sqrt(Math.PI) * spot.u * dt) / each); due > 0; due--) this.add(left + Math.random() * spot.u * dt + 1e-6, y + BAND * bell());
     }
     driftArrows(dt) {
-      const box = this.bounds(), { list } = this, wanted = Math.min(ARROWS, Math.round((this.view.width * this.view.height) / 760)); let n = 0;
-      for (let i = 0; i < wanted; i++) {
-        const p = this.arrows[i];
-        if (p.life <= 0 || p.x > box.right || p.y > box.top || p.y < box.bottom || !this.drift(p, dt)) {
-          this.place(p, box); p.age = 0; p.life = 2 + 5 * Math.random();
-          if (!this.speed(p)) { p.life = 0; continue; }
-        }
-        p.life -= dt; p.age += dt; const shown = Math.min(1, p.age * 3, p.life * 3) * 0.95;
-        list.set([p.x - p.u * REACH, p.y - p.v * REACH, p.u * REACH, p.v * REACH, Math.max(0, shown)], 5 * n++);
-      }
-      this.view.drawArrows(list, n, { wide: 1.7, head: -1, tint: [0.08, 0.42, 0.46] });
+      const { list, view } = this, box = this.bounds(), each = PIXELS_EACH / view.scale ** 2, inside = (f, p) => p.x >= f.left && p.x <= f.right && p.y >= f.bottom && p.y <= f.top;
+      const field = { left: Math.max(-9.9, box.left - MARGIN), right: Math.min(29.9, box.right + MARGIN), bottom: Math.max(-9.9, box.bottom - MARGIN), top: Math.min(9.9, box.top + MARGIN) }, old = this.field;
+      this.arrows = this.arrows.filter((p) => inside(field, p) && this.drift(p, dt)); this.field = field;
+      /* Zooming out squeezes the arrows together: thin them to the usual crowding, so there is room for the newly shown air. */
+      if (old && each > this.each) { const area = (Math.min(old.right, field.right) - Math.max(old.left, field.left)) * (Math.min(old.top, field.top) - Math.max(old.bottom, field.bottom)), keep = (FULL * area) / each / this.arrows.length; if (keep < 1) this.arrows = this.arrows.filter(() => Math.random() < keep); }
+      this.each = each;
+      if (!old || ['left', 'right', 'bottom', 'top'].some((side) => old[side] !== field[side])) this.fill(field, old, each);
+      if (!old) for (let due = chance((EXTRA * BAND * Math.sqrt(Math.PI) * (field.right - field.left)) / each); due > 0; due--) this.add(field.left + Math.random() * (field.right - field.left), 1.6 * BAND * bell());
+      if (dt) this.enter(field, each, dt);
+      let n = 0; for (const p of this.arrows) list.set([p.x - p.u * REACH, p.y - p.v * REACH, p.u * REACH, p.v * REACH, 0.8], 5 * n++);
+      view.drawArrows(list, n, { wide: 1.5, head: -1, tint: [0, 0.4, 0.41] });
     }
     driftSmoke(dt) {
       const box = this.bounds(), from = Math.max(-9.5, box.left - 0.3); this.due -= dt;
@@ -39,7 +75,7 @@
       const step = LINE_GAP / LINES;
       while (this.due <= 0) { this.due += step; this.turn = ((this.turn || 0) + 16) % LINES; this.smoke.push({ x: from, y: LINE_CENTRE + 0.62 * LINE_SPREAD * ((2 * this.turn) / (LINES - 1) - 1), e: 0 }); }
       let n = 0; const { list } = this;
-      this.smoke = this.smoke.filter((p) => p.x < box.right + 0.3 && this.drift(p, dt)); if (this.smoke.length > 9000) this.smoke.splice(0, this.smoke.length - 9000);
+      this.smoke = this.smoke.filter((p) => p.x < box.right + 0.3 && this.drift(p, dt)); if (this.smoke.length > MOST) this.smoke.splice(0, this.smoke.length - MOST);
       for (const p of this.smoke) list.set([p.x, p.y, p.u * LINE_GAP * 0.72, p.v * LINE_GAP * 0.72, 0.95], 5 * n++);
       this.view.drawArrows(list, n, { wide: 1.25, head: 0, tint: [0.08, 0.42, 0.46] });
     }

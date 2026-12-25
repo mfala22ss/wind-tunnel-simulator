@@ -50,8 +50,8 @@
     view.clear(); view.drawField(a, b, f, { colour: controls.colour, mesh: layers.mesh });
     if (layers.velocity) tracers.showVelocity(X, Y);
     if (layers.smoke) tracers.driftSmoke(flow); else tracers.smoke.length = 0;
-    if (layers.arrows) tracers.driftArrows(flow);
     const angle = a.angle + clock * (next.angle - a.angle), flap = a.flap + clock * (next.flap - a.flap);
+    tracers.nose = Tunnel.turn([-2.6, 0], angle); if (layers.arrows) tracers.driftArrows(flow);
     view.drawWing(angle, flap); controls.paint('angle', angle); controls.paint('flap', flap); chart.draw(); drawnOnce = true;
     if (now - spokenAt > 6000 && a.step) { spokenAt = now; $('spoken').textContent = `Lift ${Tunnel.format(a.lift)}, pressure drag ${Tunnel.format(a.drag)}`; }
   }
@@ -70,6 +70,6 @@
   surface.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   surface.addEventListener('dblclick', () => { view.zoom = 1; view.moved = false; view.centre = { x: 1.745, y: 0 }; });
 
-  Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, angle: wait[0]?.angle, flap: wait[0]?.flap, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => (p.life > 0 ? [p.x, p.y] : null)), running });
+  Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, angle: wait[0]?.angle, flap: wait[0]?.flap, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => [p.id, p.x, p.y]), box: tracers.bounds(), running });
   controls.running(running); restart(); requestAnimationFrame(frame);
 })();
