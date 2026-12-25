@@ -82,6 +82,8 @@ void main(){
   ivec2 p=ivec2(gl_FragCoord.xy); vec4 geo=texelFetch(uGeo,p,0); float g[9];
   if(geo.x<=0.0||uReset==1){
     vec2 u=geo.x<=0.0?geo.yz:vec2(inflow(p.y),0);
+    /* a small upward puff behind the model, so a symmetric wake does not take ages to start swinging */
+    if(uChannel==0&&geo.x>0.0){ vec2 b=(vec2(p)/vec2(uSize)-vec2(0.42,0.5))*vec2(2,1)/0.06; u.y+=0.25*uU*exp(-dot(b,b)); }
     for(int i=0;i<9;i++) g[i]=eq(i,0.0,u);
     put(g,0.0,u); return;
   }
@@ -89,7 +91,9 @@ void main(){
   for(int i=1;i<9;i++){ g[i]=incoming(p,i,geo.x); r+=g[i]; m+=g[i]*vec2(C[i]); }
   vec2 u=m/(1.0+r);
   float x=float(p.x), edge=0.0, tail=0.0;
-  if(uChannel==0){ tail=clamp((x-float(uSize.x)+SPONGE)/SPONGE,0.0,1.0); edge=max(tail,clamp(1.0-x/SPONGE,0.0,1.0)); }
+  if(uChannel==0){ tail=clamp((x-float(uSize.x)+SPONGE)/SPONGE,0.0,1.0); edge=max(tail,clamp(1.0-x/SPONGE,0.0,1.0));
+    /* sound-absorbing strips along floor and ceiling; too weak to disturb the steady flow */
+    float y=float(p.y), rim=clamp(1.0-min(y,float(uSize.y)-1.0-y)/SPONGE,0.0,1.0); edge=max(edge,0.8*rim); }
   float tp=3.0*(uNu+0.08*tail*tail)+0.5, h[9];
   if(uEddy>0.0){ /* Smagorinsky subgrid viscosity from the local stress; uEddy is the constant squared */
     vec3 q=vec3(0); for(int i=1;i<9;i++){ vec2 c=vec2(C[i]); q+=(g[i]-eq(i,r,u))*vec3(c.x*c.x,c.y*c.y,c.x*c.y); }
@@ -100,6 +104,8 @@ void main(){
     int j=OPP[i]; float ei=eq(i,r,u), ej=eq(j,r,u);
     float even=0.5*(g[i]+g[j]-ei-ej), odd=0.5*(g[i]-g[j]-ei+ej);
     h[i]=g[i]-even/tp-odd/tm-0.05*edge*edge*r*W[i];
+    /* before the outlet, in the strip the page hides: remove sideways motion and backflow, keep the wake's own speed */
+    if(tail>0.0) h[i]+=0.04*tail*tail*(eq(i,r,vec2(clamp(u.x,0.3*uU,2.0*uU),0))-h[i]);
   }
   put(h,r,u);
 }`;

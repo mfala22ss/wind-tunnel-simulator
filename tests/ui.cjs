@@ -1,0 +1,26 @@
+/* node tests/ui.cjs <shotDir> : drives the page offline from file:// and checks behaviour. */
+const path=require('path');const {chromium}=require(process.env.PW||'playwright-core');const dir=process.argv[2]||'.';
+const bad=[];const check=(n,ok,x='')=>{console.log(ok?'ok  ':'FAIL',n,x);if(!ok)bad.push(n)};
+const url='file://'+path.join(__dirname,'../index.html');
+(async()=>{const b=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']});
+const open=async(o,hash='')=>{const c=await b.newContext({offline:true,...o});const p=await c.newPage();p.errs=[];p.setDefaultTimeout(5000);
+ p.on('pageerror',e=>p.errs.push(e.message));p.on('console',m=>{if(['error','warning'].includes(m.type()))p.errs.push(m.text().slice(0,160))});await p.goto(url+hash);return p};
+const st=(p)=>p.evaluate(()=>{const s=Tunnel.state;return{steps:s.solver.steps,max:s.maxSteps,a:{...s.actual},t:{...s.target},x:s.experiment.id,W:s.solver.width,now:s.recorder.v.map(v=>v.at(-1))}});
+const p=await open({viewport:{width:1440,height:900}});
+check('motion loaded',await p.evaluate(()=>typeof Motion.animate==='function'));
+check('fonts loaded offline',await p.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('600 20px "Saira Condensed"')&&document.fonts.check('14px B612')&&[...document.fonts].some(f=>f.status==='loaded')}));
+await p.waitForTimeout(5000);let s=await st(p);check('flow advances',s.steps>5000,JSON.stringify(s));await p.screenshot({path:dir+'/u1.png'});
+await p.locator('#run').click();const x=await st(p);await p.waitForTimeout(300);check('pause holds',(await st(p)).steps===x.steps);await p.locator('#run').click();
+await p.locator('#dial-angle').focus();for(let i=0;i<4;i++)await p.keyboard.press('ArrowRight');check('keyboard moves dial',(await st(p)).t.angle===10);
+const pt=await p.evaluate(()=>{const s=Tunnel.state,r=document.getElementById('overlay').getBoundingClientRect();return[r.left+(290-s.view.x)*s.px,r.top+r.height-(190-s.view.y)*s.px]});
+await p.mouse.move(...pt);await p.mouse.down();await p.mouse.move(pt[0]-5,pt[1]+30,{steps:4});await p.mouse.up();s=await st(p);check('drag pitches wing',s.t.angle>14,s.t.angle);
+await p.locator('#lesson-toggle').click();await p.getByText('Lower the flap to 30°').click();await p.waitForTimeout(2500);s=await st(p);check('trial sets dials',s.a.flap===30&&s.a.angle===0,JSON.stringify(s.a));
+check('field follows trial',await p.locator('input[value=pressure]').isChecked());await p.screenshot({path:dir+'/u2.png'});await p.locator('#lesson-toggle').click();await p.waitForTimeout(900);check('lesson closes',await p.locator('#lesson').isHidden());
+await p.getByRole('button',{name:'Cylinder'}).click();await p.getByText('Yarn tufts').click();await p.waitForTimeout(6000);await p.screenshot({path:dir+'/u3.png'});check('no false rhythm early',!/1\.\d/.test(await p.locator('.rhythm').innerText()));s=await st(p);check('cylinder runs',s.x==='cylinder'&&s.now.every(Number.isFinite),JSON.stringify(s.now));
+await p.getByText('Fine grid').click();await p.waitForTimeout(1500);s=await st(p);check('fine grid',s.W===1152&&s.steps>300,s.steps);
+await p.getByText('Fine grid').click();await p.locator('#lights').click();await p.getByRole('button',{name:'Drafting pair'}).click();await p.getByText('Speed',{exact:true}).click();await p.getByText('Solver grid').click();await p.waitForTimeout(3500);await p.screenshot({path:dir+'/u4.png'});
+check('no errors',p.errs.length===0,[...new Set(p.errs)].slice(0,4).join(' | ')+' n='+p.errs.length);
+const m=await open({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true},'#cylinder');await m.waitForTimeout(3500);await m.screenshot({path:dir+'/u5.png',fullPage:true});
+check('no sideways scroll on phone',await m.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+const r=await open({viewport:{width:1280,height:720},reducedMotion:'reduce'});await r.waitForTimeout(500);check('reduced motion starts paused',(await st(r)).steps<3&&await r.locator('#run').innerText()==='Run');check('reduced: no errors',!r.errs.length,r.errs[0]);
+await b.close();process.exit(bad.length?1:0)})().catch(e=>{console.error(e.message);process.exit(1)});

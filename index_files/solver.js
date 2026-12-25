@@ -73,7 +73,7 @@
       this.buffers = [16, width * height * 4].map((bytes) => {
         const buffer = gl.createBuffer();
         gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
-        gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_READ);
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, bytes, gl.STREAM_COPY);
         return buffer;
       });
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);

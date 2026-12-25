@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smoke Tunnel</title>
+<meta name="claude:search" content="An interactive wind tunnel that solves airflow live on the graphics card. Pitch a wing, lower its flap, spin a cylinder or space two cylinders apart, and watch smoke lines, vorticity, pressure, speed and lift and drag traces respond. Green enamel control room look. A computational fluid dynamics (CFD) teaching simulator.">
+<meta name="description" content="A wind tunnel in your browser. Pitch a wing, spin a cylinder, and watch the air and the forces respond.">
+<link rel="stylesheet" href="index_files/fonts/fonts.css">
+<link rel="stylesheet" href="index_files/style.css">
+</head>
+<body>
+<header class="lintel">
+  <h1>Smoke Tunnel</h1>
+  <nav class="models" aria-label="Models"><span class="models-plate" aria-hidden="true"></span></nav>
+  <div class="lintel-end">
+    <button type="button" class="plain" id="lesson-toggle" aria-expanded="false" aria-controls="lesson">What to look for</button>
+    <button type="button" class="plain" id="lights" aria-pressed="false">Lights down</button>
+  </div>
+</header>
+
+<main class="room">
+  <section class="console" aria-label="Controls">
+    <div class="fan">
+      <button type="button" id="run" class="push push-run">Pause</button>
+      <button type="button" id="restart" class="push">Restart</button>
+    </div>
+    <div id="dials" class="dials"></div>
+    <fieldset class="choices" id="fields"><legend>Colour the air by</legend></fieldset>
+    <fieldset class="choices" id="overlays"><legend>Add to the air</legend></fieldset>
+    <label class="switch switch-wide"><input type="checkbox" id="fine" role="switch"><span class="lever" aria-hidden="true"></span><span>Fine grid<small>Sharper and slower. Restarts the flow.</small></span></label>
+  </section>
+
+  <section class="window" id="window" aria-label="Test section">
+    <canvas id="air" role="img" aria-label="Air flowing from left to right around the model"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <p class="hint" id="hint"></p>
+    <figure class="scale" id="scale" hidden><figcaption id="scale-name"></figcaption><div class="scale-body"><div class="scale-bar" id="scale-bar"></div><ol id="scale-ticks"></ol></div></figure>
+    <p class="probe" id="probe"></p>
+    <div class="fault" id="fault" role="alert" hidden></div>
+  </section>
+
+  <section class="recorder" aria-label="Force recorder">
+    <div class="readouts" id="readouts"></div>
+    <div class="strip"><canvas id="chart" role="img" aria-label="Recent force history"></canvas></div>
+  </section>
+
+  <aside class="lesson" id="lesson" aria-label="What to look for" hidden><div class="lesson-page" id="lesson-page"></div></aside>
+</main>
+
+<script src="index_files/motion.js"></script>
+<script src="index_files/geometry.js"></script>
+<script src="index_files/shaders.js"></script>
+<script src="index_files/solver.js"></script>
+<script src="index_files/experiments.js"></script>
+<script src="index_files/tracers.js"></script>
+<script src="index_files/recorder.js"></script>
+<script src="index_files/panel.js"></script>
+<script src="index_files/app.js"></script>
+</body>
+</html>
