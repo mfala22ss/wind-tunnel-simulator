@@ -62,5 +62,49 @@
     "lift": 0.15,
     "liftFloor": 0.15,
     "drag": 0.25
+  },
+  "motion": {
+    "start": {
+      "dragPeak": [
+        0.45,
+        0.8
+      ],
+      "dragPeakStep": [
+        28,
+        50
+      ],
+      "dragAfter": [
+        0.02,
+        0.08
+      ]
+    },
+    "turn": {
+      "steps": [
+        45,
+        60
+      ],
+      "liftPeak": [
+        6.5,
+        9.5
+      ],
+      "liftAfter": [
+        4,
+        6
+      ],
+      "liftLater": [
+        6,
+        8
+      ]
+    },
+    "flap": {
+      "steps": [
+        65,
+        90
+      ],
+      "fastest": [
+        0.5,
+        1.0
+      ]
+    }
   }
 }

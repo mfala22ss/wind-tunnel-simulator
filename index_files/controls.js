@@ -13,7 +13,7 @@
   const RIVALS = { pressure: 'vorticity', vorticity: 'pressure', arrows: 'smoke', smoke: 'arrows' };
   const LESSONS = [
     [0, 0, 'Cruise', 'Level wing, flap in. Thin layers, a clean wake, very little drag.'],
-    [12, 0, 'Climb', 'Tilt up to 12 degrees. Lift grows about fivefold while the air still follows the wing.'],
+    [12, 0, 'Climb', 'Tilt up to 12 degrees. Lift grows more than fourfold while the air still follows the wing.'],
     [0, 20, 'Landing flap', 'Level wing, flap down 20. Watch air squeeze through the slot and lift jump as much as tilting did.'],
     [25, 0, 'Stall', 'At 25 degrees the air lets go of the top. Vortices roll off and drag climbs steeply.'],
     [-12, 0, 'Upside down', 'Tilt the nose below the wind. This wing was shaped to work the other way up.'],
@@ -36,9 +36,9 @@
     }
     set(angle, flap) { $('angle').value = angle; $('flap').value = flap; this.paint('angle'); this.paint('flap'); this.tell({ angle, flap }); }
     paint(key, now) {
-      const input = $(key), want = +input.value; input.style.setProperty('--fill', `${(100 * (want - input.min)) / (input.max - input.min)}%`);
+      const input = $(key), want = +input.value; input.parentElement.style.setProperty('--fill', `${(100 * (want - input.min)) / (input.max - input.min)}%`);
       if (now !== undefined) this[key + 'Now'] = now;
-      const moving = this[key + 'Now'] !== undefined && Math.abs(this[key + 'Now'] - want) > 0.05, text = Tunnel.signed(want) + (moving ? ` (${Tunnel.signed(Math.round(this[key + 'Now']))})` : '');
+      const moving = this[key + 'Now'] !== undefined && Math.abs(this[key + 'Now'] - want) > 0.05, text = Tunnel.signed(want) + (moving ? ` (${Tunnel.signed(+this[key + 'Now'].toPrecision(3))})` : '');
       if ($(key + '-now').textContent !== text) $(key + '-now').textContent = text;
     }
     toggle(key) {

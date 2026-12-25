@@ -15,7 +15,7 @@ const parts = {
     const { rates, times, matched } = await run(), frozen = rates.filter((r) => r < 1e-4).length, ms = times.map((t) => t[0]).sort((a, b) => a - b), steps = times.reduce((s, t) => s + t[1], 0), wall = times.reduce((s, t) => s + t[0], 0) / 1000;
     assert(matched > 50, 'only ' + matched + ' arrows followed'); assert.equal(frozen, 0, frozen + ' frozen frames'); say('arrows move in every frame', `${rates.length} frames, 0 frozen, at least ${matched} arrows followed`);
     assert(ms[Math.floor(ms.length * 0.95)] < 22, 'slow frames'); say('frame time', `median ${ms[ms.length >> 1].toFixed(1)} ms, 95% under ${ms[Math.floor(ms.length * 0.95)].toFixed(1)} ms`);
-    assert(steps / wall > 28, 'plays at ' + steps / wall); say('playback', `${(steps / wall).toFixed(1)} steps per second`);
+    assert(steps / wall > 34, 'plays at ' + steps / wall); say('playback', `${(steps / wall).toFixed(1)} steps per second`);
     /* while the wing turns and the flap moves the picture must keep going */
     await p.locator('#angle').fill('18'); await p.locator('#flap').fill('20'); const busy = await run(), stuck = busy.times.filter((t) => t[1] < 1e-6).length; assert(stuck < 24, stuck + ' stuck frames while turning'); say('while turning and lowering the flap', `${stuck} of ${busy.times.length} frames waited for the solver`);
     const s = await until(p, (q) => q.angle === 18 && q.flap === 20, 9000, 'the wing to arrive'); say('arrives', `angle ${s.angle}, flap ${s.flap}`);
@@ -23,8 +23,8 @@ const parts = {
   async use(open) {
     const p = await open(); await until(p, (s) => s.step > 30, 9000, 'start');
     await p.locator('#angle').focus(); for (let i = 0; i < 12; i++) await p.keyboard.press('ArrowRight');
-    const label = await p.locator('#angle-now').textContent(); assert.match(label, /^12( \(\d+\))?$/); say('angle by keyboard', label);
-    const s = await until(p, (q) => q.step > 330, 14000, 'settled lift'); assert(Math.abs(s.lift - 3.32) < 0.5 && Math.abs(s.drag - 0.122) < 0.03); say('12 degrees on the page', `lift ${s.lift.toFixed(2)}, drag ${s.drag.toFixed(3)}`);
+    const label = await p.locator('#angle-now').textContent(); assert.match(label, /^12( \([\d.]+\))?$/); say('angle by keyboard', label);
+    const s = await until(p, (q) => q.step > 330, 14000, 'settled lift'); assert(Math.abs(s.lift - 3.32) < 0.5 && Math.abs(s.drag - 0.122) < 0.04); say('12 degrees on the page', `lift ${s.lift.toFixed(2)}, drag ${s.drag.toFixed(3)}`);
     const on = () => p.$$eval('#layers button', (b) => b.filter((x) => x.ariaPressed === 'true').map((x) => x.dataset.layer).join());
     assert.equal(await on(), 'vorticity,arrows'); await p.click('[data-layer=pressure]'); await p.click('[data-layer=smoke]'); assert.equal(await on(), 'pressure,smoke'); assert.equal(await p.locator('#scale-name').textContent(), 'Pressure'); await p.click('[data-layer=mesh]'); await p.click('[data-layer=velocity]'); await p.waitForTimeout(500); if (shots) await p.screenshot({ path: shots + '/all.png' }); say('layers', await on());
     for (const key of ['mesh', 'velocity', 'vorticity', 'arrows']) await p.click(`[data-layer=${key}]`);

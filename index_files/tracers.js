@@ -1,6 +1,6 @@
 /* Things carried by the air: drifting arrows, streaklines, and fixed velocity arrows. */
 (function () {
-  const ARROWS = 1500, LINES = 41, LINE_GAP = 0.085, LINE_CENTRE = -0.33, LINE_SPREAD = 1, REACH = 0.21;
+  const ARROWS = 1700, NEAR_WING = 0.42, LINES = 41, LINE_GAP = 0.085, LINE_CENTRE = -0.33, LINE_SPREAD = 1, REACH = 0.21;
   Tunnel.Tracers = class {
     constructor(view) {
       this.view = view; this.list = new Float32Array(5 * 9000);
@@ -15,18 +15,23 @@
     drift(p, dt) { if (!this.speed(p)) return false; const x = p.x, y = p.y; p.x += p.u * dt * 0.5; p.y += p.v * dt * 0.5; if (!this.speed(p)) return false; p.x = x + p.u * dt; p.y = y + p.v * dt; return true; }
     bounds() { const { view } = this, [left, top] = view.toAir(0, 0), [right, bottom] = view.toAir(view.width, view.height); return { left: Math.max(-9.9, left), right: Math.min(29.9, right), top: Math.min(9.9, top), bottom: Math.max(-9.9, bottom) }; }
 
+    /* Some start anywhere in view, the rest in a random triangle: triangles are small near the wing, so particles gather where the detail is. */
+    place(p, box) {
+      if (Math.random() < NEAR_WING) { const spot = this.locator.randomSpot(); p.e = spot.e; p.x = spot.x; p.y = spot.y; if (p.x > box.left && p.x < box.right && p.y > box.bottom && p.y < box.top) return; }
+      p.x = box.left - 0.2 + Math.random() * (box.right - box.left); p.y = box.bottom + Math.random() * (box.top - box.bottom); p.e = 0;
+    }
     driftArrows(dt) {
-      const box = this.bounds(), { list } = this, wanted = Math.min(ARROWS, Math.round((this.view.width * this.view.height) / 850)); let n = 0;
+      const box = this.bounds(), { list } = this, wanted = Math.min(ARROWS, Math.round((this.view.width * this.view.height) / 760)); let n = 0;
       for (let i = 0; i < wanted; i++) {
         const p = this.arrows[i];
         if (p.life <= 0 || p.x > box.right || p.y > box.top || p.y < box.bottom || !this.drift(p, dt)) {
-          p.x = box.left - 0.2 + Math.random() * (box.right - box.left); p.y = box.bottom + Math.random() * (box.top - box.bottom); p.age = 0; p.full = p.life = 1.5 + 4 * Math.random(); p.e = 0;
+          this.place(p, box); p.age = 0; p.life = 2 + 5 * Math.random();
           if (!this.speed(p)) { p.life = 0; continue; }
         }
         p.life -= dt; p.age += dt; const shown = Math.min(1, p.age * 3, p.life * 3) * 0.95;
         list.set([p.x - p.u * REACH, p.y - p.v * REACH, p.u * REACH, p.v * REACH, Math.max(0, shown)], 5 * n++);
       }
-      this.view.drawArrows(list, n, { wide: 2.6, head: 6, tint: [0.08, 0.42, 0.46] });
+      this.view.drawArrows(list, n, { wide: 1.7, head: -1, tint: [0.08, 0.42, 0.46] });
     }
     driftSmoke(dt) {
       const box = this.bounds(), from = Math.max(-9.5, box.left - 0.3); this.due -= dt;

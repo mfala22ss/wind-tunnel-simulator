@@ -12,13 +12,13 @@ Tunnel.part(function (Tunnel) {
 
   Tunnel.Flow = class {
     constructor(mesh, options = {}) {
-      Object.assign(this, { substeps: 2, viscosity: 1e-5, turbulent: true, slip: true, eddy: 0.12, eddyFar: 0.35, crosswind: 0, friction: 1, inflow: () => 1, sides: 'slip', turnRate: 0.4, turnPickup: 0.5 }, options);
-      this.dt = (options.stepSize || Tunnel.STEP) / this.substeps; this.time = 0; this.spin = 0;
+      Object.assign(this, { substeps: 2, viscosity: 1e-5, turbulent: true, slip: true, eddy: 0.12, eddyFar: 0.15, layer: 0.02, crosswind: 0, friction: 4, inflow: () => 1, sides: 'slip', turnRate: 0.185, turnPickup: 0.14, buildUp: 0 }, options);
+      this.dt = (options.stepSize || Tunnel.STEP) / this.substeps; this.time = 0; this.spin = 0; this.flapSpin = 0; this.flap = this.flapTarget = mesh.flap || 0;
       this.angle = this.target = options.angle || 0;
       const n = mesh.nodeCount;
       this.setMesh(mesh);
       this.place(this.angle);
-      for (let i = 0; i < n; i++) this.u[i] = this.inflow(this.y[i]);
+      for (let i = 0; i < n; i++) this.u[i] = this.wind * this.inflow(this.y[i]);
       this.prepare(); this.holdWalls(this.u, this.v);
       this.project(this.u, this.v, true); this.p.fill(0);
       this.uOld.set(this.u); this.vOld.set(this.v);
@@ -39,6 +39,7 @@ Tunnel.part(function (Tunnel) {
       this.bodies = mesh.loops.slice(0, -1); this.wallNodes = this.bodies.flat();
       this.still = new Uint8Array(n); for (const i of this.wallNodes) { this.kind[i] = this.slip ? WALL : GIVEN; this.still[i] = 1; }
       this.sweep = Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => mesh.x[a] - mesh.x[b]);
+      this.measureFlapShare();
       /* distance from each triangle to the nearest wall point, for the mixing length */
       if (mesh.gap) { this.gap = mesh.gap; return; }
       this.gap = mesh.gap = new Float64Array(t.length / 3);
@@ -47,6 +48,12 @@ Tunnel.part(function (Tunnel) {
         for (const i of this.wallNodes) { const d = (mesh.x[i] - x) ** 2 + (mesh.y[i] - y) ** 2; if (d < best) best = d; }
         this.gap[e] = Math.sqrt(best);
       }
+    }
+    /* How far each node follows the flap when it bends away from the angle the mesh was made for: 1 on the flap, 0 on the main wing and far away. */
+    measureFlapShare() {
+      const { mesh } = this; if (mesh.flap === undefined || mesh.share) return;
+      const share = (mesh.share = new Float64Array(mesh.nodeCount)), nearest = (loop, x, y) => { let best = 1e9; for (const i of loop) best = Math.min(best, (mesh.x[i] - x) ** 2 + (mesh.y[i] - y) ** 2); return Math.sqrt(best); };
+      for (let i = 0; i < share.length; i++) { const a = nearest(this.bodies[0], mesh.x[i], mesh.y[i]), b = nearest(this.bodies[1], mesh.x[i], mesh.y[i]); share[i] = Math.max(0, 1 - b / 2) * (a / (a + b)); }
     }
     /* The flap moved: carry the flow over to a new mesh by reading the old one at the new nodes. */
     changeMesh(mesh) {
@@ -57,16 +64,18 @@ Tunnel.part(function (Tunnel) {
         if (e < 0) { e = find.blocked; w = find.weights(e, X, Y); let sum = 0; for (let k = 3; k < 6; k++) { w[k] = Math.max(0, w[k]); sum += w[k]; } for (let k = 3; k < 6; k++) w[k] /= sum; } else w = find.weights(e, X, Y);
         from = e; names.forEach((name, f) => { this[name][i] = w[3] * old[f][w[0]] + w[4] * old[f][w[1]] + w[5] * old[f][w[2]]; });
       }
-      this.prepare(); this.moveWalls(); this.holdWalls(this.u, this.v); this.holdWalls(this.uOld, this.vOld);
+      this.prepare(); this.holdWalls(this.u, this.v); this.holdWalls(this.uOld, this.vOld);
     }
     onSide(box, i) { const ys = box.map((k) => this.mesh.y[k]); return this.mesh.y[i] === Math.min(...ys) || this.mesh.y[i] === Math.max(...ys); }
 
     /* Turn the wing: nodes near it turn with it, nodes near the tunnel walls stay. */
     place(angle) {
-      const { mesh, x, y } = this, turn = (angle * Math.PI) / 180, scale = 1 / Math.log(SPIN_TO / SPIN_FROM);
+      const { mesh, x, y } = this, turn = (angle * Math.PI) / 180, scale = 1 / Math.log(SPIN_TO / SPIN_FROM), bend = mesh.share ? ((this.flap - mesh.flap) * Math.PI) / 180 : 0;
       for (let i = 0; i < x.length; i++) {
-        const r = Math.sqrt(mesh.x[i] ** 2 + mesh.y[i] ** 2), a = turn * (r <= SPIN_FROM ? 1 : r >= SPIN_TO ? 0 : 1 - Math.log(r / SPIN_FROM) * scale), c = Math.cos(a), s = Math.sin(a);
-        x[i] = c * mesh.x[i] + s * mesh.y[i]; y[i] = -s * mesh.x[i] + c * mesh.y[i];
+        let X = mesh.x[i], Y = mesh.y[i];
+        if (bend && mesh.share[i]) { const b = bend * mesh.share[i], p = X - Tunnel.PIVOT[0], q = Y - Tunnel.PIVOT[1], c = Math.cos(b), s = Math.sin(b); X = Tunnel.PIVOT[0] + c * p + s * q; Y = Tunnel.PIVOT[1] - s * p + c * q; }
+        const r = Math.sqrt(X * X + Y * Y), a = turn * (r <= SPIN_FROM ? 1 : r >= SPIN_TO ? 0 : 1 - Math.log(r / SPIN_FROM) * scale), c = Math.cos(a), s = Math.sin(a);
+        x[i] = c * X + s * Y; y[i] = -s * X + c * Y;
       }
       this.angle = angle;
     }
@@ -106,32 +115,31 @@ Tunnel.part(function (Tunnel) {
         const s = (u[i] - su[i]) * tx[i] + (v[i] - sv[i]) * ty[i]; u[i] = su[i] + s * tx[i]; v[i] = sv[i] + s * ty[i];
       }
     }
-    given(i) { return this.kind[i] === GIVEN && this.still[i] ? 0 : this.inflow(this.mesh.y[i]); }
+    given(i) { return this.still[i] ? 0 : this.wind * this.inflow(this.mesh.y[i]); }
+    /* The wind rises smoothly from still air over the first buildUp units of time. */
+    get wind() { return this.time < this.buildUp ? (1 - Math.cos((Math.PI * this.time) / this.buildUp)) / 2 : 1; }
 
+    /* Speed up and slow down gently, and arrive without overshooting. */
+    ease(at, target, spin) {
+      const { dt, turnRate, turnPickup } = this, degrees = 180 / Math.PI, left = target - at, change = turnPickup * dt; if (!left && !spin) return { at, spin };
+      const wanted = Math.sign(left) * Math.min(turnRate, Math.sqrt((1.6 * turnPickup * Math.abs(left)) / degrees)), next = spin + Math.max(-change, Math.min(change, wanted - spin)), move = next * dt * degrees;
+      const arrive = Math.abs(left) < 0.02 || (Math.abs(move) >= Math.abs(left) && Math.abs(next) <= 2 * change);
+      return arrive ? { at: target, spin: 0 } : { at: at + move, spin: next };
+    }
     advance() {
-      const { dt, turnRate, turnPickup } = this, degrees = 180 / Math.PI, left = this.target - this.angle;
-      if (left || this.spin) {
-        /* speed up and slow down gently, and arrive without overshooting */
-        const wanted = Math.sign(left) * Math.min(turnRate, Math.sqrt((1.6 * turnPickup * Math.abs(left)) / degrees)), change = turnPickup * dt;
-        this.spin += Math.max(-change, Math.min(change, wanted - this.spin));
-        const move = this.spin * dt * degrees, arrive = Math.abs(left) < 0.02 || (Math.abs(move) >= Math.abs(left) && Math.abs(this.spin) <= 2 * change), oldX = Float64Array.from(this.x), oldY = Float64Array.from(this.y);
-        this.place(arrive ? this.target : this.angle + move); if (arrive) this.spin = 0;
+      const { dt } = this;
+      if (this.target !== this.angle || this.spin || this.flapTarget !== this.flap || this.flapSpin) {
+        const turned = this.ease(this.angle, this.target, this.spin), bent = this.ease(this.flap, this.flapTarget, this.flapSpin), oldX = Float64Array.from(this.x), oldY = Float64Array.from(this.y);
+        this.spin = turned.spin; this.flap = bent.at; this.flapSpin = bent.spin; this.place(turned.at);
         for (let i = 0; i < oldX.length; i++) { this.wu[i] = (this.x[i] - oldX[i]) / dt; this.wv[i] = (this.y[i] - oldY[i]) / dt; }
         this.prepare(); this.moving = true;
       } else if (this.moving) { this.wu.fill(0); this.wv.fill(0); this.moving = false; }
-      this.moveWalls(); this.momentum(); this.limit(); this.project(this.u, this.v, false); this.limit();
+      this.su.set(this.wu); this.sv.set(this.wv); this.momentum(); this.limit(); this.project(this.u, this.v, false); this.limit();
       this.time += dt;
     }
     limit() {
       const { u, v } = this;
       for (let i = 0; i < u.length; i++) { const fast = Math.sqrt(u[i] * u[i] + v[i] * v[i]) / TOP_SPEED; if (fast > 1) { u[i] /= fast; v[i] /= fast; this.limited = (this.limited || 0) + 1; } }
-    }
-    /* Speed of the solid surface at each wall node: the turning wing plus the turning flap. */
-    moveWalls() {
-      const { su, sv, wu, wv, x, y } = this; su.set(wu); sv.set(wv);
-      if (!this.flapSpin) return;
-      const [px, py] = Tunnel.turn(Tunnel.PIVOT, this.angle);
-      for (const i of this.bodies[1]) { su[i] += this.flapSpin * (y[i] - py); sv[i] -= this.flapSpin * (x[i] - px); }
     }
     step() { for (let k = 0; k < this.substeps; k++) this.advance(); this.measureSwirl(); }
 
@@ -147,7 +155,7 @@ Tunnel.part(function (Tunnel) {
         const a0 = cu[n0] - wu[n0], a1 = cu[n1] - wu[n1], a2 = cu[n2] - wu[n2], b0 = cv[n0] - wv[n0], b1 = cv[n1] - wv[n1], b2 = cv[n2] - wv[n2];
         const sa = a0 + a1 + a2, sb = b0 + b1 + b2, a = sa / 3, b = sb / 3, speed = Math.sqrt(a * a + b * b) + 1e-9;
         let nu = this.viscosity;
-        if (this.turbulent) { const far = Math.min(1, Math.max(0, (gap[e] - 0.2) / 0.4)), l = Math.min(KARMAN * gap[e], (this.eddy + (this.eddyFar - this.eddy) * far) * length[e]); nut[e] = l * l * Math.sqrt(2 * ux * ux + 2 * vy * vy + (uy + vx) ** 2); nu += nut[e]; }
+        if (this.turbulent) { const far = Math.min(1, Math.max(0, (gap[e] - 0.2) / 0.4)), l = Math.min(KARMAN * gap[e], Math.max(this.layer, (this.eddy + (this.eddyFar - this.eddy) * far) * length[e])); nut[e] = l * l * Math.sqrt(2 * ux * ux + 2 * vy * vy + (uy + vx) ** 2); nu += nut[e]; }
         const g0 = a * x0 + b * y0, g1 = a * x1 + b * y1, g2 = a * x2 + b * y2, h = (2 * speed) / (Math.abs(g0) + Math.abs(g1) + Math.abs(g2) + 1e-9);
         const tau = 1 / Math.sqrt((2 / dt) ** 2 + ((2 * speed) / h) ** 2 + ((4 * nu) / (h * h)) ** 2), skew = Math.max((ux + vy) / 2, -rate / 2) * (A / 12), m = (rate * A) / 12;
         const pm = (p[n0] + p[n1] + p[n2]) / 3, dpx = p[n0] * x0 + p[n1] * x1 + p[n2] * x2, dpy = p[n0] * y0 + p[n1] * y1 + p[n2] * y2;
@@ -227,8 +235,9 @@ Tunnel.part(function (Tunnel) {
     forces() {
       const { u, v, bu, bv, matrix, graph: { start, column } } = this; let fx = 0, fy = 0;
       for (const i of this.wallNodes) { fx += bu[i]; fy += bv[i]; for (let k = start[i]; k < start[i + 1]; k++) { fx -= matrix[k] * u[column[k]]; fy -= matrix[k] * v[column[k]]; } }
-      return { lift: fy, drag: fx };
+      return { lift: fy, drag: fx, pressureDrag: this.pressureDrag() };
     }
+    pressureDrag() { let sum = 0; for (const i of this.wallNodes) sum += this.p[i] * this.nx[i]; return sum; }
     /* The same force added up over the surface: pressure plus wall friction. Used as a cross-check. */
     surfaceForces() {
       const { p, nx, ny, drag, u, v, su, sv } = this; let pressureX = 0, lift = 0, rubX = 0, rubY = 0;

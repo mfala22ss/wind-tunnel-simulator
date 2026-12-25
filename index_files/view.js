@@ -26,7 +26,12 @@
   const ARROW_FRAGMENT = `#version 300 es
     precision highp float; in vec2 at; in float shown, longPx; uniform float wide, head; uniform vec3 tint; out vec4 colour;
     void main() {
-      float s = clamp(at.x / longPx, 0.0, 1.0), tip = min(head, longPx * 0.55), back = longPx - at.x;
+      float s = clamp(at.x / longPx, 0.0, 1.0);
+      if (head < 0.0) { /* dart: a fading tail with one straight edge and one barb near the front */
+        float barb = wide * (s < 0.78 ? s / 0.78 : (1.0 - s) / 0.22), a = clamp(at.y + 0.6, 0.0, 1.0) * clamp(barb + 0.4 - at.y, 0.0, 1.0) * clamp(at.x + 1.0, 0.0, 1.0) * clamp(longPx - at.x + 0.5, 0.0, 1.0) * shown * mix(0.05, 1.0, s);
+        colour = vec4(mix(tint, tint * 0.1, s * s) * a, a); return;
+      }
+      float tip = min(head, longPx * 0.55), back = longPx - at.x;
       float half_ = head > 0.0 && back < tip ? wide * back / tip : wide * (head > 0.0 ? 0.32 : 0.5 + 0.5 * s);
       float ink = clamp(half_ + 0.5 - abs(at.y), 0.0, 1.0) * clamp(at.x + 1.0, 0.0, 1.0) * clamp(back + 0.5, 0.0, 1.0);
       float a = ink * shown * mix(0.12, 1.0, s); colour = vec4(mix(tint, tint * 0.15, s * s) * a, a);
@@ -110,7 +115,7 @@
       for (const name of ['tail', 'reach', 'strength', 'corner']) { gl.vertexAttribDivisor(at[name], 0); gl.disableVertexAttribArray(at[name]); }
     }
     drawWing(angle, flap) {
-      const { pen, ratio } = this; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1.2; pen.lineJoin = 'round';
+      const { pen, ratio } = this; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1; pen.lineJoin = 'round';
       this.outlines.forEach(({ points }, i) => {
         pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(Tunnel.turn(i ? Tunnel.turn(q, flap, Tunnel.PIVOT) : q, angle)); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); });
         pen.closePath(); pen.fill(); pen.stroke();

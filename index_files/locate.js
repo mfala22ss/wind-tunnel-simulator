@@ -15,6 +15,11 @@ Tunnel.part(function (Tunnel) {
       for (let e = 0; e < t.length / 3; e++) this.grid[this.cell((x[t[3 * e]] + x[t[3 * e + 1]] + x[t[3 * e + 2]]) / 3, (y[t[3 * e]] + y[t[3 * e + 1]] + y[t[3 * e + 2]]) / 3)] = e;
       let last = 0; for (let i = 0; i < this.grid.length; i++) if (this.grid[i] < 0) this.grid[i] = last; else last = this.grid[i];
     }
+    /* A random point inside a random triangle. */
+    randomSpot() {
+      const { t, x, y } = this, e = Math.floor((Math.random() * t.length) / 3); let r = Math.random(), s = Math.random(); if (r + s > 1) { r = 1 - r; s = 1 - s; }
+      const a = t[3 * e], b = t[3 * e + 1], c = t[3 * e + 2]; return { e, x: x[a] + r * (x[b] - x[a]) + s * (x[c] - x[a]), y: y[a] + r * (y[b] - y[a]) + s * (y[c] - y[a]) };
+    }
     cell(x, y) { return Math.max(0, Math.min(39, Math.floor((y + 10) * 2))) * 80 + Math.max(0, Math.min(79, Math.floor((x + 10) * 2))); }
     walk(x, y, from) {
       const { t, next, x: X, y: Y } = this; let e = from;

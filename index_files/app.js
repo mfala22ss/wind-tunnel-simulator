@@ -1,6 +1,6 @@
 /* Ties it together: the engine computes steps ahead of time, the page plays them back evenly at the screen's own rate. */
 (function () {
-  const STEPS_PER_SECOND = 30, AHEAD = 7, FINE = 1.35;
+  const STEPS_PER_SECOND = 36, AHEAD = 7, FINE = 1.35;
   const $ = (id) => document.getElementById(id), wait = [], meshes = new Map();
   let view, tracers, asked = 0, clock = 0, last = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches, spokenAt = 0, idle = 0, blend = {}, shownMesh = null, drawnOnce = false;
   const setup = { angle: 0, flap: 0, detail: 1 };
@@ -53,7 +53,7 @@
     if (layers.arrows) tracers.driftArrows(flow);
     const angle = a.angle + clock * (next.angle - a.angle), flap = a.flap + clock * (next.flap - a.flap);
     view.drawWing(angle, flap); controls.paint('angle', angle); controls.paint('flap', flap); chart.draw(); drawnOnce = true;
-    if (now - spokenAt > 6000 && a.step) { spokenAt = now; $('spoken').textContent = `Lift ${Tunnel.format(a.lift)}, drag ${Tunnel.format(a.drag)}`; }
+    if (now - spokenAt > 6000 && a.step) { spokenAt = now; $('spoken').textContent = `Lift ${Tunnel.format(a.lift)}, pressure drag ${Tunnel.format(a.drag)}`; }
   }
 
   $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { send({ type: 'reset' }); asked = 0; play(true); });

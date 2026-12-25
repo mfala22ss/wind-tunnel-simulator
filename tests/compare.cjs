@@ -12,7 +12,7 @@ function runOne(angle, flap) {
   for (let step = 0; step < STEPS; step++) {
     flow.step();
     const force = flow.forces();
-    lift.push(force.lift); drag.push(force.drag);
+    lift.push(force.lift); drag.push(force.pressureDrag);
   }
   const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
   const range = (list) => [Math.min(...list), Math.max(...list)];

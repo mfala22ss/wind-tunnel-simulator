@@ -6,7 +6,6 @@
 <title>Smoke Tunnel</title>
 <meta name="claude:search" content="A live wind tunnel for a wing with a slotted flap. Tilt the wing, lower the flap and watch arrows, swirl colours, pressure, streaklines and the lift and drag chart respond. Full-screen pale grey air with a white wing, teal labels and a rainbow colour bar. A computational fluid dynamics (CFD) airfoil simulator.">
 <meta name="description" content="A live wind tunnel: tilt a wing, lower its flap and watch the air, the lift and the drag respond.">
-<link rel="stylesheet" href="index_files/fonts/fonts.css">
 <link rel="stylesheet" href="index_files/style.css">
 </head>
 <body>
@@ -23,16 +22,18 @@
 
   <section class="controls" aria-label="Wing">
     <div class="dial">
-      <label for="angle">Angle of attack</label><output id="angle-now" for="angle">0</output>
+      <label for="angle">Angle of Attack</label><output id="angle-now" for="angle">0</output>
+      <i class="track" aria-hidden="true"></i>
       <input type="range" id="angle" min="-46" max="46" step="1" value="0">
-      <span class="ends" aria-hidden="true"><span>−46 min</span><span>46 max</span></span>
+      <span class="ends" aria-hidden="true"><span>−46 Min</span><span>46 Max</span></span>
     </div>
     <div class="dial">
-      <label for="flap">Flap angle</label><output id="flap-now" for="flap">0</output>
-      <input type="range" id="flap" class="ticked" min="0" max="40" step="2.5" value="0">
-      <span class="ends" aria-hidden="true"><span>0 min</span><span>40 max</span></span>
+      <label for="flap">Flap Angle</label><output id="flap-now" for="flap">0</output>
+      <i class="track ticked" aria-hidden="true"></i>
+      <input type="range" id="flap" min="0" max="40" step="5" value="0">
+      <span class="ends" aria-hidden="true"><span>0 Min</span><span>40 Max</span></span>
     </div>
-    <label class="switch"><span>High resolution</span><input type="checkbox" role="switch" id="fine"><i aria-hidden="true"></i></label>
+    <label class="switch"><span>High Resolution</span><input type="checkbox" role="switch" id="fine"><i aria-hidden="true"></i></label>
   </section>
 
   <section class="display" aria-labelledby="display-title">
@@ -64,9 +65,9 @@
     <h3>What the colours mean</h3>
     <p>Vorticity is how fast the air is spinning. Red spins anticlockwise and blue clockwise. Most of it is born in the thin layer that rubs along the wing. Pressure is measured against the still tunnel: red pushes, blue pulls.</p>
     <h3>What the numbers mean</h3>
-    <p>The wing is 5 units long in wind of speed 1 and density 1, at a Reynolds number of 500,000. Lift and drag are forces per unit of span on the wing and flap together. Divide by 2.5 for the usual coefficients.</p>
+    <p>The wing is 5 units long in wind of speed 1 and density 1, at a Reynolds number of 500,000. Lift and drag are forces per unit of span on the wing and flap together. Divide by 2.5 for the usual coefficients. Drag here counts air pressure only and leaves out the rubbing of air along the skin, which would add about 0.05 to 0.07.</p>
     <h3>How far to trust it</h3>
-    <p>The page solves the flow equations on about 6,000 mesh points while you watch. The method was checked on a standard cylinder test, where it lands within about 2% of published results. Turbulence and wall friction are modelled, not resolved, and real stall is three-dimensional. Use it to build intuition, not to design an aircraft.</p>
+    <p>The page solves the flow equations on about 6,000 mesh points while you watch. The method was checked on a standard cylinder test, where it lands within about 3% of published results. Turbulence and wall friction are modelled, not resolved, and real stall is three-dimensional. Use it to build intuition, not to design an aircraft.</p>
   </aside>
 </main>
 <script src="index_files/motion.js"></script>
