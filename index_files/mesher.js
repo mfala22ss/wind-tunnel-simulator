@@ -181,4 +181,10 @@ Tunnel.part(function (Tunnel) {
     mesh.outlines = bodies.map((b) => b.points); mesh.corners = bodies.map((b) => b.corners); mesh.flap = flapDegrees;
     return mesh;
   };
+  /* A cylinder one unit across, fine at its skin and along its wake. */
+  Tunnel.roundMesh = function (detail = 1) {
+    const points = Array.from({ length: 720 }, (_, i) => [0.5 * Math.cos((i * Math.PI) / 360), 0.5 * Math.sin((i * Math.PI) / 360)]);
+    const fieldSize = (x, y, near) => { const wake = x > 0 ? 0.075 + 0.014 * x + 0.12 * Math.max(0, Math.abs(y) - 1.3 - 0.05 * x) : Infinity; return Math.min(wake, 0.03 + 0.16 * near) / detail; };
+    return Tunnel.mesh([{ points, corners: [] }], BOX, { bodySize: () => 0.03 / detail, fieldSize, largest: 0.9 / detail });
+  };
 });

@@ -9,10 +9,14 @@ Tunnel.part(function (Tunnel) {
   const KARMAN = 0.41, WALL_CONSTANT = 9.8;
   const SPIN_FROM = 2.95, SPIN_TO = 9.5; // the mesh turns rigidly inside, not at all outside
   Tunnel.STEP = 0.075;
+  /* Smooth air that sticks to a cylinder: no turbulence model, nothing tuned. */
+  Tunnel.roundOptions = (reynolds) => ({ slip: false, turbulent: false, viscosity: 1 / reynolds });
+  /* A brief twitch of the cylinder, so the vortices need not wait for chance to start. */
+  Tunnel.nudge = (time) => (time < 6 ? 0.4 * Math.sin((Math.PI * time) / 3) : 0);
 
   Tunnel.Flow = class {
     constructor(mesh, options = {}) {
-      Object.assign(this, { substeps: 2, viscosity: 1e-5, turbulent: true, slip: true, eddy: 0.12, eddyFar: 0.15, layer: 0.02, crosswind: 0, friction: 4, inflow: () => 1, sides: 'slip', turnRate: 0.185, turnPickup: 0.14, buildUp: 0 }, options);
+      Object.assign(this, { substeps: 2, viscosity: 1e-5, turbulent: true, slip: true, eddy: 0.12, eddyFar: 0.15, layer: 0.02, crosswind: 0, friction: 4, inflow: () => 1, sides: 'slip', turnRate: 0.185, turnPickup: 0.14, buildUp: 0, roll: 0 }, options);
       this.dt = (options.stepSize || Tunnel.STEP) / this.substeps; this.time = 0; this.spin = 0; this.flapSpin = 0; this.flap = this.flapTarget = mesh.flap || 0;
       this.angle = this.target = options.angle || 0;
       const n = mesh.nodeCount;
@@ -111,11 +115,12 @@ Tunnel.part(function (Tunnel) {
     holdWalls(u, v) {
       const { kind, tx, ty, su, sv } = this;
       for (let i = 0; i < u.length; i++) {
-        if (kind[i] < WALL) { if (kind[i] === GIVEN) { u[i] = this.given(i); v[i] = 0; } continue; }
+        if (kind[i] < WALL) { if (kind[i] === GIVEN) { u[i] = this.given(i); v[i] = this.still[i] ? this.roll * this.x[i] : 0; } continue; }
         const s = (u[i] - su[i]) * tx[i] + (v[i] - sv[i]) * ty[i]; u[i] = su[i] + s * tx[i]; v[i] = sv[i] + s * ty[i];
       }
     }
-    given(i) { return this.still[i] ? 0 : this.wind * this.inflow(this.mesh.y[i]); }
+    /* roll: how fast a round body at the origin spins, anticlockwise. */
+    given(i) { return this.still[i] ? -this.roll * this.y[i] : this.wind * this.inflow(this.mesh.y[i]); }
     /* The wind rises smoothly from still air over the first buildUp units of time. */
     get wind() { return this.time < this.buildUp ? (1 - Math.cos((Math.PI * this.time) / this.buildUp)) / 2 : 1; }
 
