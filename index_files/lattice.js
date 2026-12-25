@@ -47,8 +47,8 @@
         this.load[i] = (2 * g[i]) / ((p.corners[3][0] - p.corners[0][0] + p.corners[2][0] - p.corners[1][0]) / 2); // pressure difference over wind pressure
       }
       const q = area / 2, lift = (F[2] * wind[0] - F[0] * wind[2]) / q, near = (F[0] * wind[0] + F[2] * wind[2]) / q;
-      /* roll: right wing down; pitch: nose up; yaw: nose right */
-      return { lift, drag: this.wakeDrag() / q, nearDrag: near, side: F[1] / q, roll: -M[0] / (q * span), pitch: M[1] / (q * chord), yaw: -M[2] / (q * span) };
+      /* roll: right wing down; pitch: nose up; yaw: nose right. Roll and yaw are taken about the wind and the line square to it, not the tilted body. */
+      return { lift, drag: this.wakeDrag() / q, nearDrag: near, side: F[1] / q, roll: -(M[0] * wind[0] + M[2] * wind[2]) / (q * span), pitch: M[1] / (q * chord), yaw: -(M[2] * wind[0] - M[0] * wind[2]) / (q * span) };
     }
     /* Induced drag read off far behind, where only the legs are left: the energy the wake carries away. */
     wakeDrag() {

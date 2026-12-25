@@ -1,6 +1,13 @@
 # Smoke Tunnel
 
-A wing with a slotted flap in a wind tunnel, solved live in the browser. Tilt the wing or lower the flap, and the air, lift and drag respond.
+A live wind tunnel in the browser, with four tabs:
+
+| Tab | What it shows | How the air is found |
+| --- | --- | --- |
+| Wing | A wing with a slotted flap | Flow equations solved on a mesh while you watch |
+| Cylinder | Vortices peeling off a round body; Reynolds number and spin | The same solver, with no turbulence model |
+| Basic flows | Shear, channel, head-on, one vortex, an array of vortices | Exact formulas, proved in Lean |
+| Aeroplane | A light aeroplane in 3D with ailerons, elevator and rudder | Vortex lattice method |
 
 Open `index.html`. It needs no install, build step or internet, only a browser with WebGL 2.
 
@@ -12,9 +19,13 @@ Open `index.html`. It needs no install, build step or internet, only a browser w
 | `mesher.js` | Fits triangles around the outline (Delaunay), finest at the nose and in the slot |
 | `linear.js` | Sparse matrix factoring and solving |
 | `flow.js` | The flow equations: linear finite elements, second-order time steps, pressure projection, moving mesh, mixing-length turbulence, log-law friction for a rough wall, forces |
+| `exact.js` | The five basic flows, straight from their formulas |
 | `engine.js` | Runs the solver in a background worker, turns the wing gradually and changes mesh as the flap moves |
+| `scenes.js` | What each tab holds: sliders, layers, shapes, lessons and words |
+| `plane.js`, `lattice.js` | The aeroplane's surfaces; the vortex lattice solver, its forces and the air around it |
+| `plane-shape.js`, `plane-view.js`, `plane-app.js` | The 3D model, its drawing, and the aeroplane tab |
 | `locate.js`, `tracers.js` | Finds the triangle under a point; drifting arrows, streaklines, velocity arrows |
-| `view.js`, `chart.js` | Colours, mesh lines, wing; the force chart |
+| `view.js`, `chart.js` | Colours, mesh lines, solid shapes; the force chart and the vortex rhythm |
 | `controls.js`, `app.js` | Controls and lessons; even playback at 36 steps a second |
 
 ## Accuracy
@@ -39,19 +50,52 @@ Drag is air pressure only. Total drag, with skin friction, is 0.05 to 0.07 highe
 
 Limits: two dimensional; turbulence and wall friction are modelled; node speed is capped at 10 times the wind for safety, which acts during hard turns and deep stall; a new mesh is used for every 2.5 degrees of flap, and that single step repeats the previous force. Not compared with experiment.
 
+### Cylinder tab
+
+Vortex rhythm (Strouhal number) against Williamson's published formula, not tuned:
+
+| Reynolds number | Here | Published |
+| --- | --- | --- |
+| 60 | 0.1416 | 0.1358 |
+| 100 | 0.1696 | 0.1643 |
+| 160 | 0.1911 | 0.1864 |
+
+It runs 2.5 to 4.3% fast. The tunnel walls probably explain part of that; this was not tested separately. At 30 nothing sheds, as expected.
+
+### Aeroplane tab
+
+| Check | Here | Expected |
+| --- | --- | --- |
+| Swept wing from a textbook (Bertin), lift per radian | 3.444 | 3.443 |
+| Straight wing, 6 times as long as wide | 4.270 | 4.529 (Helmbold's approximate formula) |
+| Endless wing | 6.230 | 6.283 (2 pi) |
+
+Forces cover the wing, tail and fin. No friction, stall, propeller or lift from the body, and the wake is drawn straight. The body pushes the drawn arrows aside by a simple rule that does not touch the forces.
+
+## Proofs
+
+`proofs/Flows.lean` states the two-dimensional incompressible Navier-Stokes equations with Mathlib's derivatives, because Mathlib has no fluid mechanics of its own. It proves that each basic flow solves them, that shear and channel air sticks to the walls, that the channel formula fails without its pressure, and the formula for a straight piece of vortex used by the aeroplane.
+
+`sh proofs/check.sh` compiles it and lists what each theorem rests on: only `propext`, `Classical.choice` and `Quot.sound`. The separate kernel replay (`leanchecker`) crashes on this version of macOS and has not been run.
+
+The proofs cover the formulas. The JavaScript that types them in, the mesh solver and the lattice solver are tested, not proved.
+
 ## Tests
 
 `PW` must point to a `playwright-core` folder, and Google Chrome must be installed. Run the `ui.cjs` parts one at a time, because they share the graphics card.
 
-Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.cjs steady` fails if one appears or vanishes in view. More of them are let in on the stream that meets the wing, so arrow crowding shows nothing about the air. Zooming out thins them.
+Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.cjs steady` fails if one appears or vanishes in view. More of them are let in on the stream that meets the wing, so arrow crowding shows nothing about the air. Zooming out thins them. Slow arrows are stretched to about 8 pixels so they can be read; they shrink away only where the air is almost still.
 
     node tests/mesh.cjs
     node tests/engine.cjs
+    node tests/exact.cjs
+    node tests/plane.cjs
+    node tests/round.cjs 100            # Reynolds number, then an optional spin
     node tests/benchmark.cjs cylinder
     node tests/benchmark.cjs force
     node tests/compare.cjs
     node tests/motion.cjs turn          # also: start, flap
-    PW=... node tests/ui.cjs motion     # also: steady, use, small, blocked
+    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, tabs, plane, use, small, blocked
 
 ## Credits
 

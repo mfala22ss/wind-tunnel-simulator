@@ -1,57 +1,62 @@
-/* Sliders, layer buttons, colour bar and the lesson panel. */
+/* Tabs, sliders, layer buttons, colour bar and the lesson panel, laid out from the scene's description in scenes.js. */
 (function () {
   const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)');
   const EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></svg>';
-  const LAYERS = [
-    ['mesh', 'Mesh', 'The triangles the equations are solved on.'],
-    ['velocity', 'Velocity', 'Arrows at fixed points. Longer means faster.'],
-    ['pressure', 'Pressure', 'Red air pushes, blue air pulls.'],
-    ['vorticity', 'Vorticity', 'How fast the air spins, and which way.'],
-    ['arrows', 'Particles', 'Small arrows carried along by the air.'],
-    ['smoke', 'Streaklines', 'Smoke released in a row ahead of the wing.'],
-  ];
-  const RIVALS = { pressure: 'vorticity', vorticity: 'pressure', arrows: 'smoke', smoke: 'arrows' };
-  const LESSONS = [
-    [0, 0, 'Cruise', 'Level wing, flap in. Thin layers, a clean wake, very little drag.'],
-    [12, 0, 'Climb', 'Tilt up to 12 degrees. Lift grows more than fourfold while the air still follows the wing.'],
-    [0, 20, 'Landing flap', 'Level wing, flap down 20. Watch air squeeze through the slot and lift jump as much as tilting did.'],
-    [25, 0, 'Stall', 'At 25 degrees the air lets go of the top. Vortices roll off and drag climbs steeply.'],
-    [-12, 0, 'Upside down', 'Tilt the nose below the wind. This wing was shaped to work the other way up.'],
-  ];
   Tunnel.signed = (v) => String(v).replace('-', '\u2212');
 
   Tunnel.Controls = class {
-    /* tell(changes) hears about every change the person makes. */
-    constructor(tell) {
-      this.tell = tell; this.layers = { mesh: false, velocity: false, pressure: false, vorticity: true, arrows: true, smoke: false };
-      for (const key of ['angle', 'flap']) { const input = $(key); input.addEventListener('input', () => { this.paint(key); tell({ [key]: +input.value }); }); this.paint(key); }
+    /* tell(changes) hears about every change the person makes; go(name) asks for another scene. */
+    constructor(tell, go) {
+      this.tell = tell; this.kept = new Map(); this.now = {};
+      const pressed = (id, act) => $(id).addEventListener('click', (e) => { const target = e.target.closest('[data-key]'); if (target) act(target.dataset.key, e); });
+      $('tabs').innerHTML = Tunnel.TABS.map(([tab, name, first]) => `<a href="#${first}" data-key="${tab}">${name}</a>`).join('');
+      pressed('tabs', (tab, e) => { e.preventDefault(); go(tab === 'basic' ? this.flow || 'shear' : tab); });
+      $('picker').innerHTML = Tunnel.FLOWS.map((f) => `<button type="button" data-key="${f.key}">${f.name}</button>`).join(''); pressed('picker', go);
+      $('dials').addEventListener('input', (e) => { const key = e.target.id; this.paint(key); this.values[key] = +e.target.value; tell({ values: { [key]: +e.target.value } }); });
       $('fine').addEventListener('change', (e) => tell({ fine: e.target.checked }));
-      $('layers').innerHTML = LAYERS.map(([key, name, tip]) => `<button type="button" data-layer="${key}" aria-pressed="${this.layers[key]}" title="${tip}">${EYE}<span>${name}</span></button>`).join('');
-      $('layers').addEventListener('click', (e) => { const button = e.target.closest('button'); if (button) this.toggle(button.dataset.layer); });
-      $('lessons').innerHTML = LESSONS.map(([, , name, text], i) => `<button type="button" data-lesson="${i}"><strong>${name}</strong>${text}</button>`).join('');
-      $('lessons').addEventListener('click', (e) => { const button = e.target.closest('button'); if (!button) return; const [angle, flap] = LESSONS[button.dataset.lesson]; this.set(angle, flap); if (innerWidth < 760) this.lesson(false); });
+      pressed('layers', (key) => this.toggle(key));
+      pressed('lessons', (key) => { const [values] = this.scene.lessons[key]; if (values.flow) go(values.flow); else this.set(values); if (innerWidth < 760) this.lesson(false); });
       $('learn').addEventListener('click', () => this.lesson($('lesson').hidden)); $('lesson-close').addEventListener('click', () => this.lesson(false));
       document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('lesson').hidden) this.lesson(false); });
+    }
+    /* Lays out the page for a scene. Slider positions and layers are remembered when the person comes back. */
+    use(name) {
+      const scene = (this.scene = Tunnel.SCENES[name]); if (scene.key) this.flow = scene.key;
+      if (!this.kept.has(name)) this.kept.set(name, { values: Object.fromEntries(scene.dials.map((d) => [d.key, d.value])), layers: Object.fromEntries(scene.layers.map(([key]) => [key, !!scene.on[key]])) });
+      Object.assign(this, this.kept.get(name)); this.now = {};
+      for (const a of $('tabs').children) if (a.dataset.key === scene.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      for (const b of $('picker').children) b.setAttribute('aria-pressed', b.dataset.key === scene.key);
+      $('picker').hidden = scene.tab !== 'basic'; $('fine-row').hidden = !scene.fine; $('title').textContent = scene.title;
+      $('dials').className = scene.dials.length > 2 ? 'many' : '';
+      $('dials').innerHTML = scene.dials.map(({ key, label, min, max, step, ticked }) => `<div class="dial"><label for="${key}">${label}</label><output id="${key}-now" for="${key}"></output><i class="track${ticked ? ' ticked' : ''}" aria-hidden="true"></i>
+        <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${this.values[key]}"><span class="ends" aria-hidden="true"><span>${Tunnel.signed(min)} Min</span><span>${max} Max</span></span></div>`).join('');
+      for (const { key } of scene.dials) this.paint(key);
+      $('layers').innerHTML = scene.layers.map(([key, label, tip]) => `<button type="button" data-key="${key}" data-layer="${key}" aria-pressed="${this.layers[key]}" title="${tip}">${EYE}<span>${label}</span></button>`).join('');
+      for (const side of ['chart', 'formula', 'readings']) $('side-' + side).hidden = scene.side !== side;
+      $('views').hidden = !scene.solid; $('rhythm').hidden = true;
+      if (scene.formula) $('side-formula').innerHTML = `<div class="maths">${scene.formula}</div><p>${scene.symbols.replace('ν', '<i>ν</i>')}</p><p class="long">${scene.text}</p><p class="proof">Proved in Lean to solve the flow equations: <code>${scene.theorem}</code></p>`;
+      $('lesson-title').textContent = scene.heading; $('lesson-intro').textContent = scene.intro; $('lesson-more').innerHTML = scene.more;
+      $('lessons').innerHTML = scene.lessons.map(([, title, text], i) => `<button type="button" data-key="${i}" data-lesson="${i}"><strong>${title}</strong>${text}</button>`).join('');
       this.scale();
     }
-    set(angle, flap) { $('angle').value = angle; $('flap').value = flap; this.paint('angle'); this.paint('flap'); this.tell({ angle, flap }); }
+    set(values) { Object.assign(this.values, values); for (const key in values) { $(key).value = values[key]; this.paint(key); } this.tell({ values }); }
     paint(key, now) {
       const input = $(key), want = +input.value; input.parentElement.style.setProperty('--fill', `${(100 * (want - input.min)) / (input.max - input.min)}%`);
-      if (now !== undefined) this[key + 'Now'] = now;
-      const moving = this[key + 'Now'] !== undefined && Math.abs(this[key + 'Now'] - want) > 0.05, text = Tunnel.signed(want) + (moving ? ` (${Tunnel.signed(+this[key + 'Now'].toPrecision(3))})` : '');
+      if (now !== undefined) this.now[key] = now;
+      const at = this.now[key], moving = at !== undefined && Math.abs(at - want) > (input.max - input.min) / 1800, text = Tunnel.signed(want) + (moving ? ` (${Tunnel.signed(+at.toPrecision(3))})` : '');
       if ($(key + '-now').textContent !== text) $(key + '-now').textContent = text;
     }
     toggle(key) {
-      this.layers[key] = !this.layers[key]; if (this.layers[key] && RIVALS[key]) this.layers[RIVALS[key]] = false;
+      const rival = this.scene.rivals[key]; this.layers[key] = !this.layers[key]; if (this.layers[key] && rival) this.layers[rival] = false;
       for (const button of $('layers').children) button.setAttribute('aria-pressed', this.layers[button.dataset.layer]);
       const icon = $('layers').querySelector(`[data-layer=${key}] svg`); if (!still.matches && window.Motion) Motion.animate(icon, { scale: [0.7, 1] }, { type: 'spring', stiffness: 520, damping: 14 });
       this.scale(); this.tell({ layers: this.layers });
     }
-    get colour() { return this.layers.pressure ? 'pressure' : this.layers.vorticity ? 'vorticity' : null; }
+    get colour() { return this.layers.load ? 'load' : this.layers.pressure ? 'pressure' : this.layers.vorticity ? 'vorticity' : null; }
     scale() {
-      const scale = Tunnel.SCALES[this.colour]; document.querySelector('main').classList.toggle('busy', this.layers.pressure); $('scale').hidden = !scale; if (!scale) return;
+      const scale = Tunnel.SCALES[this.colour], by = this.scene[this.colour] || 1; document.querySelector('main').classList.toggle('busy', !!(this.layers.pressure || (this.scene.full && this.layers.vorticity))); $('scale').hidden = !scale; if (!scale) return;
       $('scale-name').textContent = scale.name; $('scale-bar').style.background = Tunnel.scaleGradient(scale);
-      $('scale-ticks').innerHTML = scale.ticks.map((v) => `<li style="bottom:${(100 * (v - scale.low)) / (scale.high - scale.low)}%">${Tunnel.signed(v)}</li>`).join('');
+      $('scale-ticks').innerHTML = scale.ticks.map((v) => `<li style="bottom:${(100 * (v - scale.low)) / (scale.high - scale.low)}%">${Tunnel.signed(+(v * by).toPrecision(2))}</li>`).join('');
     }
     async lesson(open) {
       const panel = $('lesson'), slide = !still.matches && window.Motion; $('learn').setAttribute('aria-expanded', open);

@@ -1,0 +1,89 @@
+/* What each tab holds: its sliders, layers, shapes, lessons and words. The solvers never read this file. */
+(function () {
+  const N = 'All solved flows here follow the incompressible Navier-Stokes equations: air is neither made nor lost, and it speeds up only when pressure or friction pushes it.';
+  const AIR = [
+    ['mesh', 'Mesh', 'The triangles the flow is held on.'], ['velocity', 'Velocity', 'Arrows at fixed points. Longer means faster.'],
+    ['pressure', 'Pressure', 'Red air pushes, blue air pulls.'], ['vorticity', 'Vorticity', 'How fast the air spins, and which way.'],
+    ['arrows', 'Particles', 'Small arrows carried along by the air.'], ['smoke', 'Streaklines', 'Smoke released in a row at the left.'],
+  ];
+  const RIVALS = { pressure: 'vorticity', vorticity: 'pressure', arrows: 'smoke', smoke: 'arrows' }, ON = { vorticity: true, arrows: true };
+  const COLOURS = '<h3>What the colours mean</h3><p>Vorticity is how fast the air is spinning. Red spins anticlockwise and blue clockwise. Pressure is measured against the still tunnel: red pushes, blue pulls.</p>';
+  const wall = (low, high) => [[-60, low], [90, low], [90, high], [-60, high]], { HALF, CENTRE } = Tunnel.EXACT;
+  const round = (turned) => Array.from({ length: 120 }, (_, i) => [0.5 * Math.cos((i * Math.PI) / 60 + turned), 0.5 * Math.sin((i * Math.PI) / 60 + turned)]);
+
+  const wing = {
+    tab: 'wing', title: 'Wing with a slotted flap', fine: true, side: 'chart', layers: AIR, rivals: RIVALS, on: ON, vorticity: 1, pressure: 1, smokeAt: -0.33,
+    dials: [{ key: 'angle', label: 'Angle of Attack', min: -46, max: 46, step: 1, value: 0 }, { key: 'flap', label: 'Flap Angle', min: 0, max: 40, step: 5, value: 0, ticked: true }],
+    shapes: ({ angle, flap }) => Tunnel.wing(flap).map(({ points }) => points.map((q) => Tunnel.turn(q, angle))), nose: ({ angle }) => Tunnel.turn([-2.6, 0], angle),
+    heading: 'How a wing holds itself up', intro: 'Air comes in from the left. The wing bends it downward, and the push back is lift. The part of the push that points along the wind is drag.',
+    lessons: [
+      [{ angle: 0, flap: 0 }, 'Cruise', 'Level wing, flap in. Thin layers, a clean wake, very little drag.'],
+      [{ angle: 12, flap: 0 }, 'Climb', 'Tilt up to 12 degrees. Lift grows more than fourfold while the air still follows the wing.'],
+      [{ angle: 0, flap: 20 }, 'Landing flap', 'Level wing, flap down 20. Watch air squeeze through the slot and lift jump as much as tilting did.'],
+      [{ angle: 25, flap: 0 }, 'Stall', 'At 25 degrees the air lets go of the top. Vortices roll off and drag climbs steeply.'],
+      [{ angle: -12, flap: 0 }, 'Upside down', 'Tilt the nose below the wind. This wing was shaped to work the other way up.'],
+    ],
+    more: COLOURS + `<h3>What the numbers mean</h3><p>The wing is 5 units long in wind of speed 1 and density 1, at a Reynolds number of 500,000. Lift and drag are forces per unit of span on the wing and flap together. Divide by 2.5 for the usual coefficients. Drag here counts air pressure only and leaves out the rubbing of air along the skin, which would add about 0.05 to 0.07.</p>
+      <h3>Short arrows</h3><p>Arrow length follows the speed of the air. Behind the wing the air is slow, so arrows there are short, but they are never drawn shorter than about 8 pixels unless the air is almost still.</p>
+      <h3>How far to trust it</h3><p>${N} This tab solves them step by step on about 6,000 mesh points while you watch, so its picture is an approximation. The method was checked on a standard cylinder test, where it lands within about 3% of published results. Turbulence and wall friction are modelled, not resolved, and real stall is three-dimensional. Use it to build intuition, not to design an aircraft.</p>`,
+  };
+  const cylinder = {
+    tab: 'cylinder', title: 'Vortices behind a cylinder', fine: true, side: 'chart', layers: AIR, rivals: RIVALS, on: ON, vorticity: 0.25, pressure: 1, smokeAt: 0, rhythm: true,
+    dials: [{ key: 'reynolds', label: 'Reynolds Number', min: 20, max: 180, step: 5, value: 100 }, { key: 'spin', label: 'Spin', min: -2, max: 2, step: 0.25, value: 0 }],
+    shapes: ({ turned }) => [round(turned || 0)], marks: ({ turned }) => [[0.42 * Math.cos(turned || 0), 0.42 * Math.sin(turned || 0)]], nose: () => [-0.62, 0],
+    heading: 'Why wires sing in the wind', intro: 'Air cannot close up behind a round body. It rolls into vortices that peel off one side, then the other, in a steady rhythm. Each one tugs the cylinder sideways.',
+    lessons: [
+      [{ reynolds: 30, spin: 0 }, 'Slow and syrupy', 'At Reynolds number 30 friction wins. Two still pockets sit behind the cylinder and nothing sheds.'],
+      [{ reynolds: 100, spin: 0 }, 'Vortex street', 'At 100 the wake starts to swing. Lift swings with it while drag beats twice as fast.'],
+      [{ reynolds: 180, spin: 0 }, 'Faster still', 'At 180 the vortices are tighter and tug harder. Above this real wakes turn three-dimensional.'],
+      [{ reynolds: 100, spin: -1.5 }, 'Curve ball', 'Spin it clockwise and air is dragged over the top. The wake bends down and the cylinder is pushed up.'],
+    ],
+    more: COLOURS + `<h3>What the numbers mean</h3><p>The Reynolds number compares the air's momentum with its friction. Spin is the speed of the cylinder's skin compared with the wind; positive is anticlockwise. Lift and drag are the usual coefficients and include skin friction.</p>
+      <h3>How far to trust it</h3><p>${N} Nothing here is tuned. With no spin, the shedding rhythm comes out 2 to 5% faster than Williamson's published formula, partly because the tunnel walls squeeze the air.</p>`,
+  };
+  const exact = (key, extra) => ({ tab: 'basic', key, side: 'formula', layers: AIR.filter(([k]) => k !== 'smoke' || extra.smoke), rivals: RIVALS, on: ON, vorticity: 1, pressure: 1, smokeAt: 0, shapes: () => [], ...extra, limits: { left: -9.6, right: 13.6, bottom: -6.6, top: 6.6, ...extra.limits } });
+  const between = [wall(-60, -HALF), wall(HALF, 60)], m = (s) => `<math display="block">${s}</math>`, frac = (a, b) => `<mfrac><mrow>${a}</mrow><mrow>${b}</mrow></mfrac>`, i = (s) => `<mi>${s}</mi>`, o = (s) => `<mo>${s}</mo>`, n = (s) => `<mn>${s}</mn>`, r2 = '<msup><mi>r</mi><mn>2</mn></msup>', low = (a, b) => `<msub><mi>${a}</mi><mi>${b}</mi></msub>`;
+  const flows = {
+    shear: exact('shear', {
+      name: 'Shear', title: 'Air dragged by a moving wall', dials: [{ key: 'value', label: 'Wall Speed', min: 0, max: 2, step: 0.1, value: 1 }], limits: { bottom: -HALF, top: HALF }, smoke: true, full: true, vorticity: 0.25, shapes: () => between,
+      formula: m(i('u') + o('=') + frac(i('U') + i('y'), i('h'))), theorem: 'shear_solves', symbols: 'U is the speed of the top wall, h the gap between the walls, y the height above the lower one.', text: 'The top wall moves and the bottom one stays still. Friction passes the motion down layer by layer, so speed grows evenly from one wall to the other.',
+    }),
+    channel: exact('channel', {
+      name: 'Channel', title: 'Air pushed along a channel', dials: [{ key: 'value', label: 'Pressure Drop', min: 0, max: 0.2, step: 0.01, value: 0.11 }], limits: { bottom: -HALF, top: HALF }, smoke: true, full: true, vorticity: 0.08, pressure: 1.4, shapes: () => between,
+      formula: m(i('u') + o('=') + frac(i('G'), n(2) + i('ν')) + i('y') + o('(') + i('h') + o('−') + i('y') + o(')')) + m(i('p') + o('=') + o('−') + i('G') + i('x')), theorem: 'channel_solves', symbols: 'G is the pressure drop per unit length, ν the friction of the air (0.5 here), h the gap, y the height above the lower wall.', text: 'Pressure pushes evenly and both walls hold back, so the air is fastest in the middle and still at the walls. The shape is a parabola.',
+    }),
+    stagnation: exact('stagnation', {
+      name: 'Head-on', title: 'Air meeting a wall head-on', dials: [{ key: 'value', label: 'Strength', min: 0.05, max: 0.4, step: 0.05, value: 0.2 }], limits: { bottom: -HALF }, on: { pressure: true, arrows: true }, pressure: 1, shapes: () => [between[0]],
+      formula: m(i('u') + o('=') + i('a') + i('x') + o(',') + '<mspace width="1em"/>' + i('v') + o('=') + o('−') + i('a') + i('y')), theorem: 'stagnation_solves', symbols: 'a is the strength, x and y the distances from the point where the air stops.', text: 'Air falls towards the wall and turns aside. Pressure is highest where it stops: the same thing happens at the nose of a wing. In this simplest version the air slides along the wall instead of sticking. It has no spin anywhere, so the vorticity layer stays empty.',
+    }),
+    vortex: exact('vortex', {
+      name: 'Vortex', title: 'A vortex spreading out', dials: [{ key: 'value', label: 'Friction of the Air', min: 0, max: 0.05, step: 0.005, value: 0.01 }], vorticity: 0.35, pressure: 1.6,
+      formula: m('<msub><mi>u</mi><mi>θ</mi></msub>' + o('=') + frac(i('Γ'), n(2) + i('π') + i('r')) + o('(') + n(1) + o('−') + `<msup><mi>e</mi><mrow><mo>−</mo>${r2}<mo>/</mo><mn>4</mn><mi>ν</mi><mi>t</mi></mrow></msup>` + o(')')), theorem: 'vortex_solves', symbols: 'Γ is the total spin (2π here), r the distance from the centre, ν the friction of the air, t the time.', text: 'A tight whirl, like the ones that trail from wingtips. Friction spreads the spinning core outward and slows it. The total spin never changes. With friction at zero it would turn for ever.',
+    }),
+    vortices: exact('vortices', {
+      name: 'Array', title: 'A checkerboard of vortices dying away', dials: [{ key: 'value', label: 'Friction of the Air', min: 0, max: 0.05, step: 0.005, value: 0.01 }], full: true, vorticity: 0.13, pressure: 1,
+      formula: m(i('u') + o('=') + `<mi>cos</mi><mi>x</mi><mspace width=".2em"/><mi>sin</mi><mi>y</mi><mspace width=".2em"/><msup><mi>e</mi><mrow><mo>−</mo><mn>2</mn><mi>ν</mi><mi>t</mi></mrow></msup>`) + m(i('v') + o('=') + o('−') + `<mi>sin</mi><mi>x</mi><mspace width=".2em"/><mi>cos</mi><mi>y</mi><mspace width=".2em"/><msup><mi>e</mi><mrow><mo>−</mo><mn>2</mn><mi>ν</mi><mi>t</mi></mrow></msup>`), theorem: 'vortices_solve', symbols: 'x and y are the position, ν the friction of the air, t the time.', text: 'Neighbours spin opposite ways and hold each other in place while friction wears them all down together. Engineers use this flow to test their solvers.',
+    }),
+  };
+  const basic = { heading: 'Five flows with exact answers', intro: 'Most moving air has no tidy formula. These five do, and each one shows a single idea that turns up around every wing.', lessons: Object.values(flows).map((f) => [{ flow: f.key }, f.name, f.text]),
+    more: COLOURS + `<h3>How far to trust it</h3><p>${N} Each formula is proved to satisfy those equations in Lean, a program that checks every step of a mathematical proof. The proofs are in the project's <code>proofs</code> folder. The typed-in formulas are tested against the equations separately. Density is 1 and the height between walls is 6.</p>` };
+  for (const f of Object.values(flows)) Object.assign(f, basic);
+  const aeroplane = {
+    tab: 'aeroplane', solid: true, title: 'Light aeroplane in the wind', side: 'readings', rivals: {}, on: { arrows: true, wake: true, load: true },
+    layers: [['load', 'Lift map', 'How hard each patch of wing is pulled.'], ['lattice', 'Lattice', 'The panels the lift is worked out on.'], ['arrows', 'Particles', 'Small arrows carried along by the air.'], ['smoke', 'Streamlines', 'The paths the air takes.'], ['wake', 'Wingtip vortices', 'The spin left behind in the air.']],
+    dials: [{ key: 'angle', label: 'Angle of Attack', min: -6, max: 10, step: 0.5, value: 3 }, { key: 'ailerons', label: 'Ailerons', min: -20, max: 20, step: 1, value: 0 }, { key: 'elevator', label: 'Elevator', min: -20, max: 20, step: 1, value: 0 }, { key: 'rudder', label: 'Rudder', min: -25, max: 25, step: 1, value: 0 }],
+    heading: 'How an aeroplane steers', intro: 'The aeroplane is held still in wind of 50 metres per second. Move its control surfaces and see which way it would turn if you let go. Drag to walk around it.',
+    lessons: [
+      [{ angle: 3, ailerons: 0, elevator: 0, rudder: 0 }, 'Level flight', 'Wing pulls up, tail balances. The bars for roll, pitch and yaw sit near zero.'],
+      [{ angle: 3, ailerons: 12, elevator: 0, rudder: 0 }, 'Roll', 'Right aileron up, left one down. The right wing drops, and the left wing drags the nose a little the wrong way.'],
+      [{ angle: 3, ailerons: 0, elevator: -10, rudder: 0 }, 'Pitch up', 'Elevator up pushes the tail down, so the nose rises.'],
+      [{ angle: 3, ailerons: 0, elevator: 0, rudder: 15 }, 'Yaw', 'The rudder pushes the tail left, so the nose swings right.'],
+      [{ angle: 9, ailerons: 0, elevator: 0, rudder: 0 }, 'Slow flight', 'More tilt, more lift, and much stronger wingtip vortices. That is why heavy aircraft leave dangerous air behind them.'],
+    ],
+    more: `<h3>What the numbers mean</h3><p>Lift is given as the weight it could hold up. Induced drag is the price of lift: the energy left spinning in the air. Roll, pitch and yaw are twisting forces about the centre of gravity, measured against the wind.</p>
+      <h3>How far to trust it</h3><p>Lift comes from the vortex lattice method, a standard early design tool. It matches a textbook swept wing to 0.1%. It leaves out friction, so total drag is missing, and it cannot stall, so the angle stops at 10 degrees. The lift counts the wing, tail and fin only. The body bends the arrows and lines you see but adds no lift, and the propeller stands still. The wake is drawn straight back, though a real one curls up. The formula for each straight piece of vortex is proved in Lean; the method as a whole is tested, not proved.</p>`,
+  };
+  Tunnel.SCENES = { wing, cylinder, ...flows, aeroplane }; Tunnel.CENTRE_X = CENTRE;
+  Tunnel.TABS = [['wing', 'Wing', 'wing'], ['cylinder', 'Cylinder', 'cylinder'], ['basic', 'Basic flows', 'shear'], ['aeroplane', 'Aeroplane', 'aeroplane']];
+  Tunnel.FLOWS = Object.values(flows);
+})();

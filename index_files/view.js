@@ -6,6 +6,8 @@
     vorticity: { name: 'Vorticity', low: -15, high: 15, ticks: [15, 10, 5, 0, -5, -10, -15], stops: VORTICITY },
     pressure: { name: 'Pressure', low: -0.8, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5, -0.8], stops: TURBO.map((c, i) => [-0.8 + (1.3 * i) / 8, ...c]) },
   };
+  /* Lift map on the aeroplane: pressure difference between the two sides, over the pressure of the wind. */
+  SCALES.load = { name: 'Lift map', low: -1, high: 2, ticks: [2, 1.5, 1, 0.5, 0, -0.5, -1], stops: [[-1, 0, 70, 204], [-0.45, 96, 158, 236], [0, 246, 246, 244], [0.6, 255, 196, 92], [1.2, 240, 96, 40], [2, 176, 0, 24]] };
   Tunnel.SCALES = SCALES;
   Tunnel.scaleGradient = ({ stops, low, high }) => `linear-gradient(to top, ${stops.map(([v, r, g, b]) => `rgb(${r} ${g} ${b}) ${((100 * (v - low)) / (high - low)).toFixed(1)}%`).join(', ')})`;
 
@@ -40,7 +42,7 @@
   Tunnel.View = class {
     constructor(air, wing) {
       const gl = (this.gl = air.getContext('webgl2', { alpha: false, antialias: true })); if (!gl) throw new Error('WebGL 2 is not available');
-      this.air = air; this.wing = wing; this.pen = wing.getContext('2d'); this.centre = { x: 1.745, y: 0 }; this.zoom = 1; this.outlines = Tunnel.wing(0);
+      this.air = air; this.wing = wing; this.pen = wing.getContext('2d'); this.centre = { x: 1.745, y: 0 }; this.zoom = 1; this.strength = { vorticity: 1, pressure: 1 };
       this.field = this.program(FIELD_VERTEX, FIELD_FRAGMENT); this.arrow = this.program(ARROW_VERTEX, ARROW_FRAGMENT);
       this.buffers = { indices: gl.createBuffer(), lines: gl.createBuffer(), corner: gl.createBuffer(), arrows: gl.createBuffer() };
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.corner); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -100,7 +102,7 @@
       const read = (name, buffer, size, offset) => { if (at[name] === undefined || at[name] < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, 16, offset); gl.vertexAttribDivisor(at[name], 0); };
       const offset = colour === 'pressure' ? 12 : 8;
       read('pointA', a.buffer, 2, 0); read('pointB', b.buffer, 2, 0); read('valueA', a.buffer, 1, offset); read('valueB', b.buffer, 1, offset);
-      if (colour) { gl.uniform4f(set.flat_, 0, 0, 0, 0); gl.uniform2f(set.range, SCALES[colour].low, SCALES[colour].high); gl.bindTexture(gl.TEXTURE_2D, this.textures[colour]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.indices); gl.drawElements(gl.TRIANGLES, this.counts.indices, gl.UNSIGNED_INT, 0); }
+      if (colour) { gl.uniform4f(set.flat_, 0, 0, 0, 0); gl.uniform2f(set.range, SCALES[colour].low * this.strength[colour], SCALES[colour].high * this.strength[colour]); gl.bindTexture(gl.TEXTURE_2D, this.textures[colour]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.indices); gl.drawElements(gl.TRIANGLES, this.counts.indices, gl.UNSIGNED_INT, 0); }
       if (mesh) { gl.uniform4f(set.flat_, 0.05, 0.12, 0.14, 0.42); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.lines); gl.drawElements(gl.LINES, this.counts.lines, gl.UNSIGNED_INT, 0); }
       for (const name of Object.values(at)) gl.disableVertexAttribArray(name);
     }
@@ -114,12 +116,11 @@
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
       for (const name of ['tail', 'reach', 'strength', 'corner']) { gl.vertexAttribDivisor(at[name], 0); gl.disableVertexAttribArray(at[name]); }
     }
-    drawWing(angle, flap) {
+    /* Solid shapes, each a list of points; marks are dots painted on them to show turning. */
+    drawShapes(shapes, marks = []) {
       const { pen, ratio } = this; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1; pen.lineJoin = 'round';
-      this.outlines.forEach(({ points }, i) => {
-        pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(Tunnel.turn(i ? Tunnel.turn(q, flap, Tunnel.PIVOT) : q, angle)); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); });
-        pen.closePath(); pen.fill(); pen.stroke();
-      });
+      for (const points of shapes) { pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(q); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); }); pen.closePath(); pen.fill(); pen.stroke(); }
+      pen.fillStyle = '#10181b'; for (const q of marks) { pen.beginPath(); pen.arc(...this.toScreen(q), 0.035 * this.scale, 0, 7); pen.fill(); }
     }
   };
 })();

@@ -3,26 +3,36 @@ Tunnel.part(function (Tunnel) {
   const FLAP_HOP = 2.5; // a mesh is made for every 2.5 degrees of flap and bent in between
   const BUILD_UP = 75; // steps for the wind to rise from still air
 
+  const SOFT_START = 40; // the same for the cylinder
+  const ease = (at, want, most) => (Math.abs(want - at) < 1e-3 ? want : at + Math.max(-most, Math.min(most, 0.2 * (want - at))));
+
   Tunnel.Engine = class {
-    constructor(post) { this.post = post; this.meshes = new Map(); }
+    constructor(post) { this.post = post; this.meshes = new Map(); this.scene = 'wing'; }
     meshFor(flap) {
       const key = flap + '/' + this.detail;
       if (!this.meshes.has(key)) this.meshes.set(key, Tunnel.wingMesh(flap, this.detail));
       return this.meshes.get(key);
     }
     handle(message) {
-      if (message.type === 'start') { Object.assign(this, { angle: message.angle, flap: message.flap, detail: message.detail }); this.begin(); }
-      if (message.type === 'set') for (const key of ['angle', 'flap']) if (message[key] !== undefined) this[key] = message[key];
+      if (message.type === 'start') { Object.assign(this, message.values, { scene: message.scene || 'wing', detail: message.detail }); this.begin(); }
+      if (message.type === 'set') Object.assign(this, message.values);
       if (message.type === 'steps') for (let i = 0; i < message.count; i++) this.advance();
       if (message.type === 'reset') this.begin();
       if (message.type === 'ahead') this.meshAhead();
     }
     begin() {
-      this.count = 0; this.force = null;
+      this.count = 0; this.force = null; this.kind = this.scene === 'wing' || this.scene === 'cylinder' ? this.scene : 'exact';
+      if (this.kind === 'cylinder') {
+        const key = 'round/' + this.detail; if (!this.meshes.has(key)) this.meshes.set(key, Tunnel.roundMesh(this.detail));
+        this.flow = new Tunnel.Flow(this.meshes.get(key), { ...Tunnel.roundOptions(this.reynolds), buildUp: SOFT_START * Tunnel.STEP }); this.now = { reynolds: this.reynolds, spin: 0, turned: 0 };
+      } else if (this.kind === 'exact') { this.flow = new Tunnel.ExactFlow(this.scene, this.value); }
+      if (this.kind !== 'wing') { this.announce(); this.report({ lift: 0, drag: 0 }); return; }
       this.flow = new Tunnel.Flow(this.meshFor(this.flap), { angle: this.angle, buildUp: BUILD_UP * Tunnel.STEP });
       this.announce(); this.report({ lift: 0, drag: 0 });
     }
     advance() {
+      if (this.kind === 'exact') { this.flow.wanted = this.value; this.flow.step(); this.count++; this.report({ lift: 0, drag: 0 }); return; }
+      if (this.kind === 'cylinder') { this.advanceCylinder(); return; }
       const { flow } = this; flow.target = this.angle; flow.flapTarget = this.flap;
       const nearest = Math.round(flow.flap / FLAP_HOP) * FLAP_HOP, hopped = nearest !== flow.mesh.flap && Math.abs(flow.flap - flow.mesh.flap) > 0.6 * FLAP_HOP;
       if (hopped) { flow.changeMesh(this.meshFor(nearest)); this.announce(); }
@@ -32,12 +42,18 @@ Tunnel.part(function (Tunnel) {
       if (!Number.isFinite(measured.lift + measured.drag)) { this.post({ type: 'trouble' }); this.begin(); return; }
       this.report(force);
     }
+    advanceCylinder() {
+      const { flow, now } = this; now.reynolds = ease(now.reynolds, this.reynolds, 4); now.spin = ease(now.spin, this.spin, 0.05); flow.viscosity = 1 / now.reynolds;
+      flow.roll = 2 * (now.spin + Tunnel.nudge(Math.max(0, flow.time - flow.buildUp))); now.turned += flow.roll * Tunnel.STEP; flow.step(); this.count++;
+      const { lift, drag } = flow.forces(); if (!Number.isFinite(lift + drag)) { this.post({ type: 'trouble' }); this.begin(); return; }
+      this.report({ lift: 2 * lift, pressureDrag: 2 * drag }); // coefficients: the cylinder is 1 across
+    }
     /* Use idle time to prepare the neighbouring flap positions. */
-    meshAhead() { for (let d = 1; d <= 16; d++) for (const s of [1, -1]) { const flap = this.flow.mesh.flap + s * d * FLAP_HOP; if (flap >= 0 && flap <= 40 && !this.meshes.has(flap + '/' + this.detail)) { this.meshFor(flap); return; } } }
+    meshAhead() { if (this.kind !== 'wing') return; for (let d = 1; d <= 16; d++) for (const s of [1, -1]) { const flap = this.flow.mesh.flap + s * d * FLAP_HOP; if (flap >= 0 && flap <= 40 && !this.meshes.has(flap + '/' + this.detail)) { this.meshFor(flap); return; } } }
     announce() { const { mesh } = this.flow; this.meshId = (this.meshId || 0) + 1; this.post({ type: 'mesh', id: this.meshId, triangles: Int32Array.from(mesh.triangles) }); }
     report(force) {
       const { flow } = this, copy = (list) => Float32Array.from(list);
-      const state = { type: 'state', mesh: this.meshId, step: this.count, angle: flow.angle, flap: flow.flap, lift: force.lift, drag: force.pressureDrag ?? 0, x: copy(flow.x), y: copy(flow.y), u: copy(flow.u), v: copy(flow.v), p: copy(flow.p), swirl: copy(flow.swirl) };
+      const state = { type: 'state', mesh: this.meshId, step: this.count, scene: this.scene, now: this.kind === 'wing' ? { angle: flow.angle, flap: flow.flap } : this.kind === 'exact' ? { value: flow.value } : { ...this.now }, lift: force.lift, drag: force.pressureDrag ?? 0, x: copy(flow.x), y: copy(flow.y), u: copy(flow.u), v: copy(flow.v), p: copy(flow.p), swirl: copy(flow.swirl) };
       this.post(state, [state.x.buffer, state.y.buffer, state.u.buffer, state.v.buffer, state.p.buffer, state.swirl.buffer]);
     }
   };
