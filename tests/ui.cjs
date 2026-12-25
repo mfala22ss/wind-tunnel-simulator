@@ -10,6 +10,8 @@ const p=await open({viewport:{width:1440,height:900}});
 check('motion loaded',await p.evaluate(()=>typeof Motion.animate==='function'));
 check('fonts loaded offline',await p.evaluate(async()=>{await document.fonts.ready;return document.fonts.check('600 20px "Saira Condensed"')&&document.fonts.check('14px B612')&&[...document.fonts].some(f=>f.status==='loaded')}));
 await p.waitForTimeout(5000);let s=await st(p);check('flow advances',s.steps>5000,JSON.stringify(s));await p.screenshot({path:dir+'/u1.png'});
+const mv=await p.evaluate(()=>new Promise(done=>{const a=Tunnel.state.tracers.arrows,out=[];let q=a.map(p=>p.x),n=0;requestAnimationFrame(function f(){const d=a.map((p,i)=>p.x-q[i]).filter(v=>v>0).sort((x,y)=>x-y);out.push(d[d.length>>1]||0);q=a.map(p=>p.x);if(++n<90)requestAnimationFrame(f);else done(out.slice(1))})}));
+const mean=mv.reduce((a,b)=>a+b)/mv.length;check('arrows on and moving evenly every frame',await p.getByLabel('Arrows').isChecked()&&Math.min(...mv)>mean*.6&&Math.max(...mv)<mean*1.4,[Math.min(...mv),mean,Math.max(...mv)].map(v=>v.toFixed(2)).join(' '));
 await p.locator('#run').click();const x=await st(p);await p.waitForTimeout(300);check('pause holds',(await st(p)).steps===x.steps);await p.locator('#run').click();
 await p.locator('#dial-angle').focus();for(let i=0;i<4;i++)await p.keyboard.press('ArrowRight');check('keyboard moves dial',(await st(p)).t.angle===10);
 const pt=await p.evaluate(()=>{const s=Tunnel.state,r=document.getElementById('overlay').getBoundingClientRect();return[r.left+(290-s.view.x)*s.px,r.top+r.height-(190-s.view.y)*s.px]});

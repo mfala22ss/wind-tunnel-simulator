@@ -1,6 +1,6 @@
-/* Smoke, dust and tufts. Everything here is carried by the velocity field read back from the solver. */
+/* Smoke, drifting arrows and tufts. Everything here is carried by the velocity field read back from the solver. */
 (function (root) {
-  const LINES = 30, CAPACITY = 460, DUST = 800, EMIT_EVERY = 2, MAX_HOP = 1.5, MAX_LINK = 9;
+  const LINES = 30, CAPACITY = 900, ARROWS = 560, STRETCH = 3, BUNCH = 1.2, MAX_HOP = 1.5, MAX_LINK = 16;
 
   /** Bilinear sample of the half-resolution field at full-grid coordinates: [density - 1, ux, uy, distance]. */
   function sample(field, x, y, out) {
@@ -23,9 +23,12 @@
     }
 
     clear() {
-      this.lines = Array.from({ length: LINES }, (_, i) => ({ y: ((i + 0.5) / LINES) * this.height, xs: new Float32Array(CAPACITY), ys: new Float32Array(CAPACITY), count: 0 }));
-      this.owed = 0;
-      this.dust = Array.from({ length: DUST }, () => ({ x: Math.random() * this.width, y: Math.random() * this.height }));
+      this.lines = Array.from({ length: LINES }, (_, i) => ({ y: ((i + 0.5) / LINES) * this.height, points: [] }));
+      this.arrows = [];
+      const gap = Math.sqrt((this.width * this.height) / ARROWS);
+      for (let y = gap / 2; y < this.height; y += gap) {
+        for (let x = gap / 2; x < this.width; x += gap) this.arrows.push({ x: x + (Math.random() - 0.5) * gap, y: y + (Math.random() - 0.5) * gap });
+      }
     }
 
     /** Move one point through `steps` solver steps with midpoint integration. Returns NaN x when it is gone. */
@@ -42,55 +45,73 @@
       this.y = y;
     }
 
-    advance(field, steps) {
-      this.owed += (steps * this.speed) / EMIT_EVERY;
-      const fresh = Math.min(Math.floor(this.owed), 20);
-      this.owed -= Math.floor(this.owed);
-      for (const line of this.lines) {
-        for (let i = 0; i < line.count; i++) {
-          if (Number.isNaN(line.xs[i])) continue;
-          this.carry(field, line.xs[i], line.ys[i], steps);
-          line.xs[i] = this.x;
-          line.ys[i] = this.y;
-        }
-        line.xs.copyWithin(fresh, 0, CAPACITY - fresh);
-        line.ys.copyWithin(fresh, 0, CAPACITY - fresh);
-        for (let i = 0; i < fresh; i++) { line.xs[i] = 1 + (i + this.owed) * EMIT_EVERY; line.ys[i] = line.y; }
-        line.count = Math.min(line.count + fresh, CAPACITY);
-      }
-      for (const p of this.dust) {
+    advance(field, steps, { smoke, arrows }) {
+      if (smoke) for (const line of this.lines) this.advanceLine(field, line, steps);
+      if (!arrows) return;
+      for (const p of this.arrows) {
         this.carry(field, p.x, p.y, steps);
-        if (Number.isNaN(this.x)) { p.x = Math.random() * 8; p.y = Math.random() * this.height; } else { p.x = this.x; p.y = this.y; }
+        if (Number.isNaN(this.x)) { p.x = Math.random() * 3; p.y = Math.random() * this.height; } else { p.x = this.x; p.y = this.y; }
       }
     }
 
-    drawSmoke(ctx, toX, toY, width) {
-      ctx.lineJoin = "round";
+    /** Carry a filament, adding points where the air stretches it and dropping them where it bunches.
+        points is a flat x, y list from newest to oldest; NaN marks a break. */
+    advanceLine(field, line, steps) {
+      const old = line.points, next = [1, line.y];
+      let px = 1, py = line.y;
+      for (let i = 0; i < old.length && next.length < CAPACITY * 2; i += 2) {
+        if (Number.isNaN(old[i])) { if (!Number.isNaN(px)) next.push(NaN, NaN); px = NaN; continue; }
+        this.carry(field, old[i], old[i + 1], steps);
+        const x = this.x, y = this.y;
+        if (Number.isNaN(x)) { if (!Number.isNaN(px)) next.push(NaN, NaN); px = NaN; continue; }
+        const gap = Number.isNaN(px) ? 0 : Math.hypot(x - px, y - py);
+        if (gap > MAX_LINK) next.push(NaN, NaN);
+        else if (gap > STRETCH) {
+          const pieces = Math.ceil(gap / STRETCH);
+          for (let n = 1; n < pieces; n++) next.push(px + ((x - px) * n) / pieces, py + ((y - py) * n) / pieces);
+        } else if (gap > 0 && gap < BUNCH && i + 2 < old.length) continue;
+        next.push(x, y);
+        px = x;
+        py = y;
+      }
+      line.points = next;
+    }
+
+    /** Smooth curves through the midpoints of each filament. */
+    drawSmoke(ctx, toX, toY, width, alpha) {
+      ctx.lineJoin = ctx.lineCap = "round";
       ctx.lineWidth = width;
-      ctx.strokeStyle = "rgba(238,243,230,.72)";
+      ctx.strokeStyle = `rgba(238,243,230,${alpha})`;
       ctx.beginPath();
-      for (const { xs, ys, count } of this.lines) {
+      for (const { points: p } of this.lines) {
         let open = false;
-        for (let i = 0; i < count; i++) {
-          if (Number.isNaN(xs[i])) { open = false; continue; }
-          const joined = open && Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]) < MAX_LINK;
-          if (joined) ctx.lineTo(toX(xs[i]), toY(ys[i])); else ctx.moveTo(toX(xs[i]), toY(ys[i]));
+        for (let i = 0; i + 3 < p.length; i += 2) {
+          if (Number.isNaN(p[i]) || Number.isNaN(p[i + 2])) { open = false; continue; }
+          const mx = toX((p[i] + p[i + 2]) / 2), my = toY((p[i + 1] + p[i + 3]) / 2);
+          if (open) ctx.quadraticCurveTo(toX(p[i]), toY(p[i + 1]), mx, my); else ctx.moveTo(mx, my);
           open = true;
         }
       }
       ctx.stroke();
     }
 
-    drawDust(ctx, field, toX, toY) {
-      ctx.lineWidth = 1.6;
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "rgba(238,243,230,.85)";
+    /** Arrows that drift with the air: direction and length are the local velocity. */
+    drawArrows(ctx, field, toX, toY, size) {
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = ctx.lineCap = "round";
+      ctx.strokeStyle = "#fbfdf4";
       ctx.beginPath();
-      for (const p of this.dust) {
-        const v = sample(field, p.x, p.y, this.a);
-        if (v[3] < 0) continue;
-        ctx.moveTo(toX(p.x), toY(p.y));
-        ctx.lineTo(toX(p.x - (v[1] / this.speed) * 5), toY(p.y - (v[2] / this.speed) * 5));
+      for (const p of this.arrows) {
+        const v = sample(field, p.x, p.y, this.a), speed = Math.hypot(v[1], v[2]);
+        if (v[3] < 0.5 || speed < 1e-6) continue;
+        const length = size * Math.min(speed / this.speed, 2), dx = v[1] / speed, dy = -v[2] / speed;
+        const x = toX(p.x), y = toY(p.y), tipX = x + (dx * length) / 2, tipY = y + (dy * length) / 2;
+        const barb = Math.min(5, length * 0.42);
+        ctx.moveTo(x - (dx * length) / 2, y - (dy * length) / 2);
+        ctx.lineTo(tipX, tipY);
+        ctx.moveTo(tipX - barb * (dx * 0.87 - dy * 0.5), tipY - barb * (dy * 0.87 + dx * 0.5));
+        ctx.lineTo(tipX, tipY);
+        ctx.lineTo(tipX - barb * (dx * 0.87 + dy * 0.5), tipY - barb * (dy * 0.87 - dx * 0.5));
       }
       ctx.stroke();
     }

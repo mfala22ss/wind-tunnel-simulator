@@ -2,7 +2,7 @@
 (function (root) {
   const { Solver, Tracers, Recorder, Panel, experiments, GRID, sampleField, geometry, calm, AVERAGE } = root.Tunnel;
   const $ = (id) => document.getElementById(id);
-  const FINE = 1.5, STEPS_PER_SECOND = 2400, MOVE_CHUNK = 8, SLOW_MS = 30, WAKE_TRIM = 48;
+  const FINE = 1.5, STEPS_PER_SECOND = 1500, MOVE_CHUNK = 8, SLOW_FRAMES = 3.5, ARROW_PIXELS = 17, WAKE_TRIM = 48;
   const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
   const GLASS = "#0f2b2c", COOL = "#8fd0f0", WARM = "#ff8a5c", MID = "#2f8a78", FAST = "#f3e58f", IVORY = "#efe9cf";
   const MODES = {
@@ -12,7 +12,7 @@
     speed: { mode: 3, name: "Speed, times the wind", signed: false, unit: () => 1 },
   };
 
-  const state = { k: 1, running: true, field: "vorticity", overlays: { smoke: true, dust: false, tufts: false, grid: false }, maxSteps: 24, field2d: null, last: 0, drag: null };
+  const state = { k: 1, running: true, field: "vorticity", overlays: { arrows: true, smoke: true, tufts: false, grid: false }, maxSteps: 40, frame: 1000 / 60, owed: 0, field2d: null, last: 0, drag: null };
   const overlay = $("overlay"), air = $("air"), ctx = overlay.getContext("2d");
   let panel;
 
@@ -96,7 +96,6 @@
     const gained = result.steps - state.seenSteps;
     state.seenSteps = result.steps;
     if (gained <= 0) return undefined;
-    state.tracers.advance(result.field, gained);
     const coefficients = Array.from(result.force, (f) => (2 * f) / (e.speed * e.speed * length));
     state.recorder.push((result.steps * e.speed) / length, e.pens.map((p) => p.of(coefficients)));
     return undefined;
@@ -141,11 +140,11 @@
   function drawOverlay() {
     ctx.setTransform(state.ratio, 0, 0, state.ratio, 0, 0);
     ctx.clearRect(0, 0, state.box.width, state.box.height);
-    const { smoke, dust, tufts, grid } = state.overlays;
+    const { smoke, arrows, tufts, grid } = state.overlays;
     if (grid) drawGrid();
     if (state.field2d) {
-      if (smoke) state.tracers.drawSmoke(ctx, toX, toY, Math.max(1.2, state.px * state.k * 0.9));
-      if (dust) state.tracers.drawDust(ctx, state.field2d, toX, toY);
+      if (smoke) state.tracers.drawSmoke(ctx, toX, toY, Math.max(1.2, state.px * state.k * 0.9), arrows ? 0.38 : 0.75);
+      if (arrows) state.tracers.drawArrows(ctx, state.field2d, toX, toY, ARROW_PIXELS);
       if (tufts) state.tracers.drawTufts(ctx, state.field2d, toX, toY, 24 * state.k);
     }
     if (state.experiment.pivot) drawProtractor();
@@ -249,15 +248,24 @@
   function tick(now) {
     if (state.dead) return;
     requestAnimationFrame(tick);
-    const s = state.solver, result = s.collect();
+    const s = state.solver, elapsed = Math.min(now - state.last, 100), result = s.collect();
+    state.last = now;
+    state.frame += (elapsed - state.frame) * 0.1;
     if (result) {
-      const wait = now - state.sent;
-      state.maxSteps = Math.max(4, Math.min(90, state.maxSteps * (wait > SLOW_MS ? 0.9 : 1.04)));
+      const late = (now - state.sent) / state.frame > SLOW_FRAMES;
+      state.maxSteps = Math.max(2, Math.min(90, state.maxSteps * (late ? 0.93 : 1.01)));
       receive(result);
     }
+    if (state.running) {
+      /* the same number of steps every frame, so the air and everything it carries moves evenly */
+      state.owed += Math.min(state.maxSteps, (state.frame / 1000) * STEPS_PER_SECOND * state.k);
+      const steps = Math.floor(state.owed);
+      state.owed -= steps;
+      simulate(steps);
+      if (state.field2d) state.tracers.advance(state.field2d, steps, state.overlays);
+    }
     if (!s.pending && (state.running || state.dirty)) {
-      if (state.running) simulate(Math.max(1, Math.round(Math.min(state.maxSteps, ((now - state.last) / 1000) * STEPS_PER_SECOND * state.k))));
-      state.last = state.sent = now;
+      state.sent = now;
       state.dirty = false;
       s.request();
     }

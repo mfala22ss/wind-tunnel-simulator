@@ -12,7 +12,7 @@ Open `index.html`. It needs no install, build step or internet, only a browser w
 | `shaders.js` | The solver itself: D2Q9 lattice Boltzmann, two relaxation times, curved moving walls, momentum-exchange forces |
 | `solver.js` | Runs the shaders and reads forces and velocities back without stalling |
 | `experiments.js` | The three models, their controls and lesson text. Add a model here |
-| `tracers.js`, `recorder.js` | Smoke, dust and tufts; the force chart, averages and swirl rhythm |
+| `tracers.js`, `recorder.js` | Arrows, smoke and tufts; the force chart, averages and swirl rhythm |
 | `panel.js`, `app.js` | Controls; the main loop |
 
 ## Accuracy

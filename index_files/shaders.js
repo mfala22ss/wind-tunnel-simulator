@@ -131,7 +131,7 @@ uniform sampler2D uSrc; out vec4 o;
 void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*4, n=textureSize(uSrc,0); o=vec4(0);
   for(int y=0;y<4;y++)for(int x=0;x<4;x++){ ivec2 q=b+ivec2(x,y); if(q.x<n.x&&q.y<n.y) o+=texelFetch(uSrc,q,0); } }`;
 
-  /* Half resolution (density - 1, ux, uy, distance) for the smoke, dust, tufts and probe. */
+  /* Half resolution (density - 1, ux, uy, distance) for the arrows, smoke, tufts and probe. */
   const FIELD = HEAD + `
 uniform sampler2D t2,uGeo; out vec4 o;
 void main(){ ivec2 b=ivec2(gl_FragCoord.xy)*2; vec3 a=vec3(0); float d=0.0;

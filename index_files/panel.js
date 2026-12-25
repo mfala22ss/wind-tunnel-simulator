@@ -16,7 +16,7 @@
   }
 
   const FIELDS = [["none", "Nothing"], ["vorticity", "Vorticity"], ["pressure", "Pressure"], ["speed", "Speed"]];
-  const OVERLAYS = [["smoke", "Smoke"], ["dust", "Dust"], ["tufts", "Yarn tufts"], ["grid", "Solver grid"]];
+  const OVERLAYS = [["arrows", "Arrows"], ["smoke", "Smoke"], ["tufts", "Yarn tufts"], ["grid", "Solver grid"]];
 
   function formatDial(dial, value) {
     const digits = dial.step < 1 ? 1 : 0;
