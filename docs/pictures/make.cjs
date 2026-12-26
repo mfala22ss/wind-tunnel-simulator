@@ -1,0 +1,4 @@
+/* Draws the README's moving pictures from the project's own solvers: node docs/pictures/make.cjs [name ...]. With no name it lists them; "all" draws every one. */
+const fs = require('fs'), path = require('path'), sets = ['scenes-air', 'scenes-gas', 'scenes-fluid', 'scenes-road', 'scenes-plane', 'features-air', 'features-page'].filter((f) => fs.existsSync(path.join(__dirname, f + '.cjs')));
+const makers = Object.assign({}, ...sets.map((f) => require(`./${f}.cjs`))), asked = process.argv.slice(2), names = asked[0] === 'all' ? Object.keys(makers) : asked; if (!names.length) console.log(Object.keys(makers).join(' '));
+for (const name of names) { if (!makers[name]) throw new Error(`no picture called ${name}`); const from = Date.now(), svg = makers[name](); fs.writeFileSync(path.join(__dirname, name + '.svg'), svg); console.log(`${name}.svg ${Math.round(svg.length / 1024)} KB in ${((Date.now() - from) / 1000).toFixed(1)} s`); }
