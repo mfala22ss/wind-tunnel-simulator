@@ -55,9 +55,9 @@ Tunnel.part(function (Tunnel) {
     }
     /* How far each node follows the flap when it bends away from the angle the mesh was made for: 1 on the flap, 0 on the main wing and far away. */
     measureFlapShare() {
-      const { mesh } = this; if (mesh.flap === undefined || mesh.share) return;
+      const { mesh } = this; if (mesh.flap === undefined || mesh.share) return; const mover = mesh.mover ?? 1, others = this.bodies.filter((_, k) => k !== mover).flat();
       const share = (mesh.share = new Float64Array(mesh.nodeCount)), nearest = (loop, x, y) => { let best = 1e9; for (const i of loop) best = Math.min(best, (mesh.x[i] - x) ** 2 + (mesh.y[i] - y) ** 2); return Math.sqrt(best); };
-      for (let i = 0; i < share.length; i++) { const a = nearest(this.bodies[0], mesh.x[i], mesh.y[i]), b = nearest(this.bodies[1], mesh.x[i], mesh.y[i]); share[i] = Math.max(0, 1 - b / 2) * (a / (a + b)); }
+      for (let i = 0; i < share.length; i++) { const a = nearest(others, mesh.x[i], mesh.y[i]), b = nearest(this.bodies[mover], mesh.x[i], mesh.y[i]); share[i] = Math.max(0, 1 - b / 2) * (a / (a + b)); }
     }
     /* The flap moved: carry the flow over to a new mesh by reading the old one at the new nodes. */
     changeMesh(mesh) {
@@ -73,13 +73,13 @@ Tunnel.part(function (Tunnel) {
     onSide(box, i) { const ys = box.map((k) => this.mesh.y[k]); return this.mesh.y[i] === Math.min(...ys) || this.mesh.y[i] === Math.max(...ys); }
 
     /* Turn the wing: nodes near it turn with it, nodes near the tunnel walls stay. */
-    place(angle) {
-      const { mesh, x, y } = this, turn = (angle * Math.PI) / 180, scale = 1 / Math.log(SPIN_TO / SPIN_FROM), bend = mesh.share ? ((this.flap - mesh.flap) * Math.PI) / 180 : 0;
+    place(angle, lift = 0) {
+      const { mesh, x, y } = this, [px, py] = mesh.pivot || Tunnel.PIVOT, ahead = mesh.slide ? (this.flap - mesh.flap) / mesh.slide : 0, turn = (angle * Math.PI) / 180, scale = 1 / Math.log(SPIN_TO / SPIN_FROM), bend = mesh.share && !mesh.slide ? ((this.flap - mesh.flap) * Math.PI) / 180 : 0;
       for (let i = 0; i < x.length; i++) {
         let X = mesh.x[i], Y = mesh.y[i];
-        if (bend && mesh.share[i]) { const b = bend * mesh.share[i], p = X - Tunnel.PIVOT[0], q = Y - Tunnel.PIVOT[1], c = Math.cos(b), s = Math.sin(b); X = Tunnel.PIVOT[0] + c * p + s * q; Y = Tunnel.PIVOT[1] - s * p + c * q; }
-        const r = Math.sqrt(X * X + Y * Y), a = turn * (r <= SPIN_FROM ? 1 : r >= SPIN_TO ? 0 : 1 - Math.log(r / SPIN_FROM) * scale), c = Math.cos(a), s = Math.sin(a);
-        x[i] = c * X + s * Y; y[i] = -s * X + c * Y;
+        if (bend && mesh.share[i]) { const b = bend * mesh.share[i], p = X - px, q = Y - py, c = Math.cos(b), s = Math.sin(b); X = px + c * p + s * q; Y = py - s * p + c * q; } else if (ahead) X += ahead * mesh.share[i];
+        const r = Math.sqrt(X * X + Y * Y), near = r <= SPIN_FROM ? 1 : r >= SPIN_TO ? 0 : 1 - Math.log(r / SPIN_FROM) * scale, a = turn * near, c = Math.cos(a), s = Math.sin(a);
+        x[i] = c * X + s * Y; y[i] = -s * X + c * Y + lift * near;
       }
       this.angle = angle;
     }
@@ -106,6 +106,7 @@ Tunnel.part(function (Tunnel) {
         let dx = x[b] - x[a], dy = y[b] - y[a];
         const ux = x[i] - x[a], uy = y[i] - y[a], vx = x[b] - x[i], vy = y[b] - y[i], turn = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
         if (turn > 2) { const p = Math.sqrt(ux * ux + uy * uy), q = Math.sqrt(vx * vx + vy * vy); dx = ux / p - vx / q; dy = uy / p - vy / q; } // thin tail: air leaves along the bisector
+        else if (turn > 0.9 && this.mesh.boxy) { tx[i] = ty[i] = 0; continue; } // square edge of a boxy body: the air stops there and breaks away
         else if (turn > 0.9) { const along = Math.abs(this.mesh.x[i] - this.mesh.x[a]) > Math.abs(this.mesh.x[b] - this.mesh.x[i]); dx = along ? ux : vx; dy = along ? uy : vy; } // blunt lip: air leaves along the chordwise face
         else { dx = -ny[i]; dy = nx[i]; }
         const l = Math.sqrt(dx * dx + dy * dy); tx[i] = dx / l; ty[i] = dy / l;
@@ -133,14 +134,25 @@ Tunnel.part(function (Tunnel) {
     }
     advance() {
       const { dt } = this;
-      if (this.target !== this.angle || this.spin || this.flapTarget !== this.flap || this.flapSpin) {
-        const turned = this.ease(this.angle, this.target, this.spin), bent = this.ease(this.flap, this.flapTarget, this.flapSpin), oldX = Float64Array.from(this.x), oldY = Float64Array.from(this.y);
-        this.spin = turned.spin; this.flap = bent.at; this.flapSpin = bent.spin; this.place(turned.at);
-        for (let i = 0; i < oldX.length; i++) { this.wu[i] = (this.x[i] - oldX[i]) / dt; this.wv[i] = (this.y[i] - oldY[i]) / dt; }
-        this.prepare(); this.moving = true;
+      if (this.beat) this.flapWing();
+      else if (this.target !== this.angle || this.spin || this.flapTarget !== this.flap || this.flapSpin) {
+        const turned = this.ease(this.angle, this.target, this.spin), bent = this.ease(this.flap, this.flapTarget, this.flapSpin), now = turned.at;
+        this.spin = turned.spin; this.flap = bent.at; this.flapSpin = bent.spin; this.carry(() => this.place(now));
       } else if (this.moving) { this.wu.fill(0); this.wv.fill(0); this.moving = false; }
       this.su.set(this.wu); this.sv.set(this.wv); this.momentum(); this.limit(); this.project(this.u, this.v, false); this.limit();
       this.time += dt;
+    }
+    /* Moves the mesh and notes how fast each node went. */
+    carry(move) {
+      const { dt } = this, oldX = Float64Array.from(this.x), oldY = Float64Array.from(this.y); move();
+      for (let i = 0; i < oldX.length; i++) { this.wu[i] = (this.x[i] - oldX[i]) / dt; this.wv[i] = (this.y[i] - oldY[i]) / dt; }
+      this.prepare(); this.moving = true;
+    }
+    /* beat: { height, rate, twist } wanted. The wing goes up and down as a sine; its nose turns up while it rises and down while it falls. */
+    flapWing() {
+      const { beat, dt } = this, soft = 1 - Math.exp(-dt / 1.5), at = (this.beatNow ||= { height: 0, rate: beat.rate, twist: 0, phase: 0 });
+      for (const [key, close] of [['height', 0.003], ['rate', 0.0005], ['twist', 0.08]]) at[key] = Math.abs(beat[key] - at[key]) < close ? beat[key] : at[key] + soft * (beat[key] - at[key]);
+      at.phase += 2 * Math.PI * at.rate * dt; at.rise = at.height * Math.sin(at.phase); this.carry(() => this.place(at.twist * Math.cos(at.phase), at.rise));
     }
     limit() {
       const { u, v } = this;
@@ -237,9 +249,9 @@ Tunnel.part(function (Tunnel) {
       for (let i = 0; i < swirl.length; i++) swirl[i] /= mass[i];
     }
     /* Force of the air on the wing and flap together, from the momentum balance: what the wall nodes cannot balance, the wall holds. */
-    forces() {
+    forces(nodes = this.wallNodes) {
       const { u, v, bu, bv, matrix, graph: { start, column } } = this; let fx = 0, fy = 0;
-      for (const i of this.wallNodes) { fx += bu[i]; fy += bv[i]; for (let k = start[i]; k < start[i + 1]; k++) { fx -= matrix[k] * u[column[k]]; fy -= matrix[k] * v[column[k]]; } }
+      for (const i of nodes) { fx += bu[i]; fy += bv[i]; for (let k = start[i]; k < start[i + 1]; k++) { fx -= matrix[k] * u[column[k]]; fy -= matrix[k] * v[column[k]]; } }
       return { lift: fy, drag: fx, pressureDrag: this.pressureDrag() };
     }
     pressureDrag() { let sum = 0; for (const i of this.wallNodes) sum += this.p[i] * this.nx[i]; return sum; }

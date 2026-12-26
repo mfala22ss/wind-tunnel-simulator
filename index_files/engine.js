@@ -21,17 +21,19 @@ Tunnel.part(function (Tunnel) {
       if (message.type === 'ahead') this.meshAhead();
     }
     begin() {
-      this.count = 0; this.force = null; this.kind = this.scene === 'wing' || this.scene === 'cylinder' ? this.scene : 'exact';
+      this.count = 0; this.force = null; this.kind = ['wing', 'cylinder', 'flapping'].includes(this.scene) ? this.scene : Tunnel.VEHICLES[this.scene] ? 'road' : 'exact';
+      if (this.kind === 'road') this.beginRoad(); if (this.kind === 'flapping') this.beginFlapping();
       if (this.kind === 'cylinder') {
         const key = 'round/' + this.detail; if (!this.meshes.has(key)) this.meshes.set(key, Tunnel.roundMesh(this.detail));
         this.flow = new Tunnel.Flow(this.meshes.get(key), { ...Tunnel.roundOptions(this.reynolds), buildUp: SOFT_START * Tunnel.STEP }); this.now = { reynolds: this.reynolds, spin: 0, turned: 0 };
-      } else if (this.kind === 'exact') { this.flow = new Tunnel.ExactFlow(this.scene, this.value); }
+      } else if (this.kind === 'exact') { this.flow = new Tunnel.ExactFlow(this.scene, this.value, this.detail); }
       if (this.kind !== 'wing') { this.announce(); this.report({ lift: 0, drag: 0 }); return; }
       this.flow = new Tunnel.Flow(this.meshFor(this.flap), { angle: this.angle, buildUp: BUILD_UP * Tunnel.STEP });
       this.announce(); this.report({ lift: 0, drag: 0 });
     }
     advance() {
-      if (this.kind === 'exact') { this.flow.wanted = this.value; this.flow.step(); this.count++; this.report({ lift: 0, drag: 0 }); return; }
+      if (this.kind === 'exact') { this.flow.wanted = this.value; this.flow.step(); this.count++; const { fastest, spin } = this.flow.peaks(); this.report({ lift: fastest, pressureDrag: spin }); return; }
+      if (this.kind === 'road') { this.advanceRoad(); return; } if (this.kind === 'flapping') { this.advanceFlapping(); return; }
       if (this.kind === 'cylinder') { this.advanceCylinder(); return; }
       const { flow } = this; flow.target = this.angle; flow.flapTarget = this.flap;
       const nearest = Math.round(flow.flap / FLAP_HOP) * FLAP_HOP, hopped = nearest !== flow.mesh.flap && Math.abs(flow.flap - flow.mesh.flap) > 0.6 * FLAP_HOP;
@@ -49,7 +51,7 @@ Tunnel.part(function (Tunnel) {
       this.report({ lift: 2 * lift, pressureDrag: 2 * drag }); // coefficients: the cylinder is 1 across
     }
     /* Use idle time to prepare the neighbouring flap positions. */
-    meshAhead() { if (this.kind !== 'wing') return; for (let d = 1; d <= 16; d++) for (const s of [1, -1]) { const flap = this.flow.mesh.flap + s * d * FLAP_HOP; if (flap >= 0 && flap <= 40 && !this.meshes.has(flap + '/' + this.detail)) { this.meshFor(flap); return; } } }
+    meshAhead() { if (this.kind === 'road') this.roadAhead(); if (this.kind !== 'wing') return; for (let d = 1; d <= 16; d++) for (const s of [1, -1]) { const flap = this.flow.mesh.flap + s * d * FLAP_HOP; if (flap >= 0 && flap <= 40 && !this.meshes.has(flap + '/' + this.detail)) { this.meshFor(flap); return; } } }
     announce() { const { mesh } = this.flow; this.meshId = (this.meshId || 0) + 1; this.post({ type: 'mesh', id: this.meshId, triangles: Int32Array.from(mesh.triangles) }); }
     report(force) {
       const { flow } = this, copy = (list) => Float32Array.from(list);

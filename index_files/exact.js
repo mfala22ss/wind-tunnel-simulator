@@ -1,7 +1,7 @@
 /* Flows with an exact formula. Each formula is proved to solve the flow equations in proofs/Flows.lean; the theorem's name is given.
    A flow is laid on a plain grid so the page can draw it exactly like the solved ones. Density is 1. */
 Tunnel.part(function (Tunnel) {
-  const LEFT = -10, RIGHT = 14, LOW = -7, HIGH = 7, GAP = 0.125, HALF = 3, CENTRE = 1.745;
+  const HALF = 3, CENTRE = 1.745, USUAL_GAP = 0.15, FINE_GAP = 0.12, LEFT = CENTRE - 16.05, RIGHT = CENTRE + 16.05, LOW = -10.05, HIGH = 10.05;
   const THICK = 0.5; // viscosity in the shear and channel flows
   const FLOWS = {
     /* shear_solves: u = U y / h */
@@ -27,10 +27,11 @@ Tunnel.part(function (Tunnel) {
     if (z > 60) return 0; let f = 0; for (let k = 60; k > 0; k--) f = k / (1 + k / (z + f)); return Math.exp(-z) / (z + f);
   }
   Tunnel.exactAt = (name, x, y, value, s) => FLOWS[name].at(x, y, value, s);
-  Tunnel.EXACT = { FLOWS, HALF, CENTRE, THICK };
+  Tunnel.EXACT = { FLOWS, HALF, CENTRE, THICK, LEFT, RIGHT, LOW, HIGH };
 
   Tunnel.ExactFlow = class {
-    constructor(name, value) {
+    constructor(name, value, detail = 1) {
+      const GAP = detail > 1 ? FINE_GAP : USUAL_GAP;
       this.name = name; this.rule = FLOWS[name]; this.value = this.wanted = value; this.s = this.rule.begin;
       const { low, high } = this.rule, columns = Math.round((RIGHT - LEFT) / GAP), rows = Math.round((high - low) / GAP), n = (columns + 1) * (rows + 1), triangles = [];
       for (const key of ['x', 'y', 'u', 'v', 'p', 'swirl']) this[key] = new Float32Array(n);
@@ -41,6 +42,12 @@ Tunnel.part(function (Tunnel) {
       this.mesh = { triangles }; this.fill();
     }
     fill() { const { x, y, u, v, p, swirl, rule } = this; for (let i = 0; i < x.length; i++) [u[i], v[i], p[i], swirl[i]] = rule.at(x[i], y[i], this.value, this.s); }
+    /* Fastest air and strongest spin in the part of the flow first seen on screen. */
+    peaks() {
+      let fastest = 0, spin = 0; const { x, y, u, v, swirl } = this;
+      for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - CENTRE) < 6.4 && Math.abs(y[i]) < 4) { fastest = Math.max(fastest, u[i] * u[i] + v[i] * v[i]); spin = Math.max(spin, Math.abs(swirl[i])); }
+      return { fastest: Math.sqrt(fastest), spin };
+    }
     step() {
       const before = this.value; this.value += Math.max(-0.04, Math.min(0.04, 0.25 * (this.wanted - this.value))); if (Math.abs(this.wanted - this.value) < 1e-4) this.value = this.wanted;
       if (this.rule.age) this.s = this.rule.age(this.s, this.value, Tunnel.STEP); if (this.rule.age || before !== this.value) this.fill();
