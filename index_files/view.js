@@ -6,8 +6,8 @@
     vorticity: { name: 'Vorticity', low: -15, high: 15, ticks: [15, 10, 5, 0, -5, -10, -15], stops: VORTICITY },
     pressure: { name: 'Pressure', low: -0.8, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5, -0.8], stops: TURBO.map((c, i) => [-0.8 + (1.3 * i) / 8, ...c]) },
   };
-  /* Lift map on the aeroplane: pressure difference between the two sides, over the pressure of the wind. */
-  SCALES.load = { name: 'Lift map', low: -1, high: 2, ticks: [2, 1.5, 1, 0.5, 0, -0.5, -1], stops: [[-1, 0, 70, 204], [-0.45, 96, 158, 236], [0, 246, 246, 244], [0.6, 255, 196, 92], [1.2, 240, 96, 40], [2, 176, 0, 24]] };
+  /* On the aeroplane: pressure difference between the two sides, over the pressure of the wind. */
+  SCALES.load = { name: 'Pressure', low: -1, high: 2, ticks: [2, 1.5, 1, 0.5, 0, -0.5, -1], stops: [[-1, 0, 70, 204], [-0.45, 96, 158, 236], [0, 246, 246, 244], [0.6, 255, 196, 92], [1.2, 240, 96, 40], [2, 176, 0, 24]] };
   Tunnel.SCALES = SCALES;
   Tunnel.scaleGradient = ({ stops, low, high }) => `linear-gradient(to top, ${stops.map(([v, r, g, b]) => `rgb(${r} ${g} ${b}) ${((100 * (v - low)) / (high - low)).toFixed(1)}%`).join(', ')})`;
 
@@ -29,20 +29,17 @@
     precision highp float; in vec2 at; in float shown, longPx; uniform float wide, head; uniform vec3 tint; out vec4 colour;
     void main() {
       float s = clamp(at.x / longPx, 0.0, 1.0);
-      if (head < 0.0) { /* dart: a thin sliver with a fading tail, a blunt front and a slightly slanted lower edge */
-        float a = clamp(at.y + 0.5 * wide + 0.5, 0.0, 1.0) * clamp(wide * (0.2 + 0.3 * s) + 0.5 - at.y, 0.0, 1.0) * clamp(at.x + 1.0, 0.0, 1.0) * clamp(longPx - at.x + 0.5, 0.0, 1.0) * shown * s;
-        colour = vec4(mix(tint, tint * 0.55, s * s) * a, a); return;
-      }
       float tip = min(head, longPx * 0.55), back = longPx - at.x;
-      float half_ = head > 0.0 && back < tip ? wide * back / tip : wide * (head > 0.0 ? 0.32 : 0.5 + 0.5 * s);
+      float half_ = head > 0.0 && back < tip ? wide * back / tip : wide * (head > 0.0 ? 0.27 : 0.5 + 0.5 * s);
       float ink = clamp(half_ + 0.5 - abs(at.y), 0.0, 1.0) * clamp(at.x + 1.0, 0.0, 1.0) * clamp(back + 0.5, 0.0, 1.0);
-      float a = ink * shown * mix(0.12, 1.0, s); colour = vec4(mix(tint, tint * 0.15, s * s) * a, a);
+      float a = ink * shown * mix(head > 0.0 ? 0.4 : 0.12, 1.0, s); colour = vec4(mix(tint, tint * 0.15, s * s) * a, a);
     }`;
 
+  const LANES = [0.75, 2.6, 4.45], LANE_EVERY = 5, LANE_LONG = 2; /* metres */
   Tunnel.View = class {
     constructor(air, wing) {
       const gl = (this.gl = air.getContext('webgl2', { alpha: false, antialias: true })); if (!gl) throw new Error('WebGL 2 is not available');
-      this.air = air; this.wing = wing; this.pen = wing.getContext('2d'); this.centre = { x: 1.745, y: 0 }; this.zoom = 1; this.strength = { vorticity: 1, pressure: 1 };
+      this.air = air; this.wing = wing; this.pen = wing.getContext('2d'); this.home = { x: 1.745, y: 0, zoom: 1 }; this.centre = this.home; this.zoom = 1; this.room = null; this.strength = { vorticity: 1, pressure: 1 };
       this.field = this.program(FIELD_VERTEX, FIELD_FRAGMENT); this.arrow = this.program(ARROW_VERTEX, ARROW_FRAGMENT);
       this.buffers = { indices: gl.createBuffer(), lines: gl.createBuffer(), corner: gl.createBuffer(), arrows: gl.createBuffer() };
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.corner); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -73,11 +70,16 @@
     resize() {
       const ratio = Math.min(2, window.devicePixelRatio || 1), w = this.air.clientWidth, h = this.air.clientHeight;
       if (this.width !== w || this.height !== h || this.ratio !== ratio) { Object.assign(this, { width: w, height: h, ratio }); for (const c of [this.air, this.wing]) { c.width = Math.round(w * ratio); c.height = Math.round(h * ratio); } }
-      this.scale = Math.min(Math.max(w / 12.8, h / 8), w / 6.2) * this.zoom;
+      const { room } = this, usual = Math.min(Math.max(w / 12.8, h / 8), w / 6.2);
+      /* The view never leaves the room the air was worked out in, so there is no empty space to see. */
+      const least = room ? Math.max(w / (room.right - room.left), h / (room.top - room.bottom)) / usual : 0; this.zoom = Math.max(least, this.zoom); this.scale = usual * this.zoom; if (!room) return;
+      const m = this.middle, wide = w / 2 / this.scale, tall = h / 2 / this.scale, hold = (v, low, high) => (low > high ? (low + high) / 2 : Math.max(low, Math.min(high, v)));
+      this.held = { x: hold(m.x, room.left + wide, room.right - wide), y: hold(m.y, room.bottom + tall, room.top - tall) }; if (this.moved) this.centre = this.held;
     }
-    get middle() { return this.zoom === 1 && !this.moved && this.width < 760 ? { x: 0.15, y: -0.3 } : this.centre; }
-    toScreen([x, y]) { const m = this.middle; return [this.width / 2 + (x - m.x) * this.scale, this.height / 2 - (y - m.y) * this.scale]; }
-    toAir(px, py) { const m = this.middle; return [m.x + (px - this.width / 2) / this.scale, m.y - (py - this.height / 2) / this.scale]; }
+    get middle() { return this.moved ? this.centre : this.width < 760 && this.home.phone ? this.home.phone : this.home; }
+    look() { this.moved = false; this.zoom = (this.width < 760 && this.home.phone?.zoom) || this.home.zoom; this.resize(); }
+    toScreen([x, y]) { const m = this.held; return [this.width / 2 + (x - m.x) * this.scale, this.height / 2 - (y - m.y) * this.scale]; }
+    toAir(px, py) { const m = this.held; return [m.x + (px - this.width / 2) / this.scale, m.y - (py - this.height / 2) / this.scale]; }
 
     useMesh(triangles) {
       const { gl } = this, seen = new Set(), lines = [];
@@ -93,7 +95,7 @@
       state.buffer = this.spare?.pop() || gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, state.buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
     }
     release(state) { if (state.buffer) (this.spare ||= []).push(state.buffer); state.buffer = null; }
-    frame() { const { gl, scale, width, height } = this, m = this.middle; return [m.x, m.y, (2 * scale) / width, (2 * scale) / height]; }
+    frame() { const { scale, width, height } = this, m = this.held; return [m.x, m.y, (2 * scale) / width, (2 * scale) / height]; }
 
     clear() { const { gl } = this; gl.viewport(0, 0, this.air.width, this.air.height); gl.clearColor(218 / 255, 218 / 255, 218 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
     drawField(a, b, blend, { colour, mesh }) {
@@ -117,10 +119,25 @@
       for (const name of ['tail', 'reach', 'strength', 'corner']) { gl.vertexAttribDivisor(at[name], 0); gl.disableVertexAttribArray(at[name]); }
     }
     /* Solid shapes, each a list of points; marks are dots painted on them to show turning. */
-    drawShapes(shapes, marks = []) {
-      const { pen, ratio } = this; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1; pen.lineJoin = 'round';
-      for (const points of shapes) { pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(q); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); }); pen.closePath(); pen.fill(); pen.stroke(); }
+    drawShapes(shapes, marks = [], { road, wheels = [], glass = [], walls } = {}) {
+      const { pen, ratio } = this, trace = (points) => { pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(q); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); }); }; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = walls ? '#c2c6c7' : '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1; pen.lineJoin = 'round';
+      for (const points of shapes) { trace(points); pen.closePath(); pen.fill(); pen.stroke(); }
+      pen.fillStyle = '#4d7d89'; for (const points of glass) { trace(points); pen.closePath(); pen.fill(); }
+      if (road) this.drawRoad(road); for (const w of wheels) this.drawWheel(w);
       pen.fillStyle = '#10181b'; for (const q of marks) { pen.beginPath(); pen.arc(...this.toScreen(q), 0.035 * this.scale, 0, 7); pen.fill(); }
+    }
+    /* The road's surface, with lane lines and one tick for each metre, all moving with it. */
+    drawRoad({ level, moved }) {
+      const { pen } = this, [left] = this.toAir(0, 0), [right] = this.toAir(this.width, 0), every = this.scale < 40 ? 2 : 1, [, top] = this.toScreen([0, level]), m = this.scale;
+      pen.fillStyle = '#c2c6c7'; pen.fillRect(0, top + 0.5, this.width, this.height); pen.fillStyle = '#eceeee';
+      for (const deep of LANES) for (let k = Math.floor((left - moved) / LANE_EVERY) - 1; k <= (right - moved) / LANE_EVERY; k++) pen.fillRect(this.toScreen([k * LANE_EVERY + moved, 0])[0], top + deep * m, LANE_LONG * m, 0.13 * m);
+      pen.beginPath();
+      for (let k = Math.floor((left - moved) / every); k <= Math.ceil((right - moved) / every); k++) { const [x, y] = this.toScreen([k * every + moved, level]); pen.moveTo(x, y + 1); pen.lineTo(x - 7, y + 11); } pen.stroke();
+    }
+    /* Wheels stand beside the slice of air, so they are see-through. */
+    drawWheel({ x, y, r, turned }) {
+      const { pen } = this, [cx, cy] = this.toScreen([x, y]), R = r * this.scale; pen.fillStyle = 'rgb(16 24 27 / .3)'; pen.beginPath(); pen.arc(cx, cy, R, 0, 7); pen.fill(); pen.stroke(); pen.beginPath(); pen.arc(cx, cy, 0.62 * R, 0, 7); pen.stroke();
+      pen.beginPath(); for (let k = 0; k < 5; k++) { const a = -turned + (k * Math.PI) / 2.5; pen.moveTo(cx, cy); pen.lineTo(cx + 0.62 * R * Math.cos(a), cy + 0.62 * R * Math.sin(a)); } pen.stroke();
     }
   };
 })();

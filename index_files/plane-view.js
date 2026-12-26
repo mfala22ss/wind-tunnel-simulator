@@ -20,16 +20,22 @@
     }`;
   /* A streak between two points, kept the same width on screen however far away it is. */
   const STREAK_VERTEX = `#version 300 es
-    in vec2 corner; in vec3 tail, head; in vec4 tint; uniform mat4 camera; uniform vec2 pixels; uniform float wide; out vec2 at; out vec4 shade; out float longPx;
+    in vec2 corner; in vec3 tail, head; in vec4 tint; uniform mat4 camera; uniform vec2 pixels; uniform float wide, dart; out vec2 at; out vec4 shade; out float longPx;
     void main() {
       vec4 a = camera * vec4(tail, 1), b = camera * vec4(head, 1); if (a.w < 0.1 || b.w < 0.1) { gl_Position = vec4(2, 2, 2, 1); return; }
-      vec2 p = a.xy / a.w * pixels * 0.5, q = b.xy / b.w * pixels * 0.5; float len = max(length(q - p), 0.001); vec2 d = (q - p) / len, side = vec2(-d.y, d.x);
-      at = vec2(corner.x * (len + 2.0) - 1.0, corner.y * (wide + 1.0)); longPx = len; shade = tint; vec4 end = mix(a, b, corner.x); gl_Position = vec4((p + d * at.x + side * at.y) / (pixels * 0.5), end.z / end.w, 1);
+      vec2 p = a.xy / a.w * pixels * 0.5, q = b.xy / b.w * pixels * 0.5; float len = max(length(q - p), 0.001); vec2 d = (q - p) / len; if (dart > 0.0 && len > 13.0 * wide) { len = 13.0 * wide; p = q - d * len; } /* arrows close to the eye would grow very long */
+      vec2 side = vec2(-d.y, d.x);
+      at = vec2(corner.x * (len + 2.0) - 1.0, corner.y * (wide * 1.5 + 1.0)); longPx = len; shade = tint; vec4 end = mix(a, b, corner.x); gl_Position = vec4((p + d * at.x + side * at.y) / (pixels * 0.5), end.z / end.w, 1);
     }`;
   const STREAK_FRAGMENT = `#version 300 es
-    precision highp float; in vec2 at; in vec4 shade; in float longPx; uniform float wide, dart; out vec4 colour;
-    void main() { float s = clamp(at.x / longPx, 0.0, 1.0), half_ = dart > 0.0 ? wide * (0.35 + 0.4 * s) : wide * 0.5;
-      float a = clamp(half_ + 0.5 - abs(at.y), 0.0, 1.0) * clamp(at.x + (dart > 0.0 ? 1.0 : 1.5), 0.0, 1.0) * clamp(longPx - at.x + (dart > 0.0 ? 0.5 : 1.5), 0.0, 1.0) * shade.a * (dart > 0.0 ? s : 1.0); colour = vec4(shade.rgb * (dart > 0.0 ? 1.0 - 0.4 * s * s : 1.0) * a, a); }`;
+    precision highp float; in vec2 at; in vec4 shade; in float longPx; uniform highp float wide, dart; out vec4 colour;
+    void main() {
+      if (dart > 0.0) { /* an arrow: a thin shaft and a solid head at the front */
+        float head = min(longPx, 3.3 * wide), left = longPx - at.x, tip = left < head ? 1.4 * wide * left / (3.3 * wide) : 0.36 * wide, a = clamp(tip + 0.5 - abs(at.y), 0.0, 1.0) * clamp(at.x + 1.0, 0.0, 1.0) * clamp(left + 0.5, 0.0, 1.0) * shade.a;
+        a *= left < head ? 1.0 : 0.45 + 0.55 * at.x / longPx; colour = vec4(shade.rgb * 0.8 * a, a); return;
+      }
+      float a = clamp(wide * 0.5 + 0.5 - abs(at.y), 0.0, 1.0) * clamp(at.x + 1.5, 0.0, 1.0) * clamp(longPx - at.x + 1.5, 0.0, 1.0) * shade.a; colour = vec4(shade.rgb * a, a);
+    }`;
   const FLOATS = 10, MOST = 24000;
   const times = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) o[4 * c + r] += a[4 * k + r] * b[4 * c + k]; return o; };
 

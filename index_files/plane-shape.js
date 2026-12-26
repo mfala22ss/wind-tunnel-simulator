@@ -52,5 +52,5 @@
   Plane.bodyShape = () => { const shape = new Shape(); body(shape); return new Float32Array(shape.data); };
   Plane.wingShape = (lattice, controls) => { const shape = new Shape(); Plane.surfaces.forEach((s, i) => surface(shape, s, controls, reader(lattice, i, s))); return new Float32Array(shape.data); };
   /* Outlines of the solver's panels, lifted slightly off the skin, as pairs of points. */
-  Plane.latticeLines = () => { const out = []; for (const p of Plane.panels()) { const up = p.upright ? [0, -0.09, 0] : [0, 0, 0.13], down = up.map((v) => -v); for (const side of [up, down]) p.corners.forEach((c, i) => out.push(...add(c, side), ...add(p.corners[(i + 1) % 4], side))); } return new Float32Array(out); };
+  Plane.latticeLines = (panels) => { const out = []; for (const p of panels) { const up = p.upright ? [0, -0.09, 0] : [0, 0, 0.13], down = up.map((v) => -v); for (const side of [up, down]) p.corners.forEach((c, i) => out.push(...add(c, side), ...add(p.corners[(i + 1) % 4], side))); } return new Float32Array(out); };
 })();

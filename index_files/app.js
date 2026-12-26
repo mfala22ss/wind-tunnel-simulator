@@ -1,8 +1,10 @@
 /* Ties it together: the engine computes steps ahead of time, the page plays them back evenly at the screen's own rate. */
 (function () {
+  const START_UP = 120, SETTLING = 60, LEAST = 100, RECENT = 360; /* steps left out of averages while the wind builds up, and after a slider moves; fewest and most averaged */
   const STEPS_PER_SECOND = 36, AHEAD = 7, FINE = 1.35;
+  const ROOM = { left: -9.9, right: 29.2, bottom: -9.7, top: 9.7 }; /* the view stays in here: just inside the tunnel, so arrows come and go off screen */
   const $ = (id) => document.getElementById(id), wait = [], meshes = new Map();
-  let view, tracers, asked = 0, clock = 0, last = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches, spokenAt = 0, idle = 0, blend = {}, shownMesh = null;
+  let view, tracers, asked = 0, clock = 0, last = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches, spokenAt = 0, factsAt = 0, steadyFrom = START_UP, idle = 0, blend = {}, shownMesh = null;
   let scene, name, detail = 1, plane = null, awaiting = false; /* awaiting: ignore steps of the scene just left */
 
   try { view = new Tunnel.View($('air'), $('wing')); } catch (error) { console.error(error); $('notice').hidden = false; $('notice').textContent = 'This page needs WebGL 2, which this browser has switched off or does not support.'; return; }
@@ -14,7 +16,7 @@
     if (message.type === 'trouble') controls.notice('The flow became unstable and was started again.'), setTimeout(() => controls.notice(''), 4000);
     if (message.type !== 'state' || message.scene !== name || (awaiting && message.step > 0)) return;
     awaiting = false;
-    if (message.step === 0) { wait.splice(0).forEach((s) => view.release(s)); clock = 0; asked = 0; chart.clear(); for (const id of meshes.keys()) if (id < message.mesh) meshes.delete(id); }
+    if (message.step === 0) { wait.splice(0).forEach((s) => view.release(s)); clock = 0; asked = 0; chart.clear(); steadyFrom = START_UP; for (const id of meshes.keys()) if (id < message.mesh) meshes.delete(id); }
     else asked--;
     view.upload(message); wait.push(message);
   }
@@ -25,16 +27,19 @@
     name = next; scene = Tunnel.SCENES[name]; controls.use(name); try { history.replaceState(null, '', '#' + name); } catch { /* not allowed in some frames */ }
     wait.splice(0).forEach((s) => view.release(s)); clock = 0; chart.clear(); chart.draw(); rhythm.clear(); controls.notice(''); $('spoken').textContent = '';
     $('solid').hidden = !scene.solid; $('air').hidden = !!scene.solid; $('air').setAttribute('aria-label', `${scene.title}, with air shown as moving arrows`);
-    look(); view.resize(); view.clear(); view.drawShapes(scene.solid ? [] : scene.shapes(controls.values));
-    if (scene.solid) { awaiting = true; try { plane ||= new Tunnel.PlaneApp($('solid'), controls); plane.enter(); } catch (error) { console.error(error); controls.notice('The aeroplane could not be drawn in this browser.'); } return; }
-    view.strength = { vorticity: scene.vorticity, pressure: scene.pressure }; tracers.clear(); tracers.limits = scene.limits || null; tracers.smokeAt = scene.smokeAt; awaiting = true; restart();
+    look(); view.clear(); view.drawShapes(scene.solid ? [] : scene.shapes(controls.values));
+    if (scene.solid) { awaiting = true; try { plane ||= new Tunnel.PlaneApp($('solid'), controls, chart); plane.refine(detail > 1); plane.enter(); } catch (error) { console.error(error); controls.notice('The aeroplane could not be drawn in this browser.'); } return; }
+    view.strength = { vorticity: scene.vorticity, pressure: scene.pressure }; tracers.clear(); tracers.limits = scene.limits || null; Object.assign(tracers, { smokeAt: scene.smokeAt, smokeFrom: scene.smokeFrom, smokeDown: scene.smokeDown, nose: null }); awaiting = true; restart();
   }
-  const look = () => { view.zoom = 1; view.moved = false; view.centre = { x: 1.745, y: 0 }; };
+  const look = () => { view.home = scene.home || { x: 1.745, y: 0, zoom: 1, phone: { x: 0.15, y: -0.3, zoom: 1 } }; view.room = scene.solid ? null : scene.room || ROOM; view.look(); };
   function change(what) {
-    if (what.fine !== undefined) { detail = what.fine ? FINE : 1; restart(); return; }
-    if (what.values) { rhythm.clear(); if (!scene.solid) send({ type: 'set', values: what.values }); }
+    if (what.view) { plane?.look(what.view); return; }
+    if (what.fine !== undefined) { detail = what.fine ? FINE : 1; if (scene.solid) plane?.refine(what.fine); else restart(); return; }
+    if (what.values) { rhythm.clear(); steadyFrom = Math.max(steadyFrom, chart.lift.length + SETTLING); if (!scene.solid) send({ type: 'set', values: what.values }); }
     if (!what.layers && !running) play(true);
   }
+  /* The line of words on the chart. Averages run over the last few seconds, because wakes swing. */
+  const recent = (list) => { const last = list.slice(Math.max(steadyFrom, list.length - RECENT)); return last.reduce((a, b) => a + b, 0) / last.length; }, say = (text) => { const place = $('rhythm'); if (scene.rhythm) return; place.hidden = !text; if (text && place.textContent !== text) place.textContent = text; };
   function play(on) { running = on; controls.running(on); }
 
   /* Node values between two steps, so every frame moves by the same amount. */
@@ -45,7 +50,7 @@
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    const seconds = Math.min(0.05, (now - last) / 1000); last = now; if (scene.solid) { plane?.frame(seconds, running); if (plane && now - spokenAt > 6000) { spokenAt = now; $('spoken').textContent = plane.words(); } return; }
+    const seconds = Math.min(0.05, (now - last) / 1000); last = now; if (scene.solid) { plane?.frame(seconds, running); chart.draw(); say(plane?.told); if (plane && now - spokenAt > 6000) { spokenAt = now; $('spoken').textContent = plane.words(); } return; }
     view.resize();
     if (!wait.length) return;
     let passed = 0;
@@ -65,20 +70,20 @@
     if (layers.smoke) tracers.driftSmoke(flow); else tracers.smoke.length = 0;
     const values = {}; for (const key in a.now) values[key] = a.now[key] + clock * (next.now[key] - a.now[key]);
     tracers.nose = scene.nose?.(values); if (layers.arrows) tracers.driftArrows(flow);
-    view.drawShapes(scene.shapes(values), scene.marks?.(values)); for (const { key } of scene.dials) controls.paint(key, values[key]);
-    if (scene.side === 'chart') chart.draw();
-    if (scene.side === 'chart' && now - spokenAt > 6000 && a.step) { spokenAt = now; $('spoken').textContent = `Lift ${Tunnel.format(a.lift)}, drag ${Tunnel.format(a.drag)}`; }
+    view.drawShapes(scene.shapes(values), scene.marks?.(values), scene.extras?.(values)); for (const { key } of scene.dials) controls.paint(key, values[key]);
+    chart.draw(); if (scene.facts && now > factsAt) { factsAt = now + 400; say(chart.lift.length > steadyFrom + LEAST ? scene.facts(values, { lift: recent(chart.lift), drag: recent(chart.drag) }) : ''); }
+    if (now - spokenAt > 6000 && a.step) { spokenAt = now; $('spoken').textContent = `${scene.lines[0]} ${Tunnel.format(a.lift)}, ${scene.lines[1].toLowerCase()} ${Tunnel.format(a.drag)}`; }
   }
 
   $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { if (scene.solid) plane?.look(); else { send({ type: 'reset' }); asked = 0; rhythm.clear(); } play(true); });
   /* Drag to look around, wheel or pinch to zoom, double-click to go back. */
   const surface = $('wing'), fingers = new Map(); let spread = 0;
-  const zoomAt = (px, py, factor) => { if (scene.solid) { plane?.zoom(factor); return; } const [x, y] = view.toAir(px, py); view.centre = { ...view.middle }; view.moved = true; view.zoom = Math.max(0.35, Math.min(12, view.zoom * factor)); view.resize(); const [x2, y2] = view.toAir(px, py); view.centre.x += x - x2; view.centre.y += y - y2; };
+  const zoomAt = (px, py, factor) => { if (scene.solid) { plane?.zoom(factor); return; } const [x, y] = view.toAir(px, py); view.centre = { ...view.held }; view.moved = true; view.zoom = Math.min(12, view.zoom * factor); view.resize(); const [x2, y2] = view.toAir(px, py); view.centre = { x: view.held.x + x - x2, y: view.held.y + y - y2 }; view.resize(); };
   surface.addEventListener('pointerdown', (e) => { surface.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); surface.classList.add('dragging'); spread = 0; });
   surface.addEventListener('pointermove', (e) => {
     const was = fingers.get(e.pointerId); if (!was) return; fingers.set(e.pointerId, [e.clientX, e.clientY]);
     if (fingers.size === 1 && scene.solid) { plane?.orbit(e.clientX - was[0], e.clientY - was[1]); return; }
-    if (fingers.size === 1) { view.centre = { x: view.middle.x - (e.clientX - was[0]) / view.scale, y: view.middle.y + (e.clientY - was[1]) / view.scale }; view.moved = true; return; }
+    if (fingers.size === 1) { view.centre = { x: view.held.x - (e.clientX - was[0]) / view.scale, y: view.held.y + (e.clientY - was[1]) / view.scale }; view.moved = true; return; }
     const [p, q] = [...fingers.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (spread) zoomAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, d / spread); spread = d;
   });
   for (const type of ['pointerup', 'pointercancel']) surface.addEventListener(type, (e) => { fingers.delete(e.pointerId); spread = 0; if (!fingers.size) surface.classList.remove('dragging'); });
@@ -86,6 +91,6 @@
   surface.addEventListener('dblclick', () => { if (scene.solid) plane?.look(); else look(); });
   addEventListener('hashchange', () => go(location.hash.slice(1)));
 
-  Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, scene: name, ...wait[0]?.now, plane: scene.solid ? plane?.peek() : undefined, rhythm: rhythm.value, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => [p.id, p.x, p.y]), get lengths() { return tracers.lengths(); }, box: scene.solid ? null : tracers.bounds(), running });
+  Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, scene: name, ...wait[0]?.now, plane: scene.solid ? plane?.peek() : undefined, rhythm: rhythm.value, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => [p.id, p.x, p.y]), get lengths() { return tracers.lengths(); }, box: scene.solid ? null : tracers.bounds(), room: view.room, seen: scene.solid ? null : [...view.toAir(0, view.height), ...view.toAir(view.width, 0)], running });
   controls.running(running); go(Tunnel.SCENES[location.hash.slice(1)] ? location.hash.slice(1) : 'wing'); requestAnimationFrame(frame);
 })();
