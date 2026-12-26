@@ -6,10 +6,12 @@ module.exports = ({ peek, until, say, shots }) => {
     const { stage } = Tunnel.now(), { list, floats: F } = stage.ribbons.read(), tilt = stage.at ? (stage.at.angle * Math.PI) / 180 : 0, c = Math.cos(tilt), s = Math.sin(tilt), far = stage.at ? (q) => Plane.distance([q[0] * c - q[2] * s, q[1], q[0] * s + q[2] * c]) : (q) => stage.view.wearing.solid(...q); let near = 0, heads = 0, tails = 0;
     for (let o = 0; o < list.length; o += F) { if (!list[o + 4]) continue; /* waiting for a free place, unseen */ const d = far([...list.slice(o, o + 3)]); if (d < 0.5) near++; if (d < -deep) heads++; for (let k = 0; k < 8; k++) if (far([...list.slice(o + 8 + 3 * k, o + 11 + 3 * k)]) < -deep) { tails++; break; } } return { near, heads, tails };
   }, deep);
-  const check = (name, r) => { assert(r.near > 60, `${name}: ${JSON.stringify(r)}`); assert(r.heads + r.tails <= 0.01 * r.near, `${name}: arrows inside ${JSON.stringify(r)}`); say(name, `${r.near} arrows close by, ${r.heads} inside`); };
+  /* One look can miss arrows that slip in beside a tyre, so vehicles are looked at many times. */
+  const often = async (p, deep) => { const sum = { near: 0, heads: 0, tails: 0 }; for (let i = 0; i < 15; i++) { const r = await inside(p, deep); for (const k in sum) sum[k] += r[k]; await p.waitForTimeout(250); } return sum; };
+  const check = (name, r, share = 0.01) => { assert(r.near > 60, `${name}: ${JSON.stringify(r)}`); assert(r.heads + r.tails <= share * r.near, `${name}: arrows inside ${JSON.stringify(r)}`); say(name, `${r.near} arrows close by, ${r.heads} inside`); };
   return {
     async solid(open) {
-      const p = await open({}, null, false, '#car'); for (const name of ['car', 'lorry', 'racer', 'convoy']) { if (name !== 'car') await p.click(`#picker [data-key=${name}]`); await until(p, (s) => s.scene === name && s.step > 60, 25000, name); check(name, await inside(p, 0.03)); if (shots) await p.screenshot({ path: `${shots}/solid-${name}.png` }); }
+      const p = await open({}, null, false, '#car'); for (const name of ['car', 'lorry', 'racer', 'convoy']) { if (name !== 'car') await p.click(`#picker [data-key=${name}]`); await until(p, (s) => s.scene === name && s.step > 60, 25000, name); check(name, await often(p, 0.03), 0.0005); if (shots) await p.screenshot({ path: `${shots}/solid-${name}.png` }); }
     },
     async 'solid-planes'(open) {
       const p = await open({}, null, false, '#aeroplane'); await until(p, (s) => s.plane?.left === 0, 9000, 'aeroplane');

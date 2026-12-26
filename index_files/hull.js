@@ -2,12 +2,13 @@
    The solver's boxes are coarser than the drawn skin; without this the wind near it would carry arrows a little way in. */
 (function () {
   const SLOT = 9, FAR = 9, SKIN = 0.02;
-  const NONE = `float hull(vec3 p) { return ${FAR}.0; } vec3 outside(vec3 p) { return p; } bool solid(vec3 p) { return false; } float covering(vec3 p, vec3 eye) { return 0.0; }`;
+  const NONE = `float hull(vec3 p) { return ${FAR}.0; } vec3 outside(vec3 p, float floor_) { return p; } bool solid(vec3 p) { return false; } float covering(vec3 p, vec3 eye) { return 0.0; }`;
   const TEXT = `uniform highp sampler3D hullMap; uniform vec3 hullLow, hullHigh, hullSize; uniform vec2 hullTip; uniform float hullSkin;
     vec3 tipped(vec3 p) { return vec3(p.x * hullTip.x - p.z * hullTip.y, p.y, p.x * hullTip.y + p.z * hullTip.x); }
     float hull(vec3 level) { vec3 s = (tipped(level) - hullLow) / (hullHigh - hullLow); if (any(lessThan(s, vec3(0))) || any(greaterThan(s, vec3(1)))) return ${FAR}.0; return textureLod(hullMap, (s * (hullSize - 1.0) + 0.5) / hullSize, 0.0).r; }
     bool solid(vec3 p) { return hull(p) < 0.0; }
-    vec3 outside(vec3 p) { for (int i = 0; i < 3; i++) { float d = hull(p); if (d >= hullSkin) return p; const float e = 0.05; vec3 n = vec3(hull(p + vec3(e, 0, 0)) - hull(p - vec3(e, 0, 0)), hull(p + vec3(0, e, 0)) - hull(p - vec3(0, e, 0)), hull(p + vec3(0, 0, e)) - hull(p - vec3(0, 0, e))); float l = length(n); if (l < 1e-4) return p; p += n / l * (hullSkin - d); } return p; }
+    /* Out by the shortest way, but never down into the road: beside a tyre that would only be lifted back inside, so there it slides out along the road. */
+    vec3 outside(vec3 p, float floor_) { for (int i = 0; i < 3; i++) { float d = hull(p); if (d >= hullSkin) return p; const float e = 0.05; vec3 n = vec3(hull(p + vec3(e, 0, 0)) - hull(p - vec3(e, 0, 0)), hull(p + vec3(0, e, 0)) - hull(p - vec3(0, e, 0)), hull(p + vec3(0, 0, e)) - hull(p - vec3(0, 0, e))); if (p.z <= floor_ + 1e-3 && n.z < 0.0) n.z = 0.0; float l = length(n); if (l < 1e-4) return p; p += n / l * (hullSkin - d); p.z = max(p.z, floor_); } return p; }
     /* 1 for a place well clear of the skin that hides part of the body from the eye, 0 for one close to it or beside it. */
     float covering(vec3 p, vec3 eye) {
       vec3 a = tipped(p), way = normalize(a - tipped(eye)), one = (hullLow - a) / way, two = (hullHigh - a) / way, near = min(one, two), far = max(one, two); float t = max(0.0, max(near.x, max(near.y, near.z))), end = min(far.x, min(far.y, far.z)), own = hull(p); if (t >= end) return 0.0;

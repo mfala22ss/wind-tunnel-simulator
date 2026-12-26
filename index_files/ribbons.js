@@ -17,7 +17,7 @@
     vec3 spread(uint n) { return vec3(uvec3(n * 3518319155u, n * 2882110345u, n * 2360945575u) >> 8u) / 16777216.0; }
     void main() {
       vec3 from, to, at = head.xyz; block(gl_VertexID, from, to); float turn = info.y;
-      if (start < 0.5) { vec3 half_ = at + 0.5 * flow * wind(at), v = wind(half_); at = outside(at + flow * v); at.z = max(at.z, ground); float speed = length(v), age = head.w + flow * (entry == 2 ? 0.0 : speed < 0.08 ? 8.0 : 1.0), k = 1.0 - exp(-9.0 * flow);
+      if (start < 0.5) { vec3 half_ = at + 0.5 * flow * wind(at), v = wind(half_); at += flow * v; at.z = max(at.z, ground); at = outside(at, ground); float speed = length(v), age = head.w + flow * (entry == 2 ? 0.0 : speed < 0.08 ? 8.0 : 1.0), k = 1.0 - exp(-9.0 * flow);
         head_ = vec4(at, age); info_ = vec4(info.x, turn, mix(info.z, speed, k), mix(info.w, length(v - open), k)); ${past.map((p, i) => `${p}_ = record ? ${i ? past[i - 1] : 'at'} : ${p};`).join(' ')}
         if ((entry == 2 || at.x < to.x) && (entry != 1 || at.x > from.x) && age < info.x) return; }
       /* A new life. Air that blew out at the back comes in again at the front; an arrow that is only old starts afresh anywhere, so the spread stays even. */
