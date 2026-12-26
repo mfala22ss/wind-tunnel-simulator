@@ -17,11 +17,24 @@ Tunnel.part(function (Tunnel) {
     [/Mustang/, 1964, 1973, { lamp: 'round', grille: 'wide', tail: 'stack' }], [/Mustang/, 2004, 2030, { lamp: 'round', grille: 'large', tail: 'stack' }], [/Challenger|Camaro/, 2005, 2030, { lamp: 'twin', grille: 'band', tail: 'wide' }], [/^(Jaguar).*(XJ|Mark|S-Type)/, 1959, 2009, { lamp: 'twin', grille: 'frame' }], [/MX-5|Miata|NSX|RX-7|MR2|240SX|180SX|AE86|Supra.*A70|Celica|Esprit|Elan|TR7|X1\/9|Pantera/, 1968, 1998, { lamp: 'hidden', grille: 'low' }],
     [/^(Volvo)/, 1966, 1998, { square: 1, lamp: 'box', grille: 'frame' }], [/^Volvo/, 2014, 2030, { lamp: 'slit', grille: 'frame', tail: 'stack' }], [/^(Lada|VAZ)/, 1970, 2012, { square: 1, lamp: 'round', grille: 'wide' }], [/^(Trabant|Wartburg|Zastava|Renault 4)/, 0, 2000, { lamp: 'round', grille: 'band', rim: 'cap' }], [/Crown Victoria|Caprice/, 1990, 2012, { lamp: 'box', grille: 'frame', tail: 'wide' }], [/^(Kia)/, 2010, 2030, { grille: 'low', lamp: 'slit' }], [/^(Subaru|Toyota|Honda|Hyundai|Mazda|Nissan)/, 2014, 2030, { grille: 'large' }],
   ];
+  /* Paint for a car whose own was not measured: usual colours of its years, picked by its name so that a car always looks the same. Linear light, not sRGB. */
+  const PAINTS = [
+    [1955, [[0.012, 0.012, 0.014], [0.09, 0.012, 0.016], [0.014, 0.035, 0.022], [0.02, 0.032, 0.075], [0.42, 0.36, 0.24], [0.13, 0.14, 0.15]]],
+    [1970, [[0.62, 0.58, 0.46], [0.36, 0.018, 0.014], [0.2, 0.36, 0.42], [0.025, 0.07, 0.035], [0.03, 0.06, 0.16], [0.45, 0.45, 0.44], [0.55, 0.36, 0.09]]],
+    [1985, [[0.55, 0.12, 0.012], [0.3, 0.17, 0.04], [0.09, 0.14, 0.03], [0.42, 0.02, 0.014], [0.62, 0.44, 0.05], [0.05, 0.13, 0.32], [0.6, 0.58, 0.5], [0.14, 0.05, 0.02]]],
+    [2003, [[0.4, 0.02, 0.018], [0.02, 0.04, 0.13], [0.4, 0.41, 0.42], [0.012, 0.09, 0.075], [0.66, 0.66, 0.64], [0.015, 0.016, 0.018], [0.1, 0.012, 0.04]]],
+    [Infinity, [[0.42, 0.43, 0.45], [0.02, 0.021, 0.024], [0.72, 0.73, 0.73], [0.09, 0.1, 0.115], [0.02, 0.07, 0.24], [0.4, 0.016, 0.016], [0.07, 0.09, 0.075], [0.5, 0.17, 0.03]]],
+  ], LOUD = [[0.5, 0.012, 0.01], [0.75, 0.42, 0.015], [0.02, 0.09, 0.32], [0.6, 0.61, 0.62], [0.018, 0.019, 0.022], [0.65, 0.17, 0.012], [0.05, 0.2, 0.05]];
+  const HOUSE = [[/^Ferrari/, [0.5, 0.012, 0.01]], [/Land Rover Defender|Land Rover Series/, [0.05, 0.075, 0.04]], [/Aston Martin DB[456]/, [0.42, 0.43, 0.43]], [/Volkswagen Type 2/, [0.13, 0.33, 0.36]]];
+  function paintOf(m, kind) {
+    const house = HOUSE.find(([who]) => who.test(`${m.name}`)); if (house) return house[1];
+    let sum = 0; for (const c of m.name) sum = (sum * 31 + c.codePointAt(0)) % 100003; const list = kind === 'sports' && m.first >= 1965 ? LOUD : PAINTS.find(([until]) => m.first < until)[1]; return list[sum % list.length];
+  }
   Tunnel.faceOf = function (m, kind) {
     const y = m.first, us = US.test(m.maker) && !EURO.test(m.name), boxy = y >= 1968 && y < 1992, suv = kind === 'suv' || kind === 'pickup', it = {
       lamp: y < 1958 ? 'round' : y < 1968 ? (us ? 'twin' : 'round') : y < 1980 ? (us ? 'twin' : 'box') : y < 1996 ? 'box' : y < 2013 ? 'sweep' : 'slit', grille: y < 1950 ? 'upright' : us && y < 1982 ? 'wide' : y < 1968 ? 'mouth' : y < 1996 ? 'band' : y < 2012 ? (suv ? 'frame' : 'low') : 'large',
       tail: kind === 'hatch' || kind === 'estate' || kind === 'suv' || kind === 'carrier' ? (y > 2018 ? 'full' : 'stack') : kind === 'pickup' ? 'stack' : y < 1965 ? 'round' : y < 1996 ? 'wide' : y < 2016 ? 'corner' : 'slim', rim: y < 1968 ? 'cap' : y < 1988 ? 'holes' : 'modern', square: boxy && kind !== 'sports' ? 1 : 0, guards: 0 };
     if (SILENT.test(`${m.maker} ${m.name}`)) it.grille = 'none'; for (const [who, from, to, how] of RULES) if (y >= from && y <= to && (who.test(m.name) || who.test(m.maker))) Object.assign(it, how);
-    return { ...it, codes: [LAMP[it.lamp], GRILLE[it.grille], TAIL[it.tail], RIM[it.rim]] };
+    return { ...it, spare: paintOf(m, kind), codes: [LAMP[it.lamp], GRILLE[it.grille], TAIL[it.tail], RIM[it.rim]] };
   };
 });

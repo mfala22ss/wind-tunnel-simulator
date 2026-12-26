@@ -9,6 +9,7 @@ import curves
 
 STRICT = dict(lean=0.035, shape=0.1, base=0.05)
 LOOSE = dict(lean=0.075, shape=0.17, base=0.11)  # photos taken a little from the front or back, for cars with nothing better
+SEEN = dict(lean=0.13, shape=0.2, base=0.25, eye=True)  # photos I looked at and named by hand (photo-notes.json)
 STATIONS = 65  # places along the car where the height of the outline is kept
 
 
@@ -141,13 +142,16 @@ def measure(photo, mask, row, flip=False, curve=None, limits=STRICT):
     lean = (yb - ya) / (b - a)
     if abs(lean) > limits['lean']:
         return None, 'turned'
-    if not 0.55 < ra / max(rb, 1e-6) < 1.8:  # a covered wheel shows only its foot, so this is loose
+    if not limits.get('eye') and not 0.55 < ra / max(rb, 1e-6) < 1.8:  # a covered wheel shows only its foot, so this is loose
         return None, 'wheels differ'
     x = np.arange(n)
     ground = ya + lean * (x - a)
     z = ground - top
     wide = max(2, int(0.012 * n))
     z = level(level(z, wide, np.min), wide, np.max)  # aerials, mirrors and flags off
+    broad = int(0.03 * n)
+    flat = level(level(z, broad, np.min), broad, np.max)
+    z = np.where(flat > 0.85 * np.max(z), flat, z)  # lumps on the roof narrower than 6% of the length: hatches left open, lamps, fins of aerials
     z = smooth(z, max(1, int(0.006 * n)))
     tall = float(np.max(z))
     shape = n / tall * (row['high'] / row['long'])

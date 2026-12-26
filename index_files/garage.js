@@ -24,10 +24,12 @@
 
   function label() { const it = chosen[scene]; $('model').innerHTML = `<span>${it ? safe(it[0]) : `Choose ${kind.one}`}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>`; $('title').textContent = it ? `${it[0]} ${scene === "aeroplane" ? "in the wind" : "on the road"}` : Tunnel.SCENES[scene].title; }
   /* Where the shape of a car comes from, with the credit its photo asks for. */
+  const DRAWN = 2;
   function origin(row) {
     const trace = scene === 'aeroplane' ? null : Tunnel.traced(row)[13]; if (scene === 'aeroplane') return ''; if (!trace) return '<p class="aside">Outline: a typical one for this kind and its years.</p>';
-    const [title, by, licence, turned] = trace.photo, link = `<a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(title.replace(/ /g, '_'))}" target="_blank" rel="noopener">photo</a>`, credit = `${link} by ${safe(by)}, ${safe(licence)}`;
-    return `<p class="aside" id="g-origin">${trace.own ? `Outline and paint measured in a ${turned ? 'nearly side-on' : 'side-view'} ${credit}.` : `No usable side view of this car was found. It borrows the outline of the closest match, the ${safe(trace.name)}, stretched to its own sizes (${credit}).`}</p>`;
+    const [title, by, licence, how] = trace.photo; if (how === DRAWN) return `<p class="aside" id="g-origin">${trace.own ? 'Outline drawn by hand for this page, because no usable side view was found.' : `No usable side view was found. It borrows the outline of the ${safe(trace.name)}, which was drawn by hand, stretched to its own sizes.`} It is a likeness and not a measurement. The paint is a usual colour of its years.</p>`;
+    const link = `<a href="https://commons.wikimedia.org/wiki/File:${encodeURIComponent(title.replace(/ /g, '_'))}" target="_blank" rel="noopener">photo</a>`, credit = `${link} by ${safe(by)}, ${safe(licence)}`;
+    return `<p class="aside" id="g-origin">${trace.own ? `Outline and paint measured in a ${how ? 'nearly side-on' : 'side-view'} ${credit}.` : `No usable side view of this car was found. It borrows the outline of the closest match, the ${safe(trace.name)}, stretched to its own sizes (${credit}). The paint is a usual colour of its years.`}</p>`;
   }
   function card() {
     const row = chosen[scene], sizes = kind.fields.filter((f) => f[4] !== undefined);
