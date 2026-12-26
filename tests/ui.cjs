@@ -1,5 +1,5 @@
 /* Opens the real page from disk, offline, and uses it. node tests/ui.cjs <part> [screenshot folder]
-   Parts: motion, steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air, pace, span, span-flows, span-use. Two at a time is fine, but motion, air, pace and span-use measure time: run those alone. */
+   Parts: motion, steady, steady-flows, full, layout, road, tabs, hide, plane, use, small, blocked, equation, air, pace, span, span-flows, span-use. Two at a time is fine, but motion, air, pace and span-use measure time: run those alone. */
 const { chromium } = require(process.env.PW), path = require('path'), assert = require('assert');
 const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
 const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);
@@ -200,6 +200,15 @@ const parts = {
     const d1 = await dot(); await p.waitForTimeout(150); const d2 = await dot(), turn = Math.atan2(Math.sin(d2.at - d1.at), Math.cos(d2.at - d1.at)); assert(d1.count > 20 && d1.out > 0.7 && d1.out < 0.95 && turn < -0.05, JSON.stringify([d1, d2])); say('dot on the cylinder', `turned ${((turn * 180) / Math.PI).toFixed(0)} degrees in 0.15 s, clockwise`);
     await p.click('#tabs [data-key=basic]'); for (const flow of ['shear', 'channel', 'stagnation', 'vortex', 'vortices']) { await p.click(`#picker [data-key=${flow}]`); await until(p, (q) => q.scene === flow && q.step > 5, 5000, flow); assert.match(await p.locator('#lesson-formula .proof').textContent(), /_solves?$/); } say('basic flows', 'all five run');
     await p.click('#tabs [data-key=wing]'); await p.click('#tabs [data-key=basic]'); assert.equal((await peek(p)).scene, 'vortices'); await p.click('#tabs [data-key=cylinder]'); assert.equal(await p.locator('#spin').inputValue(), '-1.5'); say('choices', 'remembered when coming back');
+  },
+  /* Hide: each part by itself, then everything at once, by mouse and by key. */
+  async hide(open) {
+    const p = await open(), seen = () => p.evaluate(() => Object.fromEntries(Object.entries({ tabs: '#tabs', title: '#title', settings: '.controls', display: '.display', scale: '#scale', equation: '#equation', run: '.run', chart: '#side-chart', learn: '#learn', hide: '#hide' }).map(([k, q]) => [k, document.querySelector(q).checkVisibility({ visibilityProperty: true })]))); await until(p, (s) => s.step > 20, 9000, 'wing');
+    const all = await seen(); assert(Object.values(all).every(Boolean), JSON.stringify(all));
+    for (const part of ['tabs', 'title', 'settings', 'display', 'scale', 'equation', 'run', 'chart']) { await p.click('#hide'); await p.click(`#hide-parts .switch:has([data-part=${part}])`); assert.deepEqual(Object.entries(await seen()).filter(([, v]) => !v).map(([k]) => k), [part]); await p.click(`#hide-parts .switch:has([data-part=${part}])`); await p.keyboard.press('Escape'); assert(await p.locator('#hide-menu').isHidden()); } say('one part at a time', 'eight parts, each alone');
+    await p.click('#hide'); await p.click('#hide-parts .switch:has([data-part=chart])'); if (shots) await p.screenshot({ path: shots + '/hide-menu.png' }); await p.click('#hide-all'); const bare = await seen(); assert.deepEqual(Object.entries(bare).filter(([, v]) => v).map(([k]) => k), ['hide']); if (shots) await p.screenshot({ path: shots + '/hide-all.png' });
+    const before = await peek(p); await p.waitForTimeout(400); assert((await peek(p)).step > before.step); await p.click('#hide'); assert.equal((await seen()).chart, false); assert((await seen()).tabs); say('everything at once', 'the air keeps moving, and the parts hidden before stay hidden');
+    await p.keyboard.press('h'); assert(!(await seen()).tabs); await p.keyboard.press('h'); assert((await seen()).tabs); for (const tab of ['vehicles', 'aeroplane']) { await p.click(`#tabs [data-key=${tab}]`); await p.keyboard.press('h'); assert(!(await seen()).display); await p.keyboard.press('Escape'); assert((await seen()).display); } say('H and Escape', 'hide and bring back, in 3D tabs too');
   },
   async plane(open) {
     const p = await open({}, null, false, '#aeroplane'); await until(p, (s) => s.plane?.left === 0, 6000, 'traced air'); const set = async (o) => { for (const k in o) await p.locator('#' + k).fill(String(o[k])); return (await until(p, (s) => Object.keys(o).every((k) => s.plane.at[k] === o[k]) && s.plane.left === 0, 9000, JSON.stringify(o))).plane; };

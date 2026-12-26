@@ -17,11 +17,21 @@
   <header>
     <p class="brand">Smoke Tunnel</p>
     <nav id="tabs" aria-label="Flows"></nav>
+    <div class="actions">
+    <button type="button" class="text" id="hide" aria-expanded="false" aria-controls="hide-menu">Hide</button>
     <button type="button" class="text" id="learn" aria-expanded="false" aria-controls="lesson">Learn more
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7v.5"/></svg></button>
+    </div>
     <h1 id="title">Wing with a slotted flap</h1>
     <div class="picker" id="picker" role="group" aria-label="Which one" hidden></div>
   </header>
+
+  <div id="hide-menu" role="group" aria-label="What to show" hidden>
+    <button type="button" id="hide-all">Hide everything</button>
+    <div id="hide-parts"></div>
+    <button type="button" id="hide-full" hidden>Full screen</button>
+    <p>Press H to hide or show everything.</p>
+  </div>
 
   <section class="controls" aria-label="Settings">
     <div id="dials"></div>
@@ -115,5 +125,6 @@
 <script src="index_files/span-view.js"></script>
 <script src="index_files/span-app.js"></script>
 <script src="index_files/app.js"></script>
+<script src="index_files/hide.js"></script>
 </body>
 </html>
