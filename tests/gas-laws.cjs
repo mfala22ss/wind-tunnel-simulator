@@ -1,0 +1,10 @@
+/* The gas laws against values printed in NACA Report 1135 (air, ratio of specific heats 1.4), and against the equations themselves. */
+const assert = require('assert'), Tunnel = require('./load.cjs')('wing', 'gas-laws'), L = Tunnel.Laws, D = Math.PI / 180;
+const near = (name, got, want, slack) => { assert(Math.abs(got - want) <= slack, `${name}: ${got} not ${want}`); console.log('ok', name, got.toPrecision(6)); };
+const s = L.shock(2); near('shock at Mach 2, pressure', s.p, 4.5, 1e-9); near('density', s.rho, 2.6667, 1e-4); near('Mach after', s.M, 0.57735, 1e-5); near('total pressure kept', s.p0, 0.72087, 1e-5);
+near('area ratio at Mach 2', L.area(2), 1.6875, 1e-4); near('turn by fan at Mach 2', L.fan(2) / D, 26.38, 0.005); near('nose pressure at Mach 2', L.nose(2), 5.6404, 1e-3); near('shock angle, Mach 2 turned 10 degrees', L.slanted(2, 10 * D).beta / D, 39.31, 0.01); assert.equal(L.slanted(1.5, 20 * D), null); near('sharpest turn at Mach 2', L.sharpest(2) / D, 22.97, 0.01);
+/* mass, momentum and energy must match on both sides of a shock */
+for (const M of [1.1, 2, 5]) { const q = L.shock(M), u1 = M * Math.sqrt(1.4), u2 = q.M * Math.sqrt(1.4 * q.T); near(`conserved at Mach ${M}`, Math.abs(u1 - q.rho * u2) + Math.abs(1 + u1 * u1 - q.p - q.rho * u2 * u2) + Math.abs(3.5 + u1 * u1 / 2 - 3.5 * q.T - u2 * u2 / 2), 0, 1e-9); }
+/* Sod's tube has a different density jump; here both sides are equally warm, so check the jump across the shock and the two states between the waves */
+for (const ratio of [1.5, 4, 10]) { const t = L.tube(ratio), n = L.shock(t.M); near(`tube ${ratio}, shock law`, t.p - n.p, 0, 1e-6); near('speed behind the shock', t.shock * (1 - 1 / n.rho) - t.u, 0, 1e-6); const a = t.at(t.u - t.c3 - 1e-9), b = t.at(t.u - t.c3 + 1e-9); near('fan joins on', Math.abs(a.p - b.p) + Math.abs(a.u - b.u), 0, 1e-6); }
+const z = L.nozzle(0.7, 2); assert.equal(z.kind, 'shock'); assert.equal(L.nozzle(0.95, 2).kind, 'slow'); assert.equal(L.nozzle(0.3, 2).kind, 'squeezed'); near('nozzle edge of choking', L.smooth(L.fromArea(2, false)).p ** -1, 0.9372, 2e-4); console.log('gas laws ok', z);
