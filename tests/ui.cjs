@@ -4,7 +4,8 @@ const { chromium } = require(process.env.PW), path = require('path'), assert = r
 const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
 const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);
 /* The flat drawing, where every arrow is moved by ordinary code and can be followed. */
-const flat = async (p) => { await p.click('#deep-row'); assert(!(await p.isChecked('#deep'))); assert.equal((await peek(p)).span, undefined); await p.waitForFunction(() => Tunnel.peek().arrows.length > 300, null, { timeout: 15000 }); }; /* wait for the first filling */
+const flat = async (p) => { if (await p.isChecked('#deep')) await p.click('#deep-row'); assert(!(await p.isChecked('#deep'))); assert.equal((await peek(p)).span, undefined); await p.waitForFunction(() => Tunnel.peek().arrows.length > 300, null, { timeout: 15000 }); }; /* wait for the first filling */
+const deepen = async (p) => { await p.click('#deep-row'); assert(await p.isChecked('#deep')); await p.waitForFunction(() => !!Tunnel.peek().span); };
 const holdSpan = (p) => p.evaluate(() => { const { prototype } = Tunnel.SpanApp; prototype.held = prototype.frame; prototype.frame = function (o) { window.stage = this; if (this.stopped) return; this.last = o; this.held(o); }; });
 const until = async (p, test, limit, what) => { const end = Date.now() + limit; let s; do { s = await peek(p); if (test(s)) return s; await p.waitForTimeout(60); } while (Date.now() < end); throw new Error('waited too long for ' + what + ' ' + JSON.stringify({ ...s, arrows: 0 })); };
 /* Follows every arrow for some frames and notes any that appears, vanishes or jumps inside the view. */
@@ -153,7 +154,7 @@ const parts = {
   },
   /* The flat flows with their width shown: every arrow must blow as the solved slice says, whichever slice it is in, and none may drift sideways. */
   async spanned(open, scenes) {
-    const p = await open(); await holdSpan(p);
+    const p = await open(); await holdSpan(p); await deepen(p);
     for (const scene of scenes) {
       await p.evaluate((h) => { location.hash = h; }, scene); await until(p, (s) => s.scene === scene && s.step > (scene === 'wing' ? 150 : 40), 20000, scene); await p.waitForTimeout(300);
       const moved = await p.evaluate(() => {
@@ -178,7 +179,7 @@ const parts = {
   span: (open) => parts.spanned(open, ['wing', 'cylinder', 'flapping', 'shear']),
   'span-flows': (open) => parts.spanned(open, ['channel', 'stagnation', 'vortex', 'vortices']),
   async 'span-use'(open) {
-    const p = await open(); await holdSpan(p);
+    const p = await open(); await holdSpan(p); await deepen(p);
     /* the colour of the spin must be the same whichever side it is seen from */
     await p.evaluate(() => { location.hash = 'cylinder'; }); await until(p, (s) => s.scene === 'cylinder' && s.step > 150, 20000, 'cylinder'); await p.waitForTimeout(400);
     const hues = await p.evaluate(() => { const { stage } = window, { haze, eye, view: { gl } } = stage; stage.stopped = true; stage.going = null; const count = (around) => { Object.assign(eye, { around, above: 0.9 }); stage.held({ ...stage.last, seconds: 0, flow: 0 }); const { wide, tall } = haze, out = new Uint8Array(4 * wide * tall); gl.bindFramebuffer(gl.FRAMEBUFFER, haze.cloud.frame); gl.readPixels(0, 0, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, out); gl.bindFramebuffer(gl.FRAMEBUFFER, null); let red = 0, blue = 0; for (let i = 0; i < out.length; i += 4) { if (out[i] > out[i + 2] + 20) red++; if (out[i + 2] > out[i] + 20) blue++; } return blue / (red + blue); }; const r = [count(0), count(Math.PI)]; stage.stopped = false; return r; });
@@ -188,11 +189,15 @@ const parts = {
   },
   async tabs(open) {
     const p = await open(); await until(p, (s) => s.step > 20, 9000, 'wing'); const names = await p.$$eval('#tabs a', (a) => a.map((x) => x.textContent)); assert.deepEqual(names, ['Wing', 'Cylinder', 'Vehicles', 'Flapping', 'Basic flows', 'Aeroplane']);
+    assert(!(await p.isChecked('#deep')) && !(await peek(p)).span); say('first picture', 'flat, with 3D as a choice');
     await p.locator('#tabs a').nth(1).focus(); await p.keyboard.press('Enter'); await until(p, (s) => s.scene === 'cylinder' && s.step > 5, 6000, 'cylinder by keyboard'); assert.equal(await p.locator('#tabs [aria-current]').textContent(), 'Cylinder'); say('tab by keyboard', 'cylinder');
     /* quick switching must not mix scenes */
     for (const key of ['wing', 'aeroplane', 'vehicles', 'basic', 'flapping', 'wing', 'cylinder', 'wing', 'cylinder']) await p.click(`#tabs [data-key=${key}]`); const s = await until(p, (q) => q.scene === 'cylinder' && q.step > 10, 9000, 'after quick switching'); assert(s.nodes > 5000 && s.reynolds === 100); say('quick switching', `${s.nodes} points`);
     const r = await until(p, (q) => q.rhythm, 45000, 'vortex rhythm'); assert(Math.abs(r.rhythm - 0.1643) < 0.012, 'rhythm ' + r.rhythm); say('vortex rhythm on the page', await p.locator('#rhythm').textContent());
     await p.locator('#spin').fill('-1.5'); const spun = await until(p, (q) => q.spin === -1.5 && q.lift > 1.5, 12000, 'lift from spin'); say('clockwise spin lifts', spun.lift.toFixed(2)); if (shots) await p.screenshot({ path: shots + '/spin.png' });
+    /* the dot on the cylinder: dark, near the edge, and it goes round clockwise with this spin */
+    const dot = () => p.evaluate(() => { const from = document.getElementById('wing'), c = Object.assign(document.createElement('canvas'), { width: from.width, height: from.height }), pen = c.getContext('2d'); pen.drawImage(from, 0, 0); const { data, width } = pen.getImageData(0, 0, c.width, c.height), ink = []; let x0 = 1e9, x1 = 0, y0 = 1e9, y1 = 0; for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200) { const x = (i / 4) % width, y = (i / 4 - x) / width; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); if (data[i] < 60) ink.push([x, y]); } const R = (x1 - x0) / 2, X = (x0 + x1) / 2, Y = (y0 + y1) / 2, near = ink.filter(([x, y]) => Math.hypot(x - X, y - Y) < 0.9 * R), sum = near.reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]).map((v) => v / near.length); return { count: near.length, out: Math.hypot(sum[0] - X, sum[1] - Y) / R, at: Math.atan2(Y - sum[1], sum[0] - X) }; });
+    const d1 = await dot(); await p.waitForTimeout(150); const d2 = await dot(), turn = Math.atan2(Math.sin(d2.at - d1.at), Math.cos(d2.at - d1.at)); assert(d1.count > 20 && d1.out > 0.7 && d1.out < 0.95 && turn < -0.05, JSON.stringify([d1, d2])); say('dot on the cylinder', `turned ${((turn * 180) / Math.PI).toFixed(0)} degrees in 0.15 s, clockwise`);
     await p.click('#tabs [data-key=basic]'); for (const flow of ['shear', 'channel', 'stagnation', 'vortex', 'vortices']) { await p.click(`#picker [data-key=${flow}]`); await until(p, (q) => q.scene === flow && q.step > 5, 5000, flow); assert.match(await p.locator('#lesson-formula .proof').textContent(), /_solves?$/); } say('basic flows', 'all five run');
     await p.click('#tabs [data-key=wing]'); await p.click('#tabs [data-key=basic]'); assert.equal((await peek(p)).scene, 'vortices'); await p.click('#tabs [data-key=cylinder]'); assert.equal(await p.locator('#spin').inputValue(), '-1.5'); say('choices', 'remembered when coming back');
   },

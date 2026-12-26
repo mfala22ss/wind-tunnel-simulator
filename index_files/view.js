@@ -121,11 +121,11 @@
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
       for (const name of ['tail', 'reach', 'strength', 'corner']) { gl.vertexAttribDivisor(at[name], 0); gl.disableVertexAttribArray(at[name]); }
     }
-    /* Solid shapes, each a list of points; marks are thin lines painted on them to show turning. */
+    /* Solid shapes, each a list of points; marks are dots painted on them to show turning. */
     drawShapes(shapes, marks = [], { walls } = {}) {
       const { pen, ratio } = this, trace = (points) => { pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(q); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); }); }; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = walls ? '#c2c6c7' : '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1; pen.lineJoin = 'round';
       for (const points of shapes) { trace(points); pen.closePath(); pen.fill(); pen.stroke(); }
-      for (const line of marks) { trace(line); pen.stroke(); }
+      pen.fillStyle = '#10181b'; for (const q of marks) { pen.beginPath(); pen.arc(...this.toScreen(q), 0.035 * this.scale, 0, 7); pen.fill(); }
     }
   };
 })();

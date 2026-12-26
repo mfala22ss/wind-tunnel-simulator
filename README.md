@@ -123,7 +123,7 @@ Both tabs are three-dimensional, and the air is drawn through the whole space, n
 
 ## The width of the flat flows
 
-The wing, cylinder, flapping and basic-flow tabs are solved in two dimensions, for a body that goes on for ever to both sides. The 3D switch (on at first) shows a length cut out of that: every slice across the width reads the same solved picture, so no air goes round the ends and nothing changes along the width. Real wakes break up along the width too; that is not worked out. Turned off, the same solution is drawn as one flat slice.
+The wing, cylinder, flapping and basic-flow tabs are solved in two dimensions, for a body that goes on for ever to both sides. The 3D switch (off at first, because the flat slice shows the vortices most clearly) shows a length cut out of that: every slice across the width reads the same solved picture, so no air goes round the ends and nothing changes along the width. Real wakes break up along the width too; that is not worked out. With the switch off, the same solution is drawn as one flat slice.
 
 - `span-air.js` draws the solver's triangles into a 2048 by 1024 picture (half that on phones) that arrows and clouds read.
 - Spin only ever turns about the width here, so the clouds show all of it, with the same colour from every side. On the vehicles only the part about the line of sight is shown.

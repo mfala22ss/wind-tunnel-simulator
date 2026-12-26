@@ -7,7 +7,7 @@
     ['arrows', 'Particles', 'Small arrows carried along by the air.'], ['smoke', 'Streaklines', 'Smoke released in a row at the left.'], ['equation', 'Equation', 'The Navier-Stokes equation, worked out live at one spot.'],
   ];
   const RIVALS = { pressure: ['vorticity', 'viscosity'], vorticity: ['pressure', 'viscosity'], viscosity: ['pressure', 'vorticity'], arrows: ['smoke'], smoke: ['arrows'] }, ON = { vorticity: true, arrows: true, equation: true };
-  const COLOURS = '<h3>What the colours mean</h3><p>Vorticity is how fast the air is spinning. Red spins anticlockwise and blue clockwise. Pressure is measured against the still tunnel: red pushes, blue pulls.</p>' + '<h3>What the 3D view shows</h3><p>These flows are worked out in two dimensions, as if the body went on for ever to both sides. The 3D view shows a length cut out of it, so every slice across the width is the same and no air goes round the ends. Real wakes also break up along the width; that is not worked out here. Colour hangs in the air and is the worked-out value; faint values are left clear. Red spin is anticlockwise as seen from the side you start on. The wisps are drawn, not measured: like smoke, they show which way and how fast the air blows. Turn 3D off to see one flat slice.</p>' + Tunnel.MATHS;
+  const COLOURS = '<h3>What the colours mean</h3><p>Vorticity is how fast the air is spinning. Red spins anticlockwise and blue clockwise. Pressure is measured against the still tunnel: red pushes, blue pulls.</p>' + '<h3>What the 3D view shows</h3><p>These flows are worked out in two dimensions, as if the body went on for ever to both sides. The 3D view shows a length cut out of it, so every slice across the width is the same and no air goes round the ends. Real wakes also break up along the width; that is not worked out here. Colour hangs in the air and is the worked-out value; faint values are left clear. Red spin is anticlockwise as seen from the side you start on. The wisps are drawn, not measured: like smoke, they show which way and how fast the air blows. 3D starts off, because one flat slice shows the vortices most clearly.</p>' + Tunnel.MATHS;
   const wall = (low, high) => [[-60, low], [90, low], [90, high], [-60, high]], { HALF, CENTRE, LEFT, RIGHT, LOW, HIGH } = Tunnel.EXACT;
   const round = (turned) => Array.from({ length: 120 }, (_, i) => [0.5 * Math.cos((i * Math.PI) / 60 + turned), 0.5 * Math.sin((i * Math.PI) / 60 + turned)]);
 
@@ -30,7 +30,7 @@
   const cylinder = {
     tab: 'cylinder', title: 'Vortices behind a cylinder', fine: true, lines: ['Lift', 'Drag'], layers: AIR, rivals: RIVALS, on: ON, vorticity: 0.25, pressure: 1, friction: 0.4, spot: [1.1, 0.5], where: 'just behind the cylinder', smokeAt: 0, rhythm: true,
     dials: [{ key: 'reynolds', label: 'Reynolds Number', min: 20, max: 180, step: 5, value: 100 }, { key: 'spin', label: 'Spin', min: -2, max: 2, step: 0.25, value: 0 }],
-    shapes: ({ turned }) => [round(turned || 0)], marks: ({ turned = 0, spin }) => (Math.abs(spin || 0) > 0.02 ? [[0, 0.48].map((r) => [r * Math.cos(turned), r * Math.sin(turned)])] : []), nose: () => [-0.62, 0],
+    shapes: ({ turned }) => [round(turned || 0)], marks: ({ turned = 0 }) => [[0.42 * Math.cos(turned), 0.42 * Math.sin(turned)]], nose: () => [-0.62, 0],
     heading: 'Why wires sing in the wind', intro: 'Air cannot close up behind a round body. It rolls into vortices that peel off one side, then the other, in a steady rhythm. Each one tugs the cylinder sideways.',
     lessons: [
       [{ reynolds: 30, spin: 0 }, 'Slow and syrupy', 'At Reynolds number 30 friction wins. Two still pockets sit behind the cylinder and nothing sheds.'],
@@ -38,7 +38,7 @@
       [{ reynolds: 180, spin: 0 }, 'Faster still', 'At 180 the vortices are tighter and tug harder. Above this real wakes turn three-dimensional.'],
       [{ reynolds: 100, spin: -1.5 }, 'Curve ball', 'Spin it clockwise and air is dragged over the top. The wake bends down and the cylinder is pushed up.'],
     ],
-    more: COLOURS + `<h3>What the numbers mean</h3><p>The Reynolds number compares the air's momentum with its friction. Spin is the speed of the cylinder's skin compared with the wind; positive is anticlockwise. Lift and drag are the usual coefficients and include skin friction.</p>
+    more: COLOURS + `<h3>What the numbers mean</h3><p>The Reynolds number compares the air's momentum with its friction. Spin is the speed of the cylinder's skin compared with the wind; positive is anticlockwise, and the dot near its edge turns with it. Lift and drag are the usual coefficients and include skin friction.</p>
       <h3>How far to trust it</h3><p>${N} Nothing here is tuned. With no spin, the shedding rhythm comes out 2 to 5% faster than Williamson's published formula, partly because the tunnel walls squeeze the air.</p>`,
   };
   const exact = (key, extra) => ({ tab: 'basic', key, fine: true, lines: ['Top speed', 'Peak spin'], layers: AIR, rivals: RIVALS, on: ON, vorticity: 1, pressure: 1, friction: 0.1, spot: [CENTRE + 1.2, 1.1], where: 'a little right of the middle', smokeAt: 0, shapes: () => [], ...extra, limits: { left: LEFT + 0.05, right: RIGHT - 0.05, bottom: LOW + 0.05, top: HIGH - 0.05, ...extra.limits }, room: extra.room || { left: LEFT + 0.7, right: RIGHT - 0.7, bottom: LOW + 0.6, top: HIGH - 0.6 } });

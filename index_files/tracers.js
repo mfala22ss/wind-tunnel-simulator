@@ -9,7 +9,7 @@
   Tunnel.Tracers = class {
     constructor(view) {
       this.view = view; this.list = new Float32Array(5 * MOST);
-      this.arrows = []; this.made = 0; this.field = null; this.clear(); this.limits = null;
+      this.arrows = []; this.made = 0; this.field = null; this.clear(); this.limits = null; this.plenty = 1; /* times the usual number of arrows */
     }
     clear() { this.arrows = []; this.smoke = []; this.due = 0; this.field = null; }
     /* X, Y, U, V: node values at this moment, already blended between two solver steps. */
@@ -65,7 +65,7 @@
     reach({ u, v }) { const fast = u * u + v * v, { zoom, scale } = this.view, long = (LONG * Math.sqrt(Math.max(1, zoom))) / Math.sqrt(1 + 0.12 * fast); return Math.sqrt(long * long + (SHORT * SHORT) / (fast + 0.004) / (1 + 8 * fast)) / scale; }
     lengths() { return this.arrows.map((p) => { const speed = Math.hypot(p.u, p.v); return { speed, pixels: speed * this.reach(p) * this.view.scale }; }); }
     driftArrows(dt) {
-      const { list, view } = this, box = this.bounds(), each = PIXELS_EACH / view.scale ** 2, inside = (f, p) => p.x >= f.left && p.x <= f.right && p.y >= f.bottom && p.y <= f.top;
+      const { list, view } = this, box = this.bounds(), each = PIXELS_EACH / this.plenty / view.scale ** 2, inside = (f, p) => p.x >= f.left && p.x <= f.right && p.y >= f.bottom && p.y <= f.top;
       const field = this.clip({ left: box.left - MARGIN, right: box.right + MARGIN, bottom: box.bottom - MARGIN, top: box.top + MARGIN }), old = this.field;
       this.arrows = this.arrows.filter((p) => inside(field, p) && this.drift(p, dt)); this.field = field;
       /* Zooming out squeezes the arrows together: thin them to the usual crowding, so there is room for the newly shown air. */

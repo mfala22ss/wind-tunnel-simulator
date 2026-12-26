@@ -40,8 +40,8 @@
       const { eye, going, view: { canvas } } = this; if (going) { const k = 1 - Math.exp(-6 * seconds); let gap = 0; for (const n of ['around', 'above', 'off']) { eye[n] += k * (going[n] - eye[n]); gap += Math.abs(going[n] - eye[n]); } if (gap < 1e-3) this.going = null; }
       eye.far = Math.max(eye.off, (1.42 * eye.off * canvas.clientHeight) / Math.max(1, canvas.clientWidth)) / this.zoomed;
     }
-    /* A line along the cylinder shows it turning. */
-    marks(values, half) { for (const [, tip] of this.scene.marks?.(values) || []) { const k = 0.506 / Math.hypot(...tip); for (const [x, z] of [tip, tip.map((v) => -v)]) this.view.add(k * x, -half, k * z, k * x, half, k * z, 0.05, 0.1, 0.12, 0.9); } this.view.drawStreaks(1.6, false); }
+    /* The dot of the flat drawing becomes a line along the cylinder. */
+    marks(values, half) { for (const [x, z] of this.scene.marks?.(values) || []) { const k = 0.506 / Math.hypot(x, z); this.view.add(k * x, -half, k * z, k * x, half, k * z, 0.05, 0.1, 0.12, 0.9); } this.view.drawStreaks(1.6, false); }
     /* Arrows at fixed points of the middle slice. */
     pins() { const { eye, smoker } = this, gap = eye.far * 0.03, [X, , Z] = eye.target, p = { e: 0 }; for (let i = -22; i <= 22; i++) for (let j = -14; j <= 14; j++) { p.x = X + 0.9 * i * gap; p.y = Z + 0.62 * j * gap; p.e = smoker.locator.near(p.x, p.y); if (!smoker.speed(p)) continue; const s = Math.hypot(p.u, p.v); if (s < 0.03) continue; const k = (0.72 * gap * Math.min(1.5, s)) / s; this.view.add(p.x, 0, p.y, p.x + k * p.u, 0, p.y + k * p.v, 0.05, 0.09, 0.1, 0.85); } this.view.drawStreaks(2, true); }
     peek() { return { eye: { ...this.eye }, travelled: this.travelled, zoomed: this.zoomed, darts: this.ribbons.count }; }

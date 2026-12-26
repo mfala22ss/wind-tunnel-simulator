@@ -6,7 +6,7 @@
   const $ = (id) => document.getElementById(id), wait = [], meshes = new Map();
   let view, tracers, asked = 0, clock = 0, last = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches, spokenAt = 0, factsAt = 0, steadyFrom = START_UP, idle = 0, blend = {}, shownMesh = null;
   const SOLID = { vehicles: 'RoadApp', aeroplane: 'PlaneApp' }, stages = {};
-  let scene, name, detail = 1, stage = null, spot = null, awaiting = false, deep = true, span = null; /* deep: flows solved in two dimensions are shown with their width; awaiting: ignore steps of the scene just left */
+  let scene, name, detail = 1, stage = null, spot = null, awaiting = false, deep = false, span = null; /* deep: flows solved in two dimensions are shown with their width; awaiting: ignore steps of the scene just left */
 
   try { view = new Tunnel.View($('air'), $('wing')); } catch (error) { console.error(error); $('notice').hidden = false; $('notice').textContent = 'This page needs WebGL 2, which this browser has switched off or does not support.'; return; }
   tracers = new Tunnel.Tracers(view);
