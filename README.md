@@ -2,13 +2,17 @@
 
 Smoke Tunnel is a free wind tunnel simulator that runs in your browser. It solves the equations of moving air while you watch, for a flapping wing, whole aeroplanes, cars, lorries, shock waves, water waves and more.
 
-![The Road vehicles tab: a car at 100 km/h with arrows coloured by air speed, the live equation, and a chart of lift and drag](docs/pictures/page-car.jpg)
+![The Road vehicles tab: a car at 100 km/h with arrows coloured by air speed in a large window, the live equation, and a control desk below with sliders, keys and two rows of tubes for lift and drag](docs/pictures/page-car.jpg)
 
 **To start:** download the folder and open `index.html`. There is nothing to install or build, and it works without the internet. You need a browser with WebGL 2.
 
 [Aircraft](#aircraft) | [Road vehicles](#road-vehicles) | [Gases](#gases) | [Fluids](#fluids) | [Features](#features) | [Equations](#equations) | [How far to trust it](#how-far-to-trust-it) | [Tests](#tests)
 
 > **About the moving pictures.** The flows below are not artist's impressions. A script runs this project's own solvers and formulas and lets each arrow follow the air they give. Steady scenes show one settled moment, road vehicles show the average air along the middle of the road, and each picture runs at its own pace. The live page moves in real time and shows far more arrows. If your device asks for less motion, the pictures stay still.
+
+## The screen
+
+The air fills one large window, as in a real tunnel. Everything you touch sits on a desk below it. Lift and drag rise and fall in two rows of tubes, after the boards of liquid-filled tubes that [wind tunnels used to read pressure](https://www.space.com/17426-manometer-board-setup-in-supersonic-wind-tunnel.html). Orange spins anticlockwise and violet clockwise. Red and blue are kept for pressure and heat.
 
 ## What is in it
 
@@ -21,7 +25,7 @@ Smoke Tunnel is a free wind tunnel simulator that runs in your browser. It solve
 
 ### Aircraft
 
-![The Aircraft tab: a flapping wing and the row of vortices behind it, coloured by spin, with sliders, layers, the live equation and the chart](docs/pictures/page-flapping.jpg)
+![The Aircraft tab: a flapping wing and the row of vortices behind it, orange and violet by spin, above a desk with sliders, keys and tubes](docs/pictures/page-flapping.jpg)
 
 <table>
 <tr>
@@ -69,7 +73,7 @@ In the first two pictures, grey shows where the density changes suddenly, as in 
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/pictures/cylinder.svg" width="100%" alt="Vortices behind a cylinder. Air peels off one side of the cylinder, then the other. Red spins anticlockwise and blue clockwise."><br><b>Cylinder</b><br>Reynolds number 20 to 180. At the low end the wake is still. Higher up, vortices peel off in a steady rhythm.</td>
+<td width="50%" valign="top"><img src="docs/pictures/cylinder.svg" width="100%" alt="Vortices behind a cylinder. Air peels off one side of the cylinder, then the other. Orange spins anticlockwise and violet clockwise."><br><b>Cylinder</b><br>Reynolds number 20 to 180. At the low end the wake is still. Higher up, vortices peel off in a steady rhythm.</td>
 <td width="50%" valign="top"><img src="docs/pictures/cylinder-spin.svg" width="100%" alt="A spinning cylinder. The dot shows the cylinder turning. It drags air round with it, the wake leans to one side and the cylinder is pushed the other way."><br><b>Spinning cylinder</b><br>Spin it either way. The dot shows how it turns, and the wake leans.</td>
 </tr>
 <tr>
@@ -92,18 +96,18 @@ In the first two pictures, grey shows where the density changes suddenly, as in 
 
 ## Features
 
-**Eight layers** can be shown, most of them together: mesh, velocity, pressure, vorticity, viscosity, particles, streaklines and the equation. Here are six of them on the same wake.
+**Eight layers** can be shown, most of them together: mesh, velocity, pressure, vorticity, viscosity, arrows, smoke lines and the equation. Here are six of them on the same wake.
 
-<img src="docs/pictures/layers.svg" width="100%" alt="Display layers. The same wake shown six ways: mesh, velocity, streaklines, pressure, vorticity and viscosity.">
+<img src="docs/pictures/layers.svg" width="100%" alt="Things to draw. The same wake shown six ways: mesh, velocity, smoke lines, pressure, vorticity and viscosity.">
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/pictures/equation.svg" width="100%" alt="The equation, live. Bars show what each term of the Navier-Stokes equation is worth at one spot behind the cylinder. The two teal terms always add up to the two gold ones."><br><b>The equation, live</b><br>The four parts of the Navier-Stokes equation, measured at one spot while the air moves. The page also says how far the two sides differ.</td>
+<td width="50%" valign="top"><img src="docs/pictures/equation.svg" width="100%" alt="The equation, live. Bars show what each term of the Navier-Stokes equation is worth at one spot behind the cylinder. The two green terms always add up to the two gold ones."><br><b>The equation, live</b><br>The four parts of the Navier-Stokes equation, measured at one spot while the air moves. The page also says how far the two sides differ.</td>
 <td width="50%" valign="top"><img src="docs/pictures/width.svg" width="100%" alt="Flat or in 3D. The flat slice opens into a length of cylinder. Every slice across the width is the same, because these flows are solved in two dimensions."><br><b>Flat or 3D</b><br>Flat scenes open into three dimensions. Drag to walk around, scroll to zoom.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/pictures/pace.svg" width="100%" alt="Slow motion. The same wake at full speed, at a quarter and at a tenth."><br><b>Slow motion</b><br>Play at full speed, 1/2, 1/4 or 1/10, pause, or go one step at a time. The solution does not change, only the playing.</td>
-<td width="50%" valign="top"><img src="docs/pictures/numbers.svg" width="100%" alt="Chart and statistics. Lift swings once per beat and drag twice. The panel gives the average, the least and the most."><br><b>Chart and statistics</b><br>Now, average, least, most, swing and rhythm. A flow that beats is averaged over whole beats.</td>
+<td width="50%" valign="top"><img src="docs/pictures/numbers.svg" width="100%" alt="Lift, drag and statistics. Lift swings once per beat and drag twice. The panel gives the average, the least and the most."><br><b>Tubes and statistics</b><br>The tubes on the desk follow lift and drag as they change. The panel gives now, average, least, most, swing and rhythm. A flow that beats is averaged over whole beats.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/pictures/measure.svg" width="100%" alt="Measure at a point. A line across the wake shows how fast the air passes at each height, with a dip behind the cylinder that swings with the vortices."><br><b>Measure</b><br>Pick a point, follow its speed and pressure, and draw the speed profile through it.</td>
@@ -118,15 +122,15 @@ In the first two pictures, grey shows where the density changes suddenly, as in 
 <td width="50%" valign="top"><img src="docs/pictures/teach.svg" width="100%" alt="Questions for a class. Which way is a clockwise spinning cylinder pushed? Up. Its skin drags air over the top, so air leaves heading down, and the cylinder is pushed the other way. Watch the dot."><br><b>Teach</b><br>Questions for every tab with a setting that shows the answer, and a worksheet to print.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/pictures/download.svg" width="100%" alt="Take it with you. Pictures as SVG or PNG, the flow and the chart as numbers for a spreadsheet."><br><b>Download</b><br>Pictures as SVG or PNG. The flow, the chart and a measured point as CSV.</td>
+<td width="50%" valign="top"><img src="docs/pictures/download.svg" width="100%" alt="Take it with you. Pictures as SVG or PNG, the flow and the tubes as numbers for a spreadsheet."><br><b>Download</b><br>Pictures as SVG or PNG. The flow, the tubes and a measured point as CSV.</td>
 <td width="50%"></td>
 </tr>
 </table>
 
 Also on the page:
 
-- **High Resolution**, which solves on a finer mesh.
-- **Learn more**, with short lessons for every tab. Each lesson sets the sliders for you.
+- **Finer mesh**, which solves on a finer mesh.
+- **Lessons**, short ones for every tab. Each lesson sets the sliders for you.
 - **Few, usual or many arrows** in the flat scenes.
 - **Phones and small screens**, keyboard control, and a calmer version for people who ask for less motion.
 
@@ -152,7 +156,7 @@ Modelled. Eddies too small for the mesh act like extra viscosity $`\nu_t`$, wher
 
 | What | Rule | File |
 | --- | --- | --- |
-| Mixing length, for the flapping wing | $`\nu_t = l^2 \lvert S \rvert`$, with $`l`$ at most $`0.41`$ times the distance to the wall | `flow.js` |
+| Mixing length, for the flapping wing | $`\nu_t = l^2 \lvert S \rvert`$, with $`l`$ from $`0.10`$ of a triangle near the wing to $`0.17`$ far away, at least $`0.09`$ of the layer on the skin, and at most $`0.41`$ of the distance to it. [Where these come from](docs/checks.md) | `flow.js` |
 | Smagorinsky, for vehicles | $`\nu_t = (0.11\,\Delta)^2 \lvert S \rvert`$, with $`\Delta`$ the box size | `air3.js` |
 | [Law of the wall](https://en.wikipedia.org/wiki/Law_of_the_wall), for the flapping wing's skin | $`u^* = \dfrac{0.41\,U}{\ln(9.8\,y\,u^*/\nu)}`$ | `flow.js` |
 | Skin friction on rounded vehicles | coefficient $`0.004`$ | `air3.js` |
@@ -291,7 +295,8 @@ $`F`$ is lift or drag, $`C`$ its coefficient, $`A`$ the area, $`L`$ a length and
 | Diamond wing at Mach 2, drag coefficient | 0.071 | 0.073 |
 | Rolls begin between | Rayleigh 640 and 680 | 657.5 |
 | Swept wing from a textbook, lift per radian | 3.444 | 3.443 |
-| Small flapping beat, swing in lift | 0.217 | 0.232 |
+| Small flapping beat, swing in lift | 0.222 | 0.232 |
+| Friction on a still wing at Reynolds number 1,000,000 | 0.0079 | 0.0089, a flat plate |
 
 **Good for:** building intuition, teaching, and seeing which way a change pushes the numbers.
 
@@ -339,7 +344,8 @@ Mathlib has no fluid mechanics of its own, so the equations are stated here with
 | `engine.js`, `terms.js`, `weather.js` | The background worker, the equation taken apart, the weather |
 | `ribbons.js`, `tracers.js`, `haze.js`, `box-air.js`, `vortex-air.js`, `soft-air.js` | Arrows, smoke and coloured air |
 | `view.js`, `plane-view.js`, `road-view.js`, `road-paint.js`, `road-models-paint.js`, `span-*.js` | Drawing |
-| `scenes*.js`, `controls.js`, `chart.js`, `equation.js`, `pace.js`, `hide.js`, `tools*.js`, `*-app.js` | Words, sliders, chart, slow motion, tools, and the tabs |
+| `scenes*.js`, `controls.js`, `chart.js`, `rhythm.js`, `equation.js`, `pace.js`, `hide.js`, `tools*.js`, `*-app.js` | Words, sliders, tubes and what they say, slow motion, tools, and the tabs |
+| `style.css`, `desk.css`, `panels.css`, `fonts/` | The window, the desk, the panels, and the Barlow typeface |
 
 `docs/pictures/` holds the moving pictures on this page and the scripts that draw them.
 
@@ -355,12 +361,12 @@ Mathlib has no fluid mechanics of its own, so the equations are stated here with
     node tests/gas.cjs tube             # also: wedge, nozzle, nose 2 3
     node tests/fluid.cjs grow           # also: kept, heat
     node tests/more.cjs formulas        # also: mixing, speed
-    node tests/benchmark.cjs cylinder   # also: force
+    node tests/benchmark.cjs cylinder   # also: force, plate
     node tests/models-road.cjs shape cars 1/8   # every real vehicle keeps its published size; also: trucks, racers
     node tests/models-road.cjs outline          # the solids follow the photo outlines
     PW=... node tests/ui.cjs layout     # the page in a real browser
 
-`PW` must point to a `playwright-core` folder, and Google Chrome must be installed. The parts of `ui.cjs` are: motion, steady, steady-flows, full, layout, layout-small, small, hide, road, tabs, plane, use, garage, garage-road, garage-small, blocked, equation, air, pace, slow, slow-3d, span, span-flows, span-use, solid, solid-planes, engines, tools, tools-save, tools-days, tools-sky, tools-all, tools-more, gases, waves, fluids. Two can run side by side, except motion, air, pace, slow, slow-3d and span-use, which measure time and must run alone.
+`PW` must point to a `playwright-core` folder, and Google Chrome must be installed. The parts of `ui.cjs` are: motion, steady, steady-flows, full, tubes, layout, layout-small, small, hide, road, tabs, plane, use, garage, garage-road, garage-small, blocked, equation, air, pace, slow, slow-3d, span, span-flows, span-use, solid, solid-planes, engines, tools, tools-save, tools-days, tools-sky, tools-all, tools-more, gases, waves, fluids. Two can run side by side, except motion, air, pace, slow, slow-3d and span-use, which measure time and must run alone.
 
 To draw the pictures on this page again:
 
@@ -369,4 +375,8 @@ To draw the pictures on this page again:
 
 ## Credits
 
-The idea and the layout of the screen follow the Explore mode of [Digital Dynamics Studio](https://www.digitaldynamics.studio/explore). This project is not theirs and they have not endorsed it. The code, words and pictures here were made for this project. Motion (MIT, licence alongside). Vehicle figures from Wikipedia contributors (CC BY-SA 4.0) and Wikidata (CC0); photographers in [catalogue/PHOTOS.md](catalogue/PHOTOS.md). The vehicle tables and outlines taken from them stay under those licences.
+The idea came from the Explore mode of [Digital Dynamics Studio](https://www.digitaldynamics.studio/explore), and early versions of this project followed its screen closely. The screen, colours, names, shapes, code and settings were since made anew for this project. It is not theirs and they have not endorsed it.
+
+- [Motion](https://motion.dev), MIT, licence beside it in `index_files/`.
+- [Barlow](https://github.com/jpt/barlow) typeface, SIL Open Font License 1.1, licence in `index_files/fonts/OFL.txt`.
+- Vehicle figures from Wikipedia contributors (CC BY-SA 4.0) and Wikidata (CC0). Photographers are listed in [catalogue/PHOTOS.md](catalogue/PHOTOS.md).

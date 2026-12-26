@@ -26,7 +26,7 @@
     wear(dress) { dress.paint = IN(dress.scene).paint; dress.solid = Tunnel.solidOf(dress.scene, dress.setting).all; this.view.dress(dress); this.hull.take(dress.hull); }
     /* After a change, leave the average alone until new air has crossed most of the view. */
     settle() { this.steadyFrom = Math.max(this.steadyFrom, this.chart.lift.length + this.crossing); }
-    /* Heavier or lighter air changes the push at once and leaves the flow as it was, so the average carries on; only the raw numbers on the chart start a new count. */
+    /* Heavier or lighter air changes the push at once and leaves the flow as it was, so the average carries on; only the raw numbers in the tubes start a new count. */
     weather() { this.sameAir = this.chart.lift.length + AHEAD; this.toldAt = 0; }
     get settled() { return Math.max(this.steadyFrom, this.sameAir); }
     /* How much of the wait for a fair average is over, in per cent. */

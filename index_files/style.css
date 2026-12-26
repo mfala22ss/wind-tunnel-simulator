@@ -1,182 +1,108 @@
-:root { color-scheme: light; --air: #dadada; --teal: #1f6779; --ink: #1c2629; --soft: #46545a; --groove: #b9bcbd; --red: #c80000; --blue: #0046cc; --edge: clamp(14px, 2.2vw, 32px); }
+/* The room: a header, a strip of choices, the window into the tunnel, and the control desk below it (desk.css). */
+@font-face { font-family: Barlow; font-weight: 400; src: url(fonts/barlow-latin-400-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 600 700; src: url(fonts/barlow-latin-600-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Desk'; font-weight: 400 500; src: url(fonts/barlow-semi-condensed-latin-500-normal.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Barlow Desk'; font-weight: 600 700; src: url(fonts/barlow-semi-condensed-latin-700-normal.woff2) format('woff2'); font-display: swap; }
+:root {
+  color-scheme: light;
+  --air: #e4eae6; --ink: #13231f; --soft: #43564f; --pine: #1c5745;
+  --desk: #21403a; --bay: #2b5048; --key: #3a645a; --rim: #15302a; --plate: #f0f5f1; --dim: #bdd0c8;
+  --lamp: #ffc04d; --sky: #8fd3f4;
+  --edge: 14px;
+}
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; }
-body { margin: 0; overflow: hidden; background: var(--air); color: var(--ink); font: 400 15px/1.5 Roboto, "Helvetica Neue", Helvetica, Arial, sans-serif; }
-main { position: relative; height: 100dvh; overflow: hidden; }
+body { margin: 0; overflow: hidden; background: var(--desk); color: var(--ink); font: 400 15px/1.5 Barlow, 'DIN Alternate', Bahnschrift, sans-serif; }
+main { height: 100dvh; display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; position: relative; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+:focus-visible { outline: 3px solid var(--pine); outline-offset: 2px; border-radius: 4px; }
+:is(header, .strip, .desk) :focus-visible { outline-color: #fff; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The header is a row of labelled plates; the open tab is the lit one. */
+header { display: flex; align-items: center; gap: 18px; padding: 6px var(--edge) 0; color: var(--plate); font-family: 'Barlow Desk', 'DIN Alternate', Bahnschrift, sans-serif; }
+.brand { margin: 0; font-weight: 700; font-size: 21px; white-space: nowrap; }
+#tabs { display: flex; gap: 3px; background: var(--rim); border-radius: 7px; padding: 3px; }
+#tabs a { min-height: 38px; display: grid; place-content: center; padding: 0 15px; border-radius: 5px; font-size: 17px; font-weight: 500; color: var(--dim); text-decoration: none; white-space: nowrap; }
+#tabs a::after { content: attr(data-name); font-weight: 700; height: 0; overflow: hidden; visibility: hidden; } /* keeps room for the bold name, so choosing a tab moves nothing */
+#tabs a:hover { color: var(--plate); background: var(--bay); }
+#tabs a[aria-current] { font-weight: 700; color: var(--ink); background: var(--plate); }
+.actions { margin-left: auto; display: flex; gap: 4px; }
+.text { min-height: 44px; border: 0; background: none; font-family: 'Barlow Desk', 'DIN Alternate', Bahnschrift, sans-serif; font-weight: 500; font-size: 17px; padding: 0 12px; border-radius: 6px; }
+.text:hover { background: var(--bay); }
+.text[aria-expanded=true] { background: var(--key); }
+
+.strip { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 46px; padding: 0 var(--edge); color: var(--plate); font-family: 'Barlow Desk', 'DIN Alternate', Bahnschrift, sans-serif; }
+.picker { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; margin-left: -10px; }
+.picker.slides { mask: linear-gradient(to right, transparent, #000 14px calc(100% - 26px), transparent); }
+.picker button { flex: none; min-height: 44px; min-width: 44px; padding: 0 10px; border: 0; background: none; color: var(--dim); font-weight: 500; font-size: 16px; white-space: nowrap; position: relative; }
+.picker button::before { content: ''; position: absolute; left: 10px; right: 10px; bottom: 5px; height: 4px; border-radius: 2px; background: var(--lamp); scale: 0 1; transition: scale .3s cubic-bezier(.3, 1.4, .5, 1); }
+.picker button:hover { color: var(--plate); }
+.picker button[aria-pressed=true] { color: var(--plate); font-weight: 700; }
+.picker button[aria-pressed=true]::before { scale: 1; }
+.looks { display: flex; align-items: center; gap: 10px; flex: none; }
+.looks .picker { margin: 0; }
+#model { display: inline-flex; align-items: center; gap: 6px; height: 34px; max-width: 260px; padding: 0 6px 0 12px; border: 0; border-radius: 6px; background: var(--plate); color: var(--ink); font-size: 15px; font-weight: 700; }
+#model span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#model svg { width: 20px; flex: none; }
+
+/* The window: thick rounded glass let into the desk. */
+.window { position: relative; margin: 0 var(--edge); border-radius: 16px; overflow: hidden; background: var(--air); isolation: isolate; }
+.window::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 2px var(--rim), inset 0 3px 10px rgb(19 35 31 / .3); }
 #air, #solid, #outline { position: absolute; inset: 0; width: 100%; height: 100%; }
 #outline { touch-action: none; cursor: grab; }
 #outline.dragging { cursor: grabbing; }
-button, input { font: inherit; color: inherit; }
-button { cursor: pointer; touch-action: manipulation; }
-:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; border-radius: 4px; }
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-header, .controls, .display, .scale, .run, .card, .notice { position: absolute; }
-/* Labels sit straight on the moving air, so each letter carries a thin halo of the air's own grey. */
-header, .controls, .display, .scale { text-shadow: 0 0 2px var(--air), 0 0 3px var(--air), 0 0 4px var(--air), 0 0 6px var(--air), 0 0 8px var(--air); }
-
-/* Pressure colours fill the whole screen, so the labels get a backing. */
-.busy :is(.controls, .display, .scale, .equation, .brand, #tabs, h1, .actions, #reset, .picker) { background: rgb(218 218 218 / .86); border-radius: 8px; box-shadow: 0 0 0 9px rgb(218 218 218 / .86); }
-
-header { z-index: 1; } .busy :is(#title, #picker) { position: relative; z-index: 1; box-shadow: 0 0 0 2px rgb(218 218 218 / .86); }
-header { inset: 14px var(--edge) auto; display: grid; grid-template-columns: minmax(auto, 1fr) auto minmax(auto, 1fr); align-items: center; pointer-events: none; }
-header > * { pointer-events: auto; }
-.brand { margin: 0; font-weight: 700; color: var(--teal); font-size: 17px; justify-self: start; }
-h1 { margin: 0; font-weight: 400; font-size: 17px; line-height: 1.3; color: #3b4347; grid-column: 2; justify-self: center; }
-.actions { justify-self: end; display: flex; gap: 14px; }
-#hide-menu { position: absolute; z-index: 3; top: 62px; right: var(--edge); width: 252px; background: #f3f4f3; border-radius: 10px; box-shadow: 0 8px 40px rgb(0 0 0 / .24); padding: 14px 16px; display: grid; gap: 6px; transform-origin: top right; }
-#hide-menu button { min-height: 44px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--teal); font-weight: 500; } #hide-menu button:hover { background: #eaf2f3; } #hide-menu p { margin: 4px 0 0; font-size: 13px; color: var(--soft); }
-#hide-parts .switch { width: 100%; min-height: 38px; grid-auto-flow: column; justify-content: space-between; align-items: center; } #hide-parts .switch > span { font-size: 16px; }
-/* Parts put away with the Hide button keep their place, so nothing else moves. */
-main[data-off~=tabs] #tabs, main[data-off~=title] :is(h1, .picker, .looks), main[data-off~=settings] .controls, main[data-off~=display] .display, main[data-off~=scale] .scale, main[data-off~=equation] .equation, main[data-off~=run] .run, main[data-off~=chart] .chart, main[data-off~=buttons] :is(.brand, #learn, #tools) { visibility: hidden; }
-main[data-off~=all] #hide { background: rgb(243 244 243 / .8); border-radius: 22px; padding: 0 18px; }
-#tabs { display: flex; gap: 4px; }
-#tabs a { min-height: 44px; display: grid; place-items: center; padding: 0 16px; font-size: 19px; color: var(--teal); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
-#tabs a::after { content: attr(data-name); font-weight: 700; height: 0; overflow: hidden; visibility: hidden; } /* keeps room for the bold name, so choosing a tab moves nothing */
-#tabs a:hover { border-color: #1f677966; }
-#tabs a[aria-current] { font-weight: 700; color: var(--ink); border-color: var(--teal); }
-.text { text-transform: uppercase; letter-spacing: .03em; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 0; background: none; color: var(--teal); font-weight: 500; padding: 0 4px; justify-self: end; text-shadow: inherit; }
-.text:hover { text-decoration: underline; text-underline-offset: 4px; }
-svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-.controls { left: var(--edge); top: 78px; width: 350px; display: grid; gap: 14px; }
-#dials { display: grid; gap: 14px; }
-.picker { grid-column: 1 / -1; justify-self: center; display: flex; gap: 2px; max-width: min(100%, 100vw - 780px); overflow-x: auto; scrollbar-width: none; } #picker { position: relative; } #picker.slides { mask: linear-gradient(to right, transparent, #000 14px calc(100% - 26px), transparent); }
-.looks { grid-column: 1 / -1; justify-self: center; display: flex; align-items: center; gap: 14px; } .looks .picker { max-width: none; } .looks .picker button { font-size: 14px; padding: 0 9px; }
-.picker button { flex: none; min-height: 44px; min-width: 44px; padding: 0 12px; border: 0; background: none; color: var(--teal); font-weight: 500; font-size: 16px; text-shadow: inherit; white-space: nowrap; }
-.picker button:hover { text-decoration: underline; text-underline-offset: 5px; }
-.picker button[aria-pressed=true] { color: var(--ink); font-weight: 700; text-decoration: underline 2px var(--teal); text-underline-offset: 6px; }
-.dial { display: grid; grid-template-columns: 312px minmax(0, 1fr); column-gap: 12px; align-items: center; }
-.dial label, .switch > span { font-weight: 500; font-size: 19px; color: var(--teal); }
-.dial label { grid-column: 1 / -1; }
-.dial output { grid-area: 2 / 2; font-weight: 500; font-size: 19px; color: var(--teal); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.dial input { grid-area: 2 / 1; width: calc(100% + 20px); margin: 0 -10px; z-index: 1; }
-.track { grid-area: 2 / 1; height: 10px; border-radius: 5px; border: 1px solid #5d6a6f; background: var(--marks, none), linear-gradient(to right, var(--teal) var(--fill, 50%), var(--groove) var(--fill, 50%)); }
-.ends { grid-column: 1; display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); margin-top: -4px; }
-input[type=range] { appearance: none; height: 34px; background: none; cursor: pointer; }
-input[type=range]::-webkit-slider-runnable-track { height: 9px; background: none; }
-input[type=range]::-moz-range-track { height: 9px; background: none; }
-input[type=range]::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -5.5px; border-radius: 50%; border: 3px solid var(--teal); background: var(--ink); box-shadow: 0 4px 12px rgb(0 0 0 / .28); transition: scale .18s cubic-bezier(.3, 1.6, .5, 1); }
-input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 3px solid var(--teal); background: var(--ink); }
-input[type=range]:active::-webkit-slider-thumb { scale: 1.25; }
-input[type=range]:focus-visible { outline: none; }
-input[type=range]:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--ink); outline-offset: 3px; }
-input[type=range]:focus-visible::-moz-range-thumb { outline: 3px solid var(--ink); outline-offset: 3px; }
-.switches { display: flex; gap: 40px; } .switch.unused { visibility: hidden; }
-.switch { display: grid; gap: 6px; justify-items: start; cursor: pointer; position: relative; width: max-content; }
-.switch input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.switch[hidden] { display: none; } .switch select { height: 28px; padding: 0 6px; border: 1px solid var(--teal); border-radius: 6px; background: rgb(255 255 255 / .82); color: var(--teal); font: 700 15px/1 inherit; font-family: inherit; cursor: pointer; } .switch select:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.switch i { width: 42px; height: 24px; border-radius: 12px; background: #7d8588; position: relative; transition: background .2s; }
-.switch i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .4); transition: translate .28s cubic-bezier(.3, 1.5, .5, 1); }
-.switch input:checked + i { background: var(--teal); }
-.switch input:checked + i::after { translate: 18px; }
-.switch input:focus-visible + i { outline: 3px solid var(--ink); outline-offset: 3px; }
-
-.display { left: var(--edge); bottom: 22px; }
-.display h2 { margin: 0 0 2px; font-weight: 400; font-size: 34px; line-height: 1.2; color: var(--teal); }
-#layers { display: grid; width: 168px; white-space: nowrap; }
-#layers button { display: flex; align-items: center; gap: 11px; min-height: 37px; border: 0; background: none; padding: 0; color: var(--teal); font-weight: 500; font-size: 19px; text-shadow: inherit; text-align: left; }
-#layers button:nth-child(odd):not(:first-child) { border-top: 1px solid #7a868a88; }
-#layers svg { width: 23px; stroke-width: 1.9; }
-#layers [aria-pressed=true] svg path { fill: currentColor; }
-#layers [aria-pressed=true] svg circle { fill: var(--air); stroke: var(--air); r: 2.6px; }
-#layers button:hover span { text-decoration: underline; text-underline-offset: 4px; }
-
-.scale { right: 20px; top: 70px; margin: 0; width: 96px; }
-.scale figcaption { color: var(--ink); margin-bottom: 6px; }
-.bar { width: 28px; height: 356px; border: 1px solid var(--ink); }
-.scale ol { list-style: none; margin: 0; padding: 0; position: absolute; left: 28px; bottom: 0; height: 356px; }
-.scale li { position: absolute; left: 0; translate: 0 50%; font-size: 12px; line-height: 1; padding-left: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.scale li::before { content: ""; position: absolute; left: -29px; width: 38px; top: 50%; border-top: 1px solid rgb(28 38 41 / .55); }
-
-.run { left: 50%; bottom: 22px; translate: -50%; display: flex; align-items: end; }
-#run { padding: 0; width: 64px; height: 64px; border-radius: 50%; border: 3px solid #10181b; background: #f4f4f4; display: grid; place-items: center; }
-#run span { width: 48px; height: 48px; background: radial-gradient(#ff2a0a 45%, #b30c00 78%); border-radius: 50%; display: grid; place-items: center; }
-#run span::before { content: ""; width: 14px; height: 16px; border: solid #fff; border-width: 0 5px; box-sizing: border-box; opacity: 0; transition: opacity .15s; }
-#run:is(:hover, :focus-visible, .paused) span::before { opacity: 1; }
-#run.paused span::before { border-width: 9px 0 9px 15px; border-color: transparent transparent transparent #fff; width: 0; height: 0; margin-left: 5px; }
-#reset { position: absolute; right: calc(100% + 6px); bottom: 0; width: 44px; height: 44px; border: 0; background: none; color: var(--soft); display: grid; place-items: center; border-radius: 50%; }
-.slowly { position: absolute; left: calc(100% + 6px); bottom: 0; display: flex; gap: 2px; }
-.slowly button { height: 44px; min-width: 44px; border: 0; background: none; color: var(--soft); border-radius: 22px; display: grid; place-items: center; }
-.slowly button:hover { color: var(--ink); background: rgb(255 255 255 / .5); }
-#pace { padding: 0 10px; font-size: 13px; line-height: 1.15; white-space: nowrap; } #pace b { font-size: 16px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; } #pace.slow { background: rgb(255 255 255 / .75); }
-#reset:hover { color: var(--ink); background: rgb(255 255 255 / .5); }
-
-.equation { position: absolute; left: 226px; right: 496px; bottom: 104px; margin: 0 auto; max-width: 620px; container-type: inline-size; pointer-events: none; text-align: center; text-shadow: 0 0 2px var(--air), 0 0 4px var(--air), 0 0 6px var(--air); background: rgb(222 222 222 / .8); border-radius: 10px; padding: 8px 14px 9px; }
-.equation ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; column-gap: 8px; }
-.equation li { display: grid; grid-template-rows: 48px 26px 10px auto; justify-items: center; align-items: center; font-size: 14px; white-space: nowrap; }
-.equation math { font-size: 24px; } .equation .sign { font: 24px/48px "STIX Two Math", "Cambria Math", serif; }
-.equation output { font-weight: 500; font-size: 19px; font-variant-numeric: tabular-nums; } .equation li > span:last-child { color: #333f44; }
-.beam { position: relative; width: 100%; height: 8px; background: linear-gradient(var(--ink), var(--ink)) center / 1px 100% no-repeat, rgb(28 38 41 / .13); } .beam i { position: absolute; left: 50%; width: 50%; height: 100%; transform-origin: left; background: var(--ink); }
-[data-term=pressure] :is(math, output) { color: #a33206; } [data-term=pressure] i { background: #c2410c; } [data-term=friction] :is(math, output) { color: #5f2a9c; } [data-term=friction] i { background: #7a35c4; }
-.equation figcaption { margin-top: 5px; font-size: 13px; line-height: 1.35; min-height: 36px; text-wrap: balance; } .equation.lost ol { opacity: .35; }
-@container (max-width: 470px) { .equation math { font-size: 18px; } .equation .sign { font-size: 18px; } .equation output { font-size: 16px; } .equation li { font-size: 12px; } .equation ol { column-gap: 4px; } }
-
-.card { right: 60px; bottom: 60px; width: 420px; margin: 0; border: 1px solid #5d6a6f; border-radius: 10px; background: rgb(222 222 222 / .84); overflow: hidden; }
-.chart { height: 262px; }
-#rhythm { position: absolute; left: 0; top: 0; margin: 0; padding: 4px 12px; background: rgb(232 233 233 / .92); border-radius: 0 0 8px 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-.proof { color: var(--soft); } code { font-size: 13px; color: var(--ink); } #lesson-formula i { font-family: Georgia, serif; font-size: 1.1em; }
-.maths { font-size: 23px; display: grid; gap: 6px; justify-items: start; margin-bottom: 10px; } .maths math { margin: 0; text-align: left; }
-#readings table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; } #readings th { text-align: left; font-weight: 400; color: var(--soft); } #readings td { text-align: right; font-weight: 500; } #readings :is(th, td) { padding: 5px 0; border-top: 1px solid #c9d0d2; }
-#chart { width: 100%; height: 100%; display: block; }
-.chart figcaption { position: absolute; left: 10px; bottom: 24px; display: grid; font-size: 15px; line-height: 1.25; }
-.chart figcaption span { display: flex; align-items: center; gap: 6px; }
-.chart figcaption span::after { content: ""; width: 40px; border-top: 3px solid; }
-.lift { color: var(--red); } .drag { color: var(--blue); }
-.notice { left: 50%; top: 66px; translate: -50%; margin: 0; padding: 10px 16px; background: var(--ink); color: #fff; border-radius: 6px; max-width: min(90vw, 520px); }
-
-aside { position: absolute; inset: 0 0 0 auto; width: min(440px, 100%); overflow-y: auto; background: #f3f4f3; padding: 14px 28px 40px; box-shadow: -8px 0 40px rgb(0 0 0 / .22); z-index: 2; }
-aside h2 { font-weight: 700; font-size: 25px; line-height: 1.2; margin: 6px 0 12px; text-wrap: balance; }
-aside h3 { font-weight: 700; font-size: 17px; line-height: 1.3; margin: 26px 0 6px; color: var(--teal); }
-aside p { margin: 0 0 10px; }
-aside > .text { margin-left: auto; display: flex; }
-#garage :is(input, select) { width: 100%; min-height: 44px; border: 1px solid #7d8a8f; border-radius: 6px; background: #fff; color: var(--ink); font: inherit; padding: 6px 10px; } #garage label { font-size: 14px; color: var(--soft); min-width: 0; } #garage :is(input, select, summary, button):focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
-.find, .sizes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; } .find label:first-child { grid-column: 1 / -1; } #g-count { margin: 14px 0 8px; font-size: 14px; }
-#garage table { width: 100%; border-collapse: collapse; margin: 0 0 12px; font-size: 15px; } #garage caption { text-align: left; font-weight: 700; padding: 6px 0 2px; } #garage th { text-align: left; font-weight: 400; color: var(--soft); padding: 4px 12px 4px 0; vertical-align: top; } #garage td { text-align: right; font-variant-numeric: tabular-nums; padding: 4px 0; white-space: nowrap; }
-#garage summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--teal); font-weight: 700; } #garage summary::before { content: '+'; width: 1.1em; } #garage details[open] summary::before { content: '\2212'; } #g-wrong { color: #a30000; margin: 8px 0; } :is(#g-change, #g-own) { min-height: 44px; padding: 0 14px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--teal); font-weight: 700; margin-top: 10px; }
-#g-card h3 { margin-top: 16px; } #g-list { list-style: none; margin: 0 -6px 18px; padding: 4px 6px; max-height: 286px; overflow-y: auto; overscroll-behavior: contain; border-bottom: 1px solid #c3cacc; display: grid; gap: 6px; } #g-list button { width: 100%; min-height: 44px; text-align: left; border: 1px solid #9fabaf; border-radius: 6px; background: #fff; padding: 8px 12px; } #g-list strong { display: block; color: var(--teal); } #g-list span { font-size: 14px; color: var(--soft); } #g-list button:hover { border-color: var(--teal); background: #eaf2f3; } #g-list [aria-current] { border-color: var(--teal); background: #dcebed; box-shadow: inset 4px 0 0 var(--teal); }
-#model { display: inline-flex; align-items: center; gap: 6px; height: 34px; max-width: 260px; padding: 0 6px 0 12px; border: 1px solid var(--teal); border-radius: 6px; background: rgb(255 255 255 / .82); color: var(--teal); font-size: 14px; font-weight: 700; } #model[hidden] { display: none; } #model span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #model svg { width: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
-#lessons { display: grid; gap: 8px; }
-#lessons button { text-align: left; border: 1px solid #9fabaf; border-radius: 6px; background: #fff; padding: 11px 14px; }
-#lessons button:hover { border-color: var(--teal); background: #eaf2f3; }
-#lessons strong { display: block; color: var(--teal); }
-
-#t-tabs { display: flex; flex-wrap: wrap; gap: 0 4px; border-bottom: 1px solid #9fabaf; margin-bottom: 16px; }
-#t-tabs button { min-height: 44px; padding: 0 9px; border: 0; background: none; color: var(--teal); font-weight: 500; border-bottom: 3px solid transparent; margin-bottom: -1px; }
-#t-tabs button[aria-selected=true] { color: var(--ink); font-weight: 700; border-color: var(--teal); }
-.presets, .choice { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
-.presets button, .choice button, .answer button { min-height: 44px; padding: 0 14px; border: 1px solid var(--teal); border-radius: 6px; background: #fff; color: var(--teal); font-weight: 500; }
-:is(.presets, .choice, .answer) button:hover { background: #eaf2f3; } :is(.presets, .choice) button[aria-pressed=true] { background: var(--teal); color: #fff; }
-.slide { display: grid; grid-template-columns: 1fr auto; align-items: center; font-weight: 500; color: var(--teal); } .slide output { font-variant-numeric: tabular-nums; }
-.slide input { grid-column: 1 / -1; width: 100%; margin: 0; background: linear-gradient(#5d6a6f, #5d6a6f) center / calc(100% - 16px) 3px no-repeat; }
-.figures { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-variant-numeric: tabular-nums; } .figures :is(th, td) { padding: 6px 0; border-top: 1px solid #c9d0d2; font-weight: 400; text-align: right; } .figures th[scope=row] { text-align: left; color: var(--soft); } .figures td { font-weight: 500; } .figures thead :is(th, td) { border: 0; font-weight: 700; padding-left: 10px; }
-.aside { font-size: 13px; color: var(--soft); } #t-profile { width: 100%; height: auto; font-size: 12px; } #t-profile .axis { stroke: #7a868a; stroke-width: 1; } #t-profile .line { stroke: var(--teal); stroke-width: 2.5; fill: none; } #t-profile circle.line { fill: #fff; } #t-profile text { fill: var(--soft); stroke: none; }
 #outline.picking { cursor: crosshair; }
-.sum { border: 1px solid #9fabaf; border-radius: 6px; background: #fff; padding: 12px 14px; margin-bottom: 12px; } .sum h3 { margin-top: 0; } .sum .in { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; } .sum label:has(select) { grid-column: 1 / -1; } .sum label { display: grid; font-size: 13px; color: var(--soft); gap: 3px; } .sum :is(input, select) { min-height: 44px; border: 1px solid #7a868a; border-radius: 5px; padding: 0 9px; background: #fff; font: inherit; font-size: 16px; color: var(--ink); width: 100%; }
-.saves { display: grid; gap: 8px; } .saves button { text-align: left; min-height: 44px; border: 1px solid #9fabaf; border-radius: 6px; background: #fff; padding: 10px 14px; } .saves button:hover { border-color: var(--teal); background: #eaf2f3; } .saves strong { display: block; color: var(--teal); }
-.question { border: 1px solid #9fabaf; border-radius: 6px; background: #fff; padding: 12px 14px; margin-bottom: 10px; } .question p { margin: 0 0 8px; } .question summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--teal); font-weight: 500; }
-@media (min-width: 761px) and (max-height: 800px) {
-  .controls { top: 62px; gap: 4px; } .bar, .scale ol { height: 220px; } .card { width: 340px; bottom: 22px; right: var(--edge); } .chart { height: 190px; }
-  #dials { gap: 2px; } .ends { display: none; }
-  .display h2 { font-size: 22px; } #layers button { min-height: 29px; font-size: 17px; } .equation { bottom: 96px; right: calc(var(--edge) + 356px); }
-}
-@media (min-width: 761px) and (max-width: 1400px) { .picker button { padding: 0 8px; font-size: 15px; } }
-@media (min-width: 761px) and (max-width: 1100px) { header { grid-template-columns: auto 1fr auto; column-gap: 8px; } #tabs { justify-self: center; } #tabs a { padding: 0 5px; font-size: 14px; } #learn svg { display: none; } .actions { gap: 8px; } :is(#picker, .looks) { grid-column: 2 / 4; justify-self: end; margin-right: 88px; } #picker { grid-column: 1 / -1; max-width: calc(100vw - 2 * var(--edge) - 460px); } .looks { grid-column: 1 / -1; } .picker button { padding: 0 8px; font-size: 14px; } h1 { display: none; } .card { width: 330px; right: var(--edge); bottom: 100px; } .equation { left: 190px; right: calc(var(--edge) + 342px); padding: 6px 8px; } .chart { height: 210px; } }
+.notice { position: absolute; left: 50%; top: 14px; translate: -50%; margin: 0; padding: 10px 16px; background: var(--ink); color: #fff; border-radius: 6px; max-width: min(90%, 520px); }
+
+/* The equation is a plate screwed to the foot of the window. */
+.equation { position: absolute; left: 14px; right: 14px; bottom: 12px; margin: 0 auto; max-width: 860px; container-type: inline-size; pointer-events: none; background: rgb(240 245 241 / .93); border-radius: 8px; padding: 6px 14px 7px; }
+.equation ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1fr; column-gap: 10px; }
+.equation li { display: grid; grid-template: 46px 9px auto / auto 1fr; column-gap: 10px; align-items: center; font-size: 13px; white-space: nowrap; }
+.equation math { font-size: 21px; }
+.equation output { justify-self: end; font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
+.equation li > span { grid-column: 1 / -1; }
+.equation .sign { display: block; font: 22px/46px 'STIX Two Math', 'Cambria Math', serif; }
+.beam { position: relative; height: 8px; background: linear-gradient(var(--ink), var(--ink)) center / 1px 100% no-repeat, rgb(19 35 31 / .13); }
+.beam i { position: absolute; left: 50%; width: 50%; height: 100%; transform-origin: left; background: var(--ink); }
+[data-term=pressure] :is(math, output) { color: #a33206; } [data-term=pressure] i { background: #c2410c; }
+[data-term=friction] :is(math, output) { color: #5f2a9c; } [data-term=friction] i { background: #7a35c4; }
+.equation figcaption { margin-top: 2px; font-size: 13px; line-height: 1.35; text-align: center; }
+.equation.lost ol { opacity: .35; }
+@container (max-width: 520px) { .equation li { grid-template: 28px 18px 8px auto / 1fr; justify-items: center; font-size: 11px; } .equation output { justify-self: center; font-size: 14px; } .equation li > .beam { width: 100%; } .equation math { font-size: 15px; } .equation .sign { font-size: 16px; line-height: 28px; } .equation ol { column-gap: 4px; } .equation figcaption { font-size: 11px; } }
+
+/* A low window keeps the plate thin, so it hides less of the air. */
+@media (min-width: 761px) and (max-height: 850px) { .equation { padding: 3px 12px 4px; } .equation li { grid-template-rows: 34px 6px auto; line-height: 1.3; } .equation math { font-size: 16px; } .equation output { font-size: 16px; } .equation .sign { font-size: 18px; line-height: 34px; } .beam { height: 6px; } .equation figcaption { font-size: 12px; margin: 0; } }
+
+#hide-menu { position: absolute; z-index: 3; top: 56px; right: var(--edge); width: 262px; background: var(--plate); border-radius: 10px; box-shadow: 0 8px 40px rgb(0 0 0 / .4); padding: 14px 16px; display: grid; gap: 4px; transform-origin: top right; }
+#hide-menu button { min-height: 44px; border: 0; border-radius: 6px; background: var(--pine); color: #fff; font-weight: 600; }
+#hide-menu p { margin: 4px 0 0; font-size: 13px; color: var(--soft); }
+#hide-parts .switch { width: 100%; min-height: 38px; display: flex; justify-content: space-between; }
+#hide-parts .switch i { background: #75877f; }
+#hide-parts .switch input:checked + i { background: var(--pine); }
+
+/* Parts put away with the Hide button. The window takes the space of a row that is left empty. */
+main[data-off~=tabs] #tabs, main[data-off~=buttons] :is(.brand, #learn, #tools), main[data-off~=title] h1, main[data-off~=scale] .scale { visibility: hidden; }
+main[data-off~=title] .strip, main[data-off~=settings] .controls, main[data-off~=display] .display, main[data-off~=equation] .equation, main[data-off~=run] .run, main[data-off~=chart] .chart, main[data-off~=title][data-off~=scale] .brow, main[data-off~=all] .desk { display: none; }
+main[data-off~=all] header { position: absolute; z-index: 1; inset: 6px 6px auto auto; }
+main[data-off~=all] :is(#tabs, .brand, #learn, #tools) { display: none; }
+main[data-off~=all] .window { margin: 0; border-radius: 0; }
+main[data-off~=all] .window::after { content: none; }
+main[data-off~=all] #hide { background: var(--desk); }
+
+@media (min-width: 761px) and (max-width: 1100px) { header { gap: 8px; } #tabs a { padding: 0 8px; font-size: 15px; } .brand { font-size: 18px; } .text { padding: 0 8px; font-size: 16px; } .picker button { padding: 0 8px; font-size: 15px; } .picker button::before { left: 8px; right: 8px; } #model { max-width: 190px; } }
 @media (max-width: 760px) {
-  .brand { white-space: nowrap; font-size: 15px; } #learn svg { display: none; } .actions { gap: 8px; }
-  header { grid-template-columns: 1fr auto; inset: 2px 14px auto; } h1 { display: none; }
-  #tabs { grid-area: 2 / 1 / 3 / 3; gap: 6px; margin: 0 -14px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(to right, transparent, #000 16px calc(100% - 28px), transparent); } #tabs a { font-size: 14px; padding: 0 6px; min-width: 44px; flex: none; }
-  #model { height: 44px; max-width: 200px; }
-  .controls { left: 14px; right: 14px; top: 134px; width: auto; gap: 0; } #dials { gap: 0; } #dials.many { grid-template-columns: 1fr 1fr; gap: 0 22px; } #dials.many .dial { grid-template-columns: 1fr; } #dials.many .dial label { grid-area: 1 / 1; } #dials.many .dial output { grid-area: 1 / 1; justify-self: end; } #picker { grid-area: 3 / 1 / 4 / 3; max-width: 100%; } .picker button { padding: 0 8px; font-size: 14px; } .looks { position: fixed; left: 8px; right: 8px; bottom: 312px; justify-content: center; gap: 4px; flex-wrap: wrap; }
-  .dial { grid-template-columns: 1fr 74px; } .ends { display: none; }
-  .dial label, .switch > span, .dial output { font-size: 15px; }
-  .switch { grid-auto-flow: column; align-items: center; gap: 12px; min-height: 44px; }
-  .scale { right: 0; top: 258px; width: 74px; } .bar, .scale ol { height: 128px; } .bar { width: 16px; } .scale figcaption { font-size: 13px; margin-left: -20px; } .scale ol { left: 16px; } .scale li { font-size: 11px; padding-left: 8px; } .scale li::before { left: -17px; width: 22px; }
-  .card { left: 14px; right: 14px; bottom: 182px; width: auto; } .chart { height: 126px; } #rhythm { font-size: 12px; padding: 2px 8px; }
-  .chart figcaption { bottom: 6px; font-size: 13px; }
-  .display { left: 14px; right: 14px; bottom: 82px; } .display h2 { display: none; }
-  #layers { width: 100%; grid-template-columns: repeat(4, auto); justify-content: space-between; grid-auto-flow: column; grid-template-rows: repeat(2, 44px); column-gap: 6px; } #layers button { font-size: 13px; gap: 4px; } #layers svg { width: 17px; } #layers button:nth-child(odd):not(:first-child) { border-top: 0; }
-  .equation { left: 14px; right: 14px; max-width: none; bottom: 182px; padding: 5px 8px; min-height: 128px; } .sums .card { visibility: hidden; } .equation li { grid-template-rows: 32px 20px 8px auto; font-size: 11px; } .equation math { font-size: 15px; } .equation .sign { font-size: 16px; line-height: 32px; } .equation output { font-size: 14px; } .equation figcaption { font-size: 11px; margin-top: 2px; min-height: 30px; }
-  .run { bottom: 12px; } #run { width: 58px; height: 58px; } #run span { width: 42px; height: 42px; }
+  :root { --edge: 8px; }
+  header { flex-wrap: wrap; gap: 0; padding-top: 2px; }
+  .brand { font-size: 18px; } .text { padding: 0 9px; font-size: 16px; }
+  #tabs { order: 3; width: 100%; overflow-x: auto; scrollbar-width: none; justify-content: space-between; }
+  #tabs a { min-height: 44px; min-width: 44px; padding: 0 9px; font-size: 15px; flex: 1 0 auto; }
+  .strip { flex-wrap: wrap; gap: 0 10px; min-height: 44px; }
+  .picker button { padding: 0 9px; font-size: 15px; }
+  .looks { width: 100%; justify-content: space-between; } #model { height: 44px; max-width: 170px; }
+  .looks .picker button { padding: 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }

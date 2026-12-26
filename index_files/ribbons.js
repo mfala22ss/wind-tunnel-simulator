@@ -37,7 +37,7 @@
       across = edge * (half_ + 1.0); c.xy += vec2(-way.y, way.x) * across * 2.0 / pixels * c.w; gl_Position = c;
       vec3 front, rear; block(gl_InstanceID, front, rear); float ends = entry == 2 ? 1.0 : min(head.x - front.x, rear.x - head.x) / (0.12 * (rear.x - front.x)); if (entry == 1) ends = min(ends, (rear.z - head.z) / (0.12 * (rear.z - front.z))); float hidden = covering(before(0.5 * reach), eye), born = min(head.w, info.x - head.w) / (1.2 * reach);
       float shown = clamp(min(ends, born), 0.0, 1.0) * smoothstep(0.02, 0.12, info.z) * mix(faint, 1.0, smoothstep(0.01, 0.14, info.w)) * smoothstep(0.6, 1.6, tip.w), far = smoothstep(1.0 * off, 3.4 * off, tip.w);
-      vec3 hue = tinted ? texture(colours, vec2(clamp((info.z - range.x) / (range.y - range.x), 0.002, 0.998), 0.5)).rgb : ink; shade = vec4(mix(hue, vec3(0.78, 0.8, 0.81), 0.72 * far), share * shown * (1.0 - 0.55 * far) * (1.0 - 0.86 * hidden));
+      vec3 hue = tinted ? texture(colours, vec2(clamp((info.z - range.x) / (range.y - range.x), 0.002, 0.998), 0.5)).rgb : ink; shade = vec4(mix(hue, vec3(0.81, 0.835, 0.82), 0.72 * far), share * shown * (1.0 - 0.55 * far) * (1.0 - 0.86 * hidden));
     }`;
   const FILL = `#version 300 es
     precision highp float; in float across, half_, along; in vec4 shade; out vec4 colour;

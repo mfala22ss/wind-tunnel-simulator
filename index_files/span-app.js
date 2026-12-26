@@ -3,11 +3,11 @@
   const still = matchMedia('(prefers-reduced-motion: reduce)'), AROUND = -0.5, ABOVE = 0.24, OFF = 15.5, NEAREST = 7, FARTHEST = 0.72, ARROWS = 6500, SLICES = [-1, -0.5, 0, 0.5, 1], HALF_WIDE = 0.2; /* half the width that is shown, as a share of the distance to the eye */
   const CLOUDS = { pressure: { what: 0, thick: 1.1, calm: 0.03 }, vorticity: { what: 1, thick: 3.6, calm: 0.012 }, friction: { what: 2, thick: 2.2, calm: 0.03 } };
   const { HALF, CENTRE: C } = Tunnel.EXACT, TURN = Math.PI / 2, box = (x0, x1, y, z0, z1) => [[x0, -y, z0], [x1, y, z1]], past = (inner, middle) => [inner, middle, box(-15, 30, 17, -12, 12)], between = [box(C - 7, C + 8, 4, -HALF + 0.03, HALF - 0.03), box(C - 11, C + 12, 9, -HALF + 0.03, HALF - 0.03), box(C - 22, C + 24, 18, -HALF + 0.03, HALF - 0.03)];
-  /* Where the arrows live: three boxes, one inside the other. entry: 0 the air comes in at the front, 1 it comes down from above and leaves at both sides, 2 it goes round and round. */
+  /* Where the arrows live: three boxes, one inside the other. entry: 0 the air comes in at the front, 1 it comes down from above and leaves at both sides, 2 it goes round and round. farthest: how far one may back away, where the air thins out sooner than usual. */
   const PLACES = {
     cylinder: { zones: past(box(-2.6, 10, 4, -1.7, 1.7), box(-6.5, 15, 9, -4.4, 4.4)) }, flapping: { zones: past(box(-3.2, 10, 4, -2.2, 2.2), box(-6.5, 15, 9, -4.6, 4.6)) },
     shear: { zones: between, walls: [-HALF, HALF], above: 0.12, faint: 1 }, channel: { zones: between, walls: [-HALF, HALF], above: 0.12, faint: 1 }, stagnation: { zones: [box(C - 6, C + 6, 4, -HALF + 0.03, 3.4), box(C - 10, C + 10, 9, -HALF + 0.03, 6), box(C - 15, C + 15, 17, -HALF + 0.03, 9.5)], walls: [-HALF], entry: 1, faint: 1 },
-    vortex: { zones: [box(C - 3, C + 3, 4, -3, 3), box(C - 6, C + 6, 9, -6, 6), box(C - 17, C + 17, 17, -13, 13)], entry: 2, faint: 1, whirl: [C, 0, 1] }, vortices: { zones: [box(C - 5 * TURN, C + 5 * TURN, 4, -3 * TURN, 3 * TURN), box(C - 7 * TURN, C + 7 * TURN, 9, -5 * TURN, 5 * TURN), box(C - 9 * TURN, C + 9 * TURN, 17, -5 * TURN, 5 * TURN)], entry: 2, faint: 1 },
+    vortex: { zones: [box(C - 3, C + 3, 4, -3, 3), box(C - 9, C + 9, 9, -6, 6), box(C - 17, C + 17, 17, -11, 11)], entry: 2, faint: 1, whirl: [C, 0, 1], farthest: 0.9 }, vortices: { zones: [box(C - 5 * TURN, C + 5 * TURN, 4, -3 * TURN, 3 * TURN), box(C - 7 * TURN, C + 7 * TURN, 9, -5 * TURN, 5 * TURN), box(C - 9 * TURN, C + 9 * TURN, 17, -5 * TURN, 5 * TURN)], entry: 2, faint: 1 },
   };
   Tunnel.SpanApp = class {
     constructor(canvas, controls) {
@@ -22,7 +22,7 @@
     home(now) { const { home = { x: 1.745, y: 0, zoom: 1 } } = this.scene, phone = innerWidth < 760, h = (phone && home.phone) || home; this.zoomed = 1; this.going = { around: AROUND, above: this.place.above ?? ABOVE, off: (OFF / (home.zoom || 1)) * (phone ? 0.8 : 1), target: [home.x + (phone ? -0.6 : 0.2), 0, phone ? h.y : -0.5] }; if (now || still.matches) { Object.assign(this.eye, this.going, { target: [...this.going.target] }); this.going = null; } }
     look() { this.home(); }
     orbit(dx, dy) { this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(this.place.walls ? 0.02 : -1.5, Math.min(1.5, this.eye.above + dy * 0.006)); }
-    zoom(factor) { this.zoomed = Math.max(FARTHEST, Math.min(NEAREST, this.zoomed * factor)); }
+    zoom(factor) { this.zoomed = Math.max(this.place.farthest ?? FARTHEST, Math.min(NEAREST, this.zoomed * factor)); }
     /* a, b: two steps of the solver; f: how far between them; flow: how long the wind has blown since the last picture. */
     frame({ seconds, flow, a, b, f, mesh, U, V, values }) {
       const { view, eye, controls: { layers, colour }, scene, place, ribbons } = this, { air } = view; this.travelled += flow; this.camera(seconds); if (this.mesh !== mesh) { this.mesh = mesh; air.useMesh(mesh.triangles, a); }

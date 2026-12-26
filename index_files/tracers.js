@@ -75,7 +75,7 @@
       if (!old && this.nose) for (let due = chance((EXTRA * BAND * Math.sqrt(Math.PI) * (field.right - field.left)) / each); due > 0; due--) this.add(field.left + Math.random() * (field.right - field.left), this.nose[1] + 1.6 * BAND * bell());
       if (dt) this.enter(field, each, dt);
       let n = 0; for (const p of this.arrows) { const long = this.reach(p); list.set([p.x - p.u * long, p.y - p.v * long, p.u * long, p.v * long, 0.92], 5 * n++); }
-      view.drawArrows(list, n, { wide: 2.9, head: HEAD, tint: [0, 0.36, 0.38] });
+      view.drawArrows(list, n, { wide: 2.9, head: HEAD, tint: [0.07, 0.3, 0.22] });
     }
     driftSmoke(dt) {
       const box = this.bounds(), from = this.smokeFrom ?? Math.max((this.limits || EDGE).left + 0.05, box.left - 0.3); this.due -= dt;
@@ -85,7 +85,7 @@
       let n = 0; const { list } = this;
       this.smoke = this.smoke.filter((p) => p.x < box.right + 0.3 && this.drift(p, dt)); if (this.smoke.length > MOST) this.smoke.splice(0, this.smoke.length - MOST);
       for (const p of this.smoke) list.set([p.x, p.y, p.u * LINE_GAP * 0.72, p.v * LINE_GAP * 0.72, 0.95], 5 * n++);
-      this.view.drawArrows(list, n, { wide: 1.25, head: 0, tint: [0.08, 0.42, 0.46] });
+      this.view.drawArrows(list, n, { wide: 1.25, head: 0, tint: [0.12, 0.38, 0.3] });
     }
     /* Still arrows at evenly thinned mesh points, longer where the air is faster. */
     showVelocity(X, Y) {
@@ -95,7 +95,7 @@
         const cell = Math.floor((X[i] + 10) / step) * 4096 + Math.floor((Y[i] + 10) / step); if (taken.has(cell)) continue; taken.add(cell);
         list.set([X[i], Y[i], U[i] * 0.3, V[i] * 0.3, 0.9], 5 * n++);
       }
-      this.view.drawArrows(list, n, { wide: 2.8, head: 7, tint: [0.1, 0.16, 0.18] });
+      this.view.drawArrows(list, n, { wide: 2.8, head: 7, tint: [0.08, 0.15, 0.13] });
     }
   };
 })();

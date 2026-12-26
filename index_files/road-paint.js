@@ -117,7 +117,7 @@ ${MODEL}
       float x = mod(at.x - moved, 720.0); vec2 w = fwidth(at) + 1e-4; float fine = exp(-6.0 * max(w.x, w.y)); vec3 c = vec3(0.735, 0.745, 0.75) + 0.04 * (grain(vec2(x, at.y) * vec2(38.0, 60.0)) - 0.5) * fine + 0.02 * (grain(vec2(x, at.y) * vec2(0.7, 2.6)) - 0.5);
       float Y = abs(at.y), dash = max(abs(Y - lanes.x) - 0.06 * lanes.z, abs(mod(x, 9.0 * lanes.z) - 4.5 * lanes.z) - 1.5 * lanes.z), edge = abs(Y - lanes.y) - 0.07 * lanes.z, line = min(dash, edge), k = max(w.y, line == dash ? min(w.x, 0.3) : 0.0); c = mix(vec3(0.97), c, smoothstep(-k, k, line));
       vec2 s = (at - shadeBox.xy) / (shadeBox.zw - shadeBox.xy); if (all(greaterThan(s, vec2(0))) && all(lessThan(s, vec2(1)))) c *= 1.0 - 0.86 * texture(shade, s).r;
-      float far = smoothstep(2.4, 6.5, length(at * vec2(0.8, 1.25)) / scale); colour = vec4(mix(c, vec3(218.0 / 255.0), far), 1);
+      float far = smoothstep(2.4, 6.5, length(at * vec2(0.8, 1.25)) / scale); colour = vec4(mix(c, vec3(${Tunnel.AIR.map((c) => (c / 255).toFixed(4)).join(', ')}), far), 1);
     }`;
   /* Lines of the solver's boxes on one slice. They stop at the body and fade towards the borders. */
   const SHEET_VERTEX = `#version 300 es

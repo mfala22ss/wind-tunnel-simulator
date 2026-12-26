@@ -1,6 +1,6 @@
 /* Writes animated SVG: no scripts, nothing loaded from outside, a clear background, colours that read on light and dark pages, and a still version for people who ask for less motion. */
 const { either } = require('./calm.cjs');
-const COLOUR = { red: '#d9453d', blue: '#3b7ddd', teal: '#2592a4', body: '#8b979c', edge: '#66747a', ink: '#737e85', amber: '#c98a1b', green: '#3f9d5c' }, WIDE = 480, NOTE = 24;
+const COLOUR = { red: '#d9453d', blue: '#3b7ddd', pine: '#2f8a6b', violet: '#8659c4', orange: '#df7a1c', body: '#8b979c', edge: '#66747a', ink: '#737e85', amber: '#c98a1b', green: '#3f9d5c' }, WIDE = 480, NOTE = 24;
 const num = (v) => String(Math.round(v * 10) / 10).replace(/^(-?)0\./, '$1.').replace(/^-0$/, '0'), pair = ([x, y]) => `${num(x)},${num(y)}`, clean = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), sec = (v) => `${+v.toFixed(3)}s`;
 
 /* Outlines of the places where the grid is above a level (or below it, with sign -1), as SVG path data. */
@@ -19,9 +19,10 @@ function simple(list, off) {
   while (stack.length) { const [a, b] = stack.pop(), [x, y] = list[a], X = list[b][0] - x, Y = list[b][1] - y, l = Math.hypot(X, Y); let far = off, at = -1; for (let i = a + 1; i < b; i++) { const d = l > 1e-6 ? Math.abs((list[i][0] - x) * Y - (list[i][1] - y) * X) / l : Math.hypot(list[i][0] - x, list[i][1] - y); if (d > far) { far = d; at = i; } } if (at > 0) { keep[at] = 1; stack.push([a, at], [at, b]); } }
   return list.filter((_, i) => keep[i]);
 }
-/* Coloured shapes for one moment: red above, blue below, stronger further out. tints: [level, sign, colour, opacity]. */
+/* Coloured shapes for one moment, stronger further out. tints: [level, sign, colour, opacity]. */
 const bands = (sheet, tints, put) => tints.map(([level, sign, colour, clear]) => { const d = region(sheet, level, sign, put); return d && `<path fill="${colour}" fill-opacity="${clear}" fill-rule="evenodd" d="${d}"/>`; }).join('');
-const both = (levels, clear = 0.2) => levels.flatMap((v) => [[v, 1, COLOUR.red, clear], [v, -1, COLOUR.blue, clear]]);
+/* The page's colours: red above and blue below for heat and pressure, orange anticlockwise and violet clockwise for spin. */
+const pairOf = (above, below) => (levels, clear = 0.2) => levels.flatMap((v) => [[v, 1, above, clear], [v, -1, below, clear]]), both = pairOf(COLOUR.red, COLOUR.blue), spins = pairOf(COLOUR.orange, COLOUR.violet);
 
 /* Moments shown one after another, each melting into the next, over `lasts` seconds. late: how far in it starts. */
 function flip(pictures, lasts, late = 0) {
@@ -37,12 +38,12 @@ const turning = (type, values, lasts, more = '') => `<animateTransform attribute
 const text = (x, y, words, more = '') => `<text x="${num(x)}" y="${num(y)}"${more}>${clean(words)}</text>`;
 
 /* The whole file. fade: the arrows thin out towards the sides, so none appears or vanishes in plain sight. */
-function page({ title, about, high, back = '', arrows = '', still = '', front = '', note = '', side = '', size = 1, fade = true, tint = COLOUR.teal, tall = high + NOTE, defs = '' }) {
+function page({ title, about, high, back = '', arrows = '', still = '', front = '', note = '', side = '', size = 1, fade = true, tint = COLOUR.pine, tall = high + NOTE, defs = '' }) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDE} ${num(tall)}" width="${WIDE}" height="${num(tall)}" role="img" aria-labelledby="t d"><title id="t">${clean(title)}</title><desc id="d">${clean(about)}</desc>
-<style>text{font:13px Roboto,"Helvetica Neue",Arial,sans-serif;fill:${COLOUR.ink}}.b{font-weight:700}.still{display:none}@media (prefers-reduced-motion:reduce){.move{display:none}.still{display:inline}}</style>
+<style>text{font:13px "Barlow Semi Condensed","Helvetica Neue",Arial,sans-serif;fill:${COLOUR.ink}}.b{font-weight:700}.still{display:none}@media (prefers-reduced-motion:reduce){.move{display:none}.still{display:inline}}</style>
 <defs><g id="a" stroke-linecap="round"><path d="M${num(-9 * size)} 0H${num(-2 * size)}" stroke="${tint}" stroke-width="${num(1.5 * size)}"/><path d="M${num(2.6 * size)} 0L${num(-3.4 * size)} ${num(-2.6 * size)}V${num(2.6 * size)}z" fill="${tint}"/></g><linearGradient id="s"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".08" stop-color="#fff"/><stop offset=".9" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${WIDE}" height="${num(high)}"><rect width="${WIDE}" height="${num(high)}" fill="${fade ? 'url(#s)' : '#fff'}"/></mask><clipPath id="c"><rect width="${WIDE}" height="${num(high)}"/></clipPath>${either(defs)}</defs>
 <g clip-path="url(#c)"><g mask="url(#m)">${either(back)}</g><g mask="url(#m)"><g class="move">${arrows}</g><g class="still">${still}</g></g>${either(front)}</g>
 ${note ? text(2, high + 17, note) : ''}${side ? text(WIDE - 2, high + 17, side, ' text-anchor="end"') : ''}
 </svg>\n`;
 }
-module.exports = { COLOUR, WIDE, NOTE, num, pair, sec, clean, region, simple, bands, both, flip, HALFWAY, curtain, traveller, resting, turning, text, page };
+module.exports = { COLOUR, WIDE, NOTE, num, pair, sec, clean, region, simple, bands, both, spins, flip, HALFWAY, curtain, traveller, resting, turning, text, page };

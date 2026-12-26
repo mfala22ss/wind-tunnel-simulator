@@ -7,26 +7,24 @@
 <meta name="claude:search" content="A live wind tunnel in four tabs. Aircraft: a flapping wing and a whole aeroplane, with 552 real airliners, business jets and light aeroplanes to choose from. Road vehicles in 3D: car, lorry, race car and slipstream, with more than 6,600 real cars, buses, lorries and race cars to choose from by maker, year and type. Gases: shock waves, nozzle, shock tube, sound. Fluids: cylinder vortices, waves, heat, mixing and basic flows. The Navier-Stokes equation is worked out live at any point. Slow motion, weather, statistics, SVG and CSV downloads and teaching tools. A computational fluid dynamics (CFD) and aerodynamics simulator.">
 <meta name="description" content="A live wind tunnel: a flapping wing, real aeroplanes, cars, lorries and race cars, gases and fluids, with the equations worked out as you watch.">
 <link rel="stylesheet" href="index_files/style.css">
+<link rel="stylesheet" href="index_files/desk.css">
+<link rel="stylesheet" href="index_files/panels.css">
 </head>
 <body>
 <main>
-  <canvas id="air" role="img" aria-label="Moving air"></canvas>
-  <canvas id="solid" aria-hidden="true" hidden></canvas>
-  <canvas id="outline" aria-hidden="true"></canvas>
-
   <header>
     <p class="brand">Smoke Tunnel</p>
     <nav id="tabs" aria-label="Flows"></nav>
     <div class="actions">
-    <button type="button" class="text" id="hide" aria-expanded="false" aria-controls="hide-menu">Hide</button>
-    <button type="button" class="text" id="tools" aria-expanded="false" aria-controls="toolbox">Tools</button>
-    <button type="button" class="text" id="learn" aria-expanded="false" aria-controls="lesson">Learn more
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7v.5"/></svg></button>
+      <button type="button" class="text" id="learn" aria-expanded="false" aria-controls="lesson">Lessons</button>
+      <button type="button" class="text" id="tools" aria-expanded="false" aria-controls="toolbox">Tools</button>
+      <button type="button" class="text" id="hide" aria-expanded="false" aria-controls="hide-menu">Hide</button>
     </div>
-    <h1 id="title">A flapping wing pushes itself along</h1>
+  </header>
+  <div class="strip">
     <div class="picker" id="picker" role="group" aria-label="Which one" hidden></div>
     <div class="looks" id="looks"><button type="button" id="model" aria-expanded="false" aria-controls="garage" hidden></button><div class="picker" id="views" role="group" aria-label="Look from"></div></div>
-  </header>
+  </div>
 
   <div id="hide-menu" role="group" aria-label="What to show" hidden>
     <button type="button" id="hide-all">Hide everything</button>
@@ -35,22 +33,10 @@
     <p>Press H to hide or show everything.</p>
   </div>
 
-  <section class="controls" aria-label="Settings">
-    <div id="dials"></div>
-    <div class="switches">
-      <label class="switch" id="fine-row"><span>High Resolution</span><input type="checkbox" role="switch" id="fine"><i aria-hidden="true"></i></label>
-      <label class="switch" id="deep-row"><span>3D</span><input type="checkbox" role="switch" id="deep"><i aria-hidden="true"></i></label>
-      <label class="switch" id="thrust-row" hidden><span>Engine Thrust</span><select id="thrust"><option value="0">Off</option><option value="1">1× drag</option><option value="2">2× drag</option><option value="3">3× drag</option></select></label>
-    </div>
-  </section>
-
-  <section class="display" aria-labelledby="display-title">
-    <h2 id="display-title">Display</h2>
-    <div id="layers"></div>
-  </section>
-
-  <figure class="scale" id="scale"><figcaption id="scale-name">Vorticity</figcaption><div class="bar" id="scale-bar"></div><ol id="scale-ticks"></ol></figure>
-
+  <section class="window" aria-label="Window into the tunnel">
+  <canvas id="air" role="img" aria-label="Moving air"></canvas>
+  <canvas id="solid" aria-hidden="true" hidden></canvas>
+  <canvas id="outline" aria-hidden="true"></canvas>
   <figure class="equation" id="equation" aria-label="Navier-Stokes equation at one spot in the air" hidden>
     <ol>
       <li data-term="change"><math><mfrac><mrow><mo>∂</mo><mi>𝐮</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac></math><output>0</output><span class="beam" aria-hidden="true"><i></i></span><span>change here</span></li>
@@ -64,25 +50,40 @@
     <figcaption><span id="equation-note"></span><span id="equation-unit"></span></figcaption>
   </figure>
 
-  <div class="run">
-    <button type="button" id="reset" aria-label="Start the flow again" title="Start the flow again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5V8.5H9"/></svg></button>
-    <button type="button" id="run" aria-label="Pause" title="Pause"><span aria-hidden="true"></span></button>
-    <div class="slowly">
-      <button type="button" id="step" aria-label="Move on a little, then stop" title="Move on a little, then stop (.)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5l9 6.5-9 6.5zM19 5.5v13"/></svg></button>
-      <button type="button" id="pace"><span>Speed</span><b id="pace-now">1×</b></button>
-    </div>
-  </div>
+  <p class="notice" id="notice" role="status" hidden></p>
+  </section>
 
-  <figure class="card chart" id="side-chart">
-    <canvas id="chart" role="img" aria-label="Lift and drag over the last 800 steps"></canvas>
-    <figcaption><span class="lift" id="line-a">Lift</span><span class="drag" id="line-b">Drag</span></figcaption>
-    <p id="rhythm" hidden></p>
-  </figure>
+  <section class="desk" aria-label="Control desk">
+    <div class="brow">
+      <h1 id="title">A flapping wing pushes itself along</h1>
+      <figure class="scale" id="scale"><figcaption id="scale-name">Vorticity</figcaption><div class="bar" id="scale-bar"></div><ol id="scale-ticks"></ol></figure>
+    </div>
+    <div class="run bay" role="group" aria-label="Playing">
+      <button type="button" id="run" aria-label="Pause" title="Pause"><span aria-hidden="true"></span><b id="run-word" aria-hidden="true">Pause</b></button>
+      <button type="button" id="reset" aria-label="Start the flow again" title="Start the flow again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M19 5.5L9 12l10 6.5z"/></svg></button>
+      <button type="button" id="step" aria-label="Move on a little, then stop" title="Move on a little, then stop (.)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5L15 12 5 18.5zM19 5v14"/></svg></button>
+      <button type="button" id="pace"><b id="pace-now">1×</b></button>
+    </div>
+    <section class="controls bay" aria-label="Settings">
+      <div id="dials"></div>
+      <div class="switches">
+        <label class="switch" id="fine-row"><span>Finer mesh</span><input type="checkbox" role="switch" id="fine"><i aria-hidden="true"></i></label>
+        <label class="switch" id="deep-row"><span>3D</span><input type="checkbox" role="switch" id="deep"><i aria-hidden="true"></i></label>
+        <label class="switch" id="thrust-row" hidden><span>Engine thrust</span><select id="thrust"><option value="0">Off</option><option value="1">1× drag</option><option value="2">2× drag</option><option value="3">3× drag</option></select></label>
+      </div>
+    </section>
+    <section class="display bay" aria-label="What to draw in the air">
+      <div id="layers"></div>
+    </section>
+    <figure class="chart bay" id="side-chart">
+      <p id="rhythm" hidden></p>
+      <figcaption><span class="lift"><span id="line-a">Lift</span><b id="now-a"></b></span><span class="drag"><span id="line-b">Drag</span><b id="now-b"></b></span></figcaption>
+      <canvas id="chart" role="img" aria-label="Lift and drag over the last 800 steps"></canvas>
+    </figure>
+  </section>
   <p class="hidden" id="spoken" aria-live="polite"></p>
 
-  <p class="notice" id="notice" role="status" hidden></p>
-
-  <aside id="lesson" aria-label="Learn more" hidden>
+  <aside id="lesson" aria-label="Lessons" hidden>
     <button type="button" class="text" id="lesson-close">Close</button>
     <h2 id="lesson-title"></h2>
     <p id="lesson-intro"></p>
@@ -151,6 +152,7 @@
 <script src="index_files/view.js"></script>
 <script src="index_files/tracers.js"></script>
 <script src="index_files/chart.js"></script>
+<script src="index_files/rhythm.js"></script>
 <script src="index_files/controls.js"></script>
 <script src="index_files/hull.js"></script>
 <script src="index_files/ribbons.js"></script>

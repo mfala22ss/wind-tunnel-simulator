@@ -1,0 +1,94 @@
+/* The control desk: a brow with the name and the colour scale, then four bays of controls. */
+.desk { padding: 0 var(--edge) var(--edge); color: var(--plate); font-family: 'Barlow Desk', 'DIN Alternate', Bahnschrift, sans-serif; display: grid; grid-template: auto 188px / 172px minmax(0, 1.25fr) minmax(272px, .7fr) minmax(0, 1.15fr); gap: 0 8px; }
+.brow { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 24px; height: 50px; }
+.bay { margin: 0; background: var(--bay); border-radius: 8px; padding: 10px 12px; min-width: 0; min-height: 0; }
+h1 { margin: 0; font-weight: 500; font-size: 20px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.scale { position: relative; margin: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 14px; align-items: start; }
+.scale figcaption { font-size: 16px; font-weight: 700; line-height: 16px; white-space: nowrap; text-align: right; }
+.bar { height: 14px; border-radius: 3px; }
+.scale ol { grid-column: 2; position: relative; list-style: none; margin: 0; padding: 0; height: 18px; }
+.scale li { position: absolute; top: 5px; translate: -50%; font-size: 13px; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.scale li::before { content: ''; position: absolute; left: 50%; bottom: calc(100% + 1px); height: 4px; border-left: 1px solid var(--dim); }
+.scale li:first-child { translate: -100%; } .scale li:first-child::before { left: 100%; }
+.scale li:last-child { translate: 0; } .scale li:last-child::before { left: 0; }
+
+/* Keys: a light face over a dark lip that shortens when pressed. */
+.run { display: grid; grid-template: 1fr 52px / repeat(3, 1fr); gap: 8px; }
+.run button { border: 0; border-radius: 6px; background: var(--key); box-shadow: 0 3px 0 var(--rim); display: grid; place-items: center; min-height: 44px; min-width: 0; padding: 0; margin-bottom: 3px; transition: translate .12s, box-shadow .12s; }
+.run button:hover { background: #467468; }
+.run button:active { translate: 0 3px; box-shadow: none; }
+#run { grid-column: 1 / -1; grid-auto-flow: column; justify-content: center; gap: 12px; font-size: 23px; background: var(--plate); color: var(--ink); }
+#run:hover { background: #fff; }
+#run span { width: 18px; height: 20px; border: solid currentColor; border-width: 0 6px; }
+#run.paused { background: var(--lamp); }
+#run.paused span { border-width: 10px 0 10px 18px; border-color: transparent transparent transparent currentColor; }
+#pace { font-size: 18px; font-variant-numeric: tabular-nums; }
+#pace.slow { background: var(--lamp); color: var(--ink); }
+
+.controls { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 18px; }
+#dials { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 4px 22px; align-content: space-evenly; }
+#dials.many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dial { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: baseline; }
+.dial label { font-size: 16px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dial output { font-size: 18px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dial input { grid-area: 2 / 1 / 3 / 3; width: 100%; margin: 0; z-index: 1; }
+/* A slot with an engraved rule above it. */
+.track { grid-area: 2 / 1 / 3 / 3; align-self: center; height: 16px; margin: 0 6px; background: linear-gradient(to right, var(--lamp) var(--fill, 50%), var(--rim) var(--fill, 50%)) 0 100% / 100% 5px no-repeat, repeating-linear-gradient(to right, var(--dim) 0 1px, transparent 1px 10%) 0 0 / 100% 6px no-repeat, linear-gradient(var(--dim), var(--dim)) 100% 0 / 1px 6px no-repeat; }
+.ends { grid-column: 1 / -1; display: flex; justify-content: space-between; font-size: 13px; line-height: 1; color: var(--dim); margin: 0 2px; }
+input[type=range] { appearance: none; height: 28px; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 22px; background: none; }
+input[type=range]::-moz-range-track { height: 22px; background: none; }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 13px; height: 22px; border-radius: 3px; border: 0; background: linear-gradient(to right, transparent 5.5px, var(--ink) 5.5px 7.5px, transparent 7.5px), var(--plate); box-shadow: 0 2px 0 var(--rim); transition: scale .18s cubic-bezier(.3, 1.6, .5, 1); }
+input[type=range]::-moz-range-thumb { width: 13px; height: 22px; border-radius: 3px; border: 0; background: var(--plate); box-shadow: 0 2px 0 var(--rim); }
+input[type=range]:active::-webkit-slider-thumb { scale: 1.15; }
+input[type=range]:disabled { opacity: .4; cursor: default; }
+input[type=range]:focus-visible { outline: none; }
+input[type=range]:focus-visible::-webkit-slider-thumb { outline: 3px solid #fff; outline-offset: 2px; }
+input[type=range]:focus-visible::-moz-range-thumb { outline: 3px solid #fff; outline-offset: 2px; }
+
+.switches { display: grid; align-content: space-evenly; gap: 6px; }
+.switch { display: grid; justify-items: start; gap: 4px; cursor: pointer; position: relative; font-size: 16px; font-weight: 500; white-space: nowrap; }
+.switch.unused { visibility: hidden; }
+.switch input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.switch select { min-height: 34px; padding: 0 6px; border: 0; border-radius: 5px; background: var(--plate); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.switch i { flex: none; width: 46px; height: 24px; border-radius: 5px; background: var(--rim); position: relative; transition: background .2s; }
+.switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 3px; background: var(--plate); transition: translate .28s cubic-bezier(.3, 1.5, .5, 1); }
+.switch input:checked + i { background: var(--lamp); }
+.switch input:checked + i::after { translate: 22px; background: var(--ink); }
+#hide-parts .switch input:checked + i::after { background: var(--plate); }
+.switch input:focus-visible + i { outline: 3px solid currentColor; outline-offset: 2px; }
+
+/* What to draw: eight push keys, each with a small picture of what it adds. A key that is on stays down and lights up. */
+.display { padding: 8px; }
+#layers { height: 100%; display: grid; grid-template: repeat(4, 1fr) / 1fr 1fr; grid-auto-flow: column; gap: 5px; }
+#layers button { display: flex; align-items: center; gap: 8px; min-width: 0; border: 0; border-radius: 5px; background: var(--key); box-shadow: 0 3px 0 var(--rim); margin-bottom: 3px; padding: 0 8px; font-weight: 500; font-size: 16px; line-height: 1.1; text-align: left; white-space: nowrap; }
+#layers button:hover { background: #467468; }
+#layers [aria-pressed=true] { background: var(--lamp); color: var(--ink); font-weight: 700; translate: 0 3px; box-shadow: none; }
+#layers [aria-pressed=true]:hover { background: #ffcd72; }
+#layers svg { width: 20px; height: 20px; flex: none; }
+
+/* Lift and drag as two banks of liquid tubes, the way a manometer board shows pressures. */
+.chart { display: grid; grid-template: auto minmax(0, 1fr) / 84px minmax(0, 1fr); gap: 0 10px; }
+.chart figcaption { grid-row: 2; display: grid; grid-template-rows: 1fr 1fr; font-size: 16px; line-height: 1.15; min-width: 0; }
+.chart figcaption > span { align-self: center; display: grid; }
+.chart b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.lift b { color: var(--lamp); } .drag b { color: var(--sky); }
+#chart { grid-row: 2; width: 100%; height: 100%; display: block; min-height: 0; }
+#rhythm { grid-column: 1 / -1; margin: 0; font-size: 15px; line-height: 18px; text-wrap: balance; font-variant-numeric: tabular-nums; }
+
+@media (min-width: 761px) and (max-height: 800px) { .desk { grid-template-rows: auto 160px; } .brow { height: 44px; } .bay { padding: 7px 10px; } .display { padding: 6px; } .ends { display: none; } #dials { gap: 0 22px; } #layers { gap: 3px; } .run { grid-template-rows: 1fr 47px; gap: 5px; } }
+@media (min-width: 761px) and (max-width: 1100px) { .desk { grid-template: auto 150px 140px / 160px minmax(0, 1fr) minmax(0, 1fr); gap: 0 8px; } .bay { padding: 6px 10px; } .controls { grid-column: 2 / -1; } .display, .chart { margin-top: 8px; } .display { grid-column: 1 / 3; padding: 6px; } #layers { gap: 3px; } }
+@media (max-width: 760px) {
+  .desk > * { min-height: auto; }
+  .desk { grid-template: none / minmax(0, 1fr); grid-auto-rows: max-content; gap: 8px; height: 48dvh; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
+  .brow { grid-template-columns: minmax(0, 1fr); height: auto; gap: 0; padding-top: 6px; min-height: 40px; } h1 { display: none; } .scale { grid-template-columns: 88px minmax(0, 1fr); gap: 0 10px; } .scale figcaption { text-align: left; font-size: 15px; }
+  .bay { padding: 8px 10px; }
+  .run { grid-template: 47px / 2fr 1fr 1fr 1fr; background: none; padding: 0; } #run { grid-column: auto; font-size: 18px; gap: 9px; }
+  #run span { width: 14px; height: 16px; border-width: 0 5px; } #run.paused span { border-width: 8px 0 8px 14px; }
+  .controls { grid-template-columns: minmax(0, 1fr); gap: 2px; } #dials { grid-template-columns: minmax(0, 1fr); gap: 0 18px; min-height: 104px; align-content: start; } #dials.many { grid-template-columns: 1fr 1fr; } .ends { display: none; }
+  .dial label, .switch { font-size: 15px; } .dial output { font-size: 16px; } 
+  .switches { display: flex; justify-content: space-between; } .switch { display: flex; align-items: center; gap: 10px; min-height: 44px; } .switch select { min-height: 44px; }
+  .display { padding: 0; background: none; } #layers { grid-template: repeat(2, 47px) / repeat(4, minmax(0, 1fr)); gap: 5px; grid-auto-flow: row; } #layers button { font-size: 13px; padding: 0 4px; gap: 3px; justify-content: center; flex-direction: column; min-height: 44px; } #layers svg { width: 17px; height: 17px; }
+  .chart { height: 122px; }
+}

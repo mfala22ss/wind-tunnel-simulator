@@ -1,27 +1,31 @@
 /* Draws the air (colour, mesh, arrows) with WebGL and the bodies on a second canvas above it. */
 (function () {
-  const VORTICITY = [[-15, 0, 0, 255], [-10, 0, 136, 255], [-6, 0, 240, 255], [-2.6, 74, 74, 255], [-1, 0, 240, 255], [-0.22, 218, 218, 218, 0], [0.22, 218, 218, 218, 0], [1, 255, 246, 0], [2.4, 255, 84, 66], [5, 255, 250, 0], [10, 255, 136, 0], [15, 255, 0, 0]];
-  const TURBO = [[48, 18, 59], [70, 105, 224], [41, 187, 236], [49, 241, 153], [163, 253, 60], [237, 208, 58], [251, 128, 34], [210, 49, 5], [122, 4, 3]];
+  /* The still air behind everything, and the clear middle of the scales that fade into it. Must match --air in style.css. */
+  const AIR = (Tunnel.AIR = [228, 234, 230]), CLEAR = [...AIR, 0];
+  /* Violet turns clockwise, orange anticlockwise: two colours that also differ to colour-blind eyes, darker for faster spin. */
+  const VORTICITY = [[-15, 38, 12, 84], [-7, 84, 39, 143], [-3, 122, 82, 184], [-1, 164, 134, 210], [-0.22, ...CLEAR], [0.22, ...CLEAR], [1, 240, 170, 84], [3, 224, 122, 24], [7, 176, 80, 6], [15, 104, 40, 4]];
+  /* From low to high with no false edges: ink, blue-green, leaf, straw. */
+  const RISING = [[24, 28, 78], [28, 74, 122], [22, 118, 132], [54, 158, 120], [138, 194, 92], [240, 222, 110]];
   const SCALES = {
     vorticity: { name: 'Vorticity', low: -15, high: 15, ticks: [15, 10, 5, 0, -5, -10, -15], stops: VORTICITY },
-    pressure: { name: 'Pressure', low: -0.8, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5, -0.8], stops: TURBO.map((c, i) => [-0.8 + (1.3 * i) / 8, ...c]) },
+    pressure: { name: 'Pressure', low: -0.8, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5, -0.8], stops: [[-0.8, 12, 44, 132], [-0.45, 40, 108, 196], [-0.18, 134, 184, 224], [0, 240, 242, 238], [0.12, 246, 184, 140], [0.3, 216, 88, 62], [0.5, 140, 14, 34]] },
   };
   /* Friction inside the air, measured along the way it moves. */
-  SCALES.friction = { name: 'Viscosity', low: -1, high: 1, ticks: [1, 0.5, 0, -0.5, -1], stops: [[-1, 74, 16, 122], [-0.45, 134, 66, 198], [-0.18, 164, 112, 216], [-0.01, 218, 218, 218, 0], [0.01, 218, 218, 218, 0], [0.18, 88, 184, 114], [0.45, 24, 144, 74], [1, 0, 84, 44]] };
+  SCALES.friction = { name: 'Viscosity', low: -1, high: 1, ticks: [1, 0.5, 0, -0.5, -1], stops: [[-1, 74, 16, 122], [-0.45, 134, 66, 198], [-0.18, 164, 112, 216], [-0.01, ...CLEAR], [0.01, ...CLEAR], [0.18, 88, 184, 114], [0.45, 24, 144, 74], [1, 0, 84, 44]] };
   /* Speed of the air over the speed of the open wind. */
   SCALES.speed = { name: 'Air speed', low: 0, high: 1.6, ticks: [1.6, 1.4, 1.2, 1, 0.8, 0.6, 0.4, 0.2, 0], stops: [[0, 36, 22, 110], [0.4, 28, 56, 190], [0.75, 14, 116, 214], [0.92, 30, 160, 200], [0.985, 88, 122, 124], [1.015, 96, 122, 116], [1.07, 226, 158, 20], [1.18, 236, 96, 16], [1.36, 212, 28, 28], [1.6, 140, 0, 52]] };
   /* On the aeroplane: pressure difference between the two sides, over the pressure of the wind. */
   SCALES.load = { name: 'Pressure', low: -1, high: 2, ticks: [2, 1.5, 1, 0.5, 0, -0.5, -1], stops: [[-1, 0, 70, 204], [-0.45, 96, 158, 236], [0, 246, 246, 244], [0.6, 255, 196, 92], [1.2, 240, 96, 40], [2, 176, 0, 24]] };
   /* Gases and Fluids. `slot` says which of the three numbers kept for each point is shown: 8 swirl, 12 pressure, 16 friction. */
   const even = (list, low, high) => list.map((c, i) => [low + ((high - low) * i) / (list.length - 1), ...c]), WARM = [[24, 60, 168], [70, 130, 214], [158, 196, 226], [232, 232, 228], [244, 190, 150], [226, 104, 66], [168, 22, 32]];
-  SCALES.mach = { name: 'Mach number', slot: 8, low: 0, high: 2, ticks: [2, 1.5, 1, 0.5, 0], stops: even(TURBO, 0, 2) };
-  SCALES.press = { name: 'Pressure', slot: 12, low: 0, high: 1, ticks: [1, 0.75, 0.5, 0.25, 0], stops: even(TURBO, 0, 1) };
-  SCALES.shadow = { name: 'Shocks', slot: 16, low: 0, high: 1, ticks: [1, 0.75, 0.5, 0.25, 0], stops: [[0, 218, 218, 218], [0.08, 196, 199, 200], [0.3, 120, 130, 135], [1, 16, 24, 27]] };
+  SCALES.mach = { name: 'Mach number', slot: 8, low: 0, high: 2, ticks: [2, 1.5, 1, 0.5, 0], stops: [[0, 20, 40, 120], [0.5, 60, 130, 200], [0.9, 172, 210, 226], [1, 242, 242, 236], [1.1, 248, 208, 150], [1.5, 220, 104, 40], [2, 130, 20, 30]] };
+  SCALES.press = { name: 'Pressure', slot: 12, low: 0, high: 1, ticks: [1, 0.75, 0.5, 0.25, 0], stops: even(RISING, 0, 1) };
+  SCALES.shadow = { name: 'Shocks', slot: 16, low: 0, high: 1, ticks: [1, 0.75, 0.5, 0.25, 0], stops: [[0, ...AIR], [0.08, 200, 208, 204], [0.3, 120, 130, 135], [1, 16, 24, 27]] };
   SCALES.heat = { name: 'Warmth', slot: 16, low: -0.5, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5], stops: even(WARM, -0.5, 0.5) };
   SCALES.dye = { name: 'Dye', slot: 16, low: -1, high: 1, ticks: [1, 0.5, 0, -0.5, -1], stops: even(WARM, -1, 1) };
   SCALES.pace = { name: 'Speed', slot: 16, low: 0, high: 1, ticks: [1, 0.75, 0.5, 0.25, 0], stops: even([[226, 238, 242], [150, 204, 222], [72, 156, 200], [28, 98, 168], [16, 44, 110]], 0, 1) };
   Tunnel.SCALES = SCALES;
-  Tunnel.scaleGradient = ({ stops, low, high }) => `linear-gradient(to top, ${stops.map(([v, r, g, b]) => `rgb(${r} ${g} ${b}) ${((100 * (v - low)) / (high - low)).toFixed(1)}%`).join(', ')})`;
+  Tunnel.scaleGradient = ({ stops, low, high }) => `linear-gradient(to right, ${stops.map(([v, r, g, b]) => `rgb(${r} ${g} ${b}) ${((100 * (v - low)) / (high - low)).toFixed(1)}%`).join(', ')})`;
 
   const FIELD_VERTEX = `#version 300 es
     in vec2 pointA, pointB; in float valueA, valueB; uniform float blend; uniform vec4 view; out float value;
@@ -108,7 +112,7 @@
     release(state) { if (state.buffer) (this.spare ||= []).push(state.buffer); state.buffer = null; }
     frame() { const { scale, width, height } = this, m = this.held; return [m.x, m.y, (2 * scale) / width, (2 * scale) / height]; }
 
-    clear() { const { gl } = this; gl.viewport(0, 0, this.air.width, this.air.height); gl.clearColor(218 / 255, 218 / 255, 218 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT); }
+    clear() { const { gl } = this; gl.viewport(0, 0, this.air.width, this.air.height); gl.clearColor(...AIR.map((c) => c / 255), 1); gl.clear(gl.COLOR_BUFFER_BIT); }
     drawField(a, b, blend, { colour, mesh }) {
       const { gl, field: { p, at, set } } = this; if (!colour && !mesh) return;
       gl.useProgram(p); gl.uniform4fv(set.view, this.frame()); gl.uniform1f(set.blend, blend);

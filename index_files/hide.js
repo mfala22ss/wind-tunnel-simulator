@@ -1,7 +1,7 @@
 /* Clears the screen for a full view of the air: every part can be hidden by itself, or all of them at once. */
 (function () {
   const $ = (id) => document.getElementById(id), main = document.querySelector('main'), still = matchMedia('(prefers-reduced-motion: reduce)');
-  const PARTS = [['tabs', 'Tabs'], ['title', 'Title and choices'], ['settings', 'Settings'], ['display', 'Display'], ['scale', 'Colour bar'], ['equation', 'Equation'], ['run', 'Start and pause'], ['chart', 'Chart']];
+  const PARTS = [['tabs', 'Tabs'], ['title', 'Name and choices'], ['settings', 'Settings'], ['display', 'What to draw'], ['scale', 'Colour scale'], ['equation', 'Equation'], ['run', 'Start and pause'], ['chart', 'Tubes']];
   const off = new Set(); let bare = false;
   function show() {
     main.dataset.off = (bare ? ['all', 'buttons', ...PARTS.map(([key]) => key)] : [...off]).join(' ');

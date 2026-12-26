@@ -53,7 +53,7 @@
     if (what.values) { rhythm.clear(); steadyFrom = Math.max(steadyFrom, chart.lift.length + SETTLING); stage?.settle?.(); if (!stage || stage.receive) send({ type: 'set', values: what.values }); }
     if (!running) play(true);
   }
-  /* The line of words on the chart. Averages run over the last few seconds, because wakes swing. */
+  /* The line of words in the tubes. Averages run over the last few seconds, because wakes swing. */
   const recent = (list) => { const last = list.slice(Math.max(steadyFrom, list.length - RECENT)); return last.reduce((a, b) => a + b, 0) / last.length; }, say = (text) => { const place = $('rhythm'), sky = TOLD.includes(scene.tab) && text ? Tunnel.weather.words(Tunnel.sky) : ''; if (scene.rhythm) return; if (sky) text += `. ${sky[0].toUpperCase()}${sky.slice(1)}`; place.hidden = !text; if (text && place.textContent !== text) place.textContent = text; };
   function play(on) { running = on; controls.running(on); }
 
@@ -97,17 +97,17 @@
 
   Tunnel.pace.begin(play, () => running); $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { (stage || span)?.look(); if (!stage || stage.receive) { send({ type: 'reset' }); asked = 0; rhythm.clear(); } play(true); });
   /* Drag to look around, wheel or pinch to zoom, double-click to go back. */
-  const surface = $('outline'), fingers = new Map(), STILL = 6; let spread = 0, press = null; /* a press that moves less than this many pixels is not a drag */
+  const surface = $('outline'), fingers = new Map(), STILL = 6, place = (e) => { const r = surface.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }; let spread = 0, press = null; /* a press that moves less than this many pixels is not a drag */
   const zoomAt = (px, py, factor) => { if (scene.solid || span) { (stage || span)?.zoom(factor); return; } const [x, y] = view.toAir(px, py); view.centre = { ...view.held }; view.moved = true; view.zoom = Math.min(12, view.zoom * factor); view.resize(); const [x2, y2] = view.toAir(px, py); view.centre = { x: view.held.x + x - x2, y: view.held.y + y - y2 }; view.resize(); };
-  surface.addEventListener('pointerdown', (e) => { surface.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); surface.classList.add('dragging'); spread = 0; press = fingers.size === 1 ? [e.clientX, e.clientY] : null; });
+  surface.addEventListener('pointerdown', (e) => { surface.setPointerCapture(e.pointerId); fingers.set(e.pointerId, place(e)); surface.classList.add('dragging'); spread = 0; press = fingers.size === 1 ? place(e) : null; });
   surface.addEventListener('pointermove', (e) => {
-    const was = fingers.get(e.pointerId); if (!was) return; if (press) { if (Math.hypot(e.clientX - press[0], e.clientY - press[1]) < STILL) return; press = null; } fingers.set(e.pointerId, [e.clientX, e.clientY]);
-    if (fingers.size === 1 && (scene.solid || span)) { (stage || span)?.orbit(e.clientX - was[0], e.clientY - was[1]); return; }
-    if (fingers.size === 1) { view.centre = { x: view.held.x - (e.clientX - was[0]) / view.scale, y: view.held.y + (e.clientY - was[1]) / view.scale }; view.moved = true; return; }
+    const was = fingers.get(e.pointerId); if (!was) return; const [x, y] = place(e); if (press) { if (Math.hypot(x - press[0], y - press[1]) < STILL) return; press = null; } fingers.set(e.pointerId, place(e));
+    if (fingers.size === 1 && (scene.solid || span)) { (stage || span)?.orbit(x - was[0], y - was[1]); return; }
+    if (fingers.size === 1) { view.centre = { x: view.held.x - (x - was[0]) / view.scale, y: view.held.y + (y - was[1]) / view.scale }; view.moved = true; return; }
     const [p, q] = [...fingers.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (spread) zoomAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, d / spread); spread = d;
   });
-  for (const type of ['pointerup', 'pointercancel']) surface.addEventListener(type, (e) => { if (press && type === 'pointerup' && Tunnel.tools?.picking && !scene.solid && !span) Tunnel.tools.pick(view.toAir(e.clientX, e.clientY)); press = null; fingers.delete(e.pointerId); spread = 0; if (!fingers.size) surface.classList.remove('dragging'); });
-  surface.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  for (const type of ['pointerup', 'pointercancel']) surface.addEventListener(type, (e) => { if (press && type === 'pointerup' && Tunnel.tools?.picking && !scene.solid && !span) Tunnel.tools.pick(view.toAir(...place(e))); press = null; fingers.delete(e.pointerId); spread = 0; if (!fingers.size) surface.classList.remove('dragging'); });
+  surface.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(...place(e), Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   surface.addEventListener('dblclick', () => { if (scene.solid || span) (stage || span)?.look(); else look(); });
   addEventListener('hashchange', () => go(location.hash.slice(1)));
 
