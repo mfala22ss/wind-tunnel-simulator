@@ -1,34 +1,33 @@
 /* The vehicles and the flapping wing: sliders, shapes, lessons and words. Uses the parts scenes.js shares. */
 (function () {
-  const { SCENES, TABS, SHARED: { AIR, RIVALS, ON, COLOURS, N } } = Tunnel, { ROAD, VEHICLES } = Tunnel, whole = (v) => Tunnel.signed(Math.round(v).toLocaleString('en-AU'));
+  const { SCENES, TABS, SHARED: { AIR, RIVALS, ON, COLOURS, N } } = Tunnel, whole = (v) => Tunnel.signed(Math.round(v).toLocaleString('en-AU'));
   const SPEED = { key: 'speed', label: 'Speed (km/h)', min: 20, max: 200, step: 5, value: 100 };
-  const ground = [[-60, ROAD], [-60, ROAD - 40], [90, ROAD - 40], [90, ROAD]], cost = ({ speed }, mean) => `Average drag ${whole(mean.drag)} N for each metre of width, or ${((mean.drag * speed) / 3600).toFixed(1)} kW`;
+  const thicker = (v) => (v ? `${Math.round(10 ** v).toLocaleString('en-AU')}\u00d7` : 'Air'), THICK = { key: 'thick', label: 'Viscosity (times air)', min: 0, max: 4, step: 0.5, value: 0, says: thicker, ends: ['Air', '10,000\u00d7'] };
+  const kilowatts = (force, speed) => ((force * speed) / 3600).toFixed(1), coefficient = (force, { speed, area }) => (force / (0.5 * Tunnel.AIR_DENSITY * (speed / 3.6) ** 2 * area)).toFixed(2);
+  const cost = (v, mean) => `Average drag ${whole(mean.drag)} N, or ${kilowatts(mean.drag, v.speed)} kW. Drag coefficient ${coefficient(mean.drag, v)}`;
   const lessonsFor = [
-    [{ scene: 'car' }, 'Car', 'A low nose, a sloping back and a smooth skin. The air stays with the body almost to the tail, so little is left stirred up behind.'],
+    [{ scene: 'car' }, 'Car', 'A low nose and a sloping back. Most of the drag comes from the low pressure left behind the tail. Turn on Pressure to see it on the body.'],
     [{ scene: 'lorry' }, 'Lorry', 'A box on wheels. Air slams into the step above the cab and tears away at the square back. Fit the roof fairing and watch the drag fall.'],
-    [{ scene: 'racer' }, 'Race car', 'Its wings are upside down. They push the car onto the road so the tyres grip harder. Raise the wing angle for more push, and pay for it in drag.'],
-    [{ scene: 'convoy' }, 'Slipstream', 'The van behind sits in air the van in front has already set moving. Close the gap and its drag shrinks, or even turns into a pull. Following this closely on a real road is dangerous.'],
+    [{ scene: 'racer' }, 'Race car', 'Its wings are upside down, so they push the car onto the road and the tyres grip harder. Raise the rear wing and the push grows.'],
+    [{ scene: 'convoy' }, 'Slipstream', 'The van behind sits in air the van in front has already set moving, so it needs less push. Following this closely on a real road is dangerous.'],
   ];
-  const MORE = COLOURS + `<h3>What the numbers mean</h3><p>One unit is one metre. Forces are in newtons for each metre of the vehicle's width, in sea-level air. Drag grows with the square of speed, so the power to beat it grows with the cube: twice the speed needs eight times the power. The motion is slowed about ten times at 100 km/h.</p>
-    <h3>How far to trust it</h3><p>${N} The vehicle stands still and the air and road rush past, which is the same thing seen from the driver's seat. This is a flat slice along the centre line. Real air also escapes around the sides, so a real vehicle has much less drag than its slice, and real ones shed smaller vortices. Compare one shape with another here and do not read off fuel use. The wheels are drawn but do not touch the air. The method was checked on a square bar, where drag comes out about 10% below the measured value. The car shapes themselves are not compared with experiment.</p>`;
-  const vehicle = (key, { zoom, x, phone, ...extra }) => {
-    const it = VEHICLES[key], pick = (v) => (it.key ? v[it.key] ?? it.start : 0), high = it.height;
-    SCENES[key] = {
-      tab: 'vehicles', key, fine: true, layers: AIR, rivals: RIVALS, on: ON, vorticity: 1, pressure: 1, smokeAt: ROAD + 0.55 * high, lines: ['Lift', 'Drag'], more: MORE, lessons: lessonsFor,
-      heading: 'What air costs on the road', intro: 'Somewhere between 70 and 105 km/h, depending on the car, pushing air aside becomes its biggest cost. The shape of the back matters as much as the front.',
-      limits: { left: -9.9, right: 29.9, bottom: ROAD + 0.01, floor: ROAD + 0.0101, top: 9.9 }, room: { left: -9.9, right: 29.2, bottom: ROAD - 4.6, top: 9.7 }, home: { x, y: ROAD + 1.12 / zoom, zoom, phone: { x: phone[0], y: ROAD + 0.2 / phone[1], zoom: phone[1] } },
-      shapes: (v) => [ground, ...it.bodies(pick(v)).map((b) => b.points)], nose: (v) => [Math.min(...it.bodies(pick(v))[0].points.map((p) => p[0])) - 0.12, ROAD + 0.5 * high],
-      extras: (v) => ({ road: { level: ROAD, moved: v.road || 0 }, wheels: it.wheels(pick(v)).map((w) => ({ ...w, turned: (v.road || 0) / w.r })), glass: it.glass?.(pick(v)) }), facts: cost, ...extra,
-    };
-  };
-  vehicle('car', { name: 'Car', title: 'A car on the road', zoom: 1.1, x: 1, phone: [0.4, 1], dials: [SPEED] });
-  vehicle('lorry', { name: 'Lorry', title: 'A lorry and its roof fairing', zoom: 0.72, x: 1.4, phone: [0.4, 0.62], dials: [SPEED, { key: 'fairing', label: 'Roof Fairing', min: 0, max: 1, step: 1, value: 0, says: ['Off', 'On'] }] });
-  vehicle('racer', { name: 'Race car', title: 'A race car pressed onto the road', zoom: 1.1, x: 1, phone: [0.4, 0.95], dials: [{ ...SPEED, max: 300, value: 200 }, { key: 'tilt', label: 'Rear Wing Angle', min: 0, max: 24, step: 2, value: 12 }], facts: (v, mean) => `Pressed ${mean.lift < 0 ? 'down' : 'up'} with ${whole(Math.abs(mean.lift))} N for each metre of width` });
-  vehicle('convoy', { name: 'Slipstream', title: 'Two vans, one behind the other', zoom: 0.6, x: 3.4, phone: [1.6, 0.42], dials: [SPEED, { key: 'gap', label: 'Gap (metres)', min: 0.5, max: 8, step: 0.5, value: 1.5 }], lines: ['Front drag', 'Rear drag'], smokeAt: ROAD + 1.4, facts: (v, mean) => (mean.drag < 0 ? 'On average the rear van is pulled along' : `On average the rear van has ${whole((100 * mean.drag) / mean.lift)}% of the front van's drag`) });
+  const MORE = COLOURS + `<h3>What viscosity does here</h3><p>Air is thin, so at road speed its own friction is tiny next to pressure. The slider makes the air thicker, up to 10,000 times. The wake calms down and drag climbs. Between the grid's boxes, eddies too small to see also pass speed around, and a standard model (Smagorinsky) counts them as extra viscosity.</p>
+    <h3>What the numbers mean</h3><p>One unit is one metre, and forces are in newtons in sea-level air. Drag grows with the square of speed, so the power to beat it grows with the cube: twice the speed needs eight times the power. The motion is slowed down so the eye can follow it.</p>
+    <h3>How far to trust it</h3><p>${N} The vehicle stands still while the air and road rush past, which is the same thing seen from the driver's seat. The air is solved in three dimensions on 120,000 to 190,000 boxes, each 8 to 20 centimetres across near the body. That is coarse: a professional study uses many millions.</p>
+    <p>So expect the shape of the flow to be right and the drag of the smooth shapes to be too high. This car comes out near 0.48, clearly more than a real saloon. The race car's wings push far less than real ones. Compare one setting with another here, and do not read off fuel use. On a plain cube the same solver gives 1.03 against a measured 1.05, but one of its settings was chosen with that cube in view.</p>`;
+  const HEIGHT = { car: 1.43, lorry: 3.75, racer: 1.16, convoy: 2.4 };
+  const vehicle = (key, extra) => { SCENES[key] = {
+    tab: 'vehicles', key, solid: true, newtons: true, fine: true, layers: AIR, rivals: RIVALS, on: ON, vorticity: 0.7 / HEIGHT[key], pressure: 1, lines: ['Lift', 'Drag'], more: MORE, lessons: lessonsFor, facts: cost,
+    heading: 'What air costs on the road', intro: 'Pushing air aside takes more and more of the engine\'s work as speed rises. The shape of the back matters as much as the front. Drag to walk around, scroll to come closer.', ...extra,
+  }; };
+  vehicle('car', { name: 'Car', title: 'A car on the road', dials: [SPEED, THICK], friction: 0.06, spot: [2.9, 0, 0.95] });
+  vehicle('lorry', { name: 'Lorry', title: 'A lorry and its roof fairing', dials: [SPEED, { key: 'fairing', label: 'Roof Fairing', min: 0, max: 1, step: 1, value: 0, says: ['Off', 'On'] }, THICK], friction: 0.03, spot: [5.6, 0, 3.6] });
+  vehicle('racer', { name: 'Race car', title: 'A race car pressed onto the road', dials: [{ ...SPEED, max: 300, value: 200 }, { key: 'tilt', label: 'Rear Wing Angle', min: 0, max: 24, step: 2, value: 12 }, THICK], friction: 0.08, spot: [2.95, 0, 1.15], lines: ['Wing lift', 'Drag'], facts: (v, mean) => `The wings ${mean.lift < 0 ? 'press down' : 'lift'} with ${whole(Math.abs(mean.lift))} N. Drag costs ${kilowatts(mean.drag, v.speed)} kW` });
+  vehicle('convoy', { name: 'Slipstream', title: 'Two vans, one behind the other', dials: [SPEED, { key: 'gap', label: 'Gap (metres)', min: 0.5, max: 8, step: 0.5, value: 1.5 }, THICK], friction: 0.04, spot: [-0.4, 0, 2.3], lines: ['Front drag', 'Rear drag'], facts: (v, mean) => `On average the rear van has ${whole((100 * mean.drag) / mean.lift)}% of the front van's drag` });
 
   const fin = Tunnel.fin().points;
   SCENES.flapping = {
-    tab: 'flapping', title: 'A flapping wing pushes itself along', fine: true, layers: AIR, rivals: RIVALS, on: ON, vorticity: 0.7, pressure: 1.6, smokeAt: 0, lines: ['Lift', 'Thrust'],
+    tab: 'flapping', title: 'A flapping wing pushes itself along', fine: true, layers: AIR, rivals: RIVALS, on: ON, vorticity: 0.7, pressure: 1.6, friction: 0.2, spot: [2.4, 0.5], smokeAt: 0, lines: ['Lift', 'Thrust'],
     dials: [{ key: 'height', label: 'Beat Height', min: 0, max: 1.2, step: 0.1, value: 0.8 }, { key: 'rate', label: 'Beat Rate', min: 0.05, max: 0.25, step: 0.01, value: 0.16 }, { key: 'twist', label: 'Twist', min: 0, max: 40, step: 5, value: 20 }],
     shapes: ({ angle, rise }) => [fin.map((p) => { const [x, y] = Tunnel.turn(p, angle || 0); return [x, y + (rise || 0)]; })], nose: ({ rise }) => [-0.8, rise || 0], home: { x: 2.6, y: 0, zoom: 1.1, phone: { x: 1.4, y: -0.5, zoom: 0.95 } },
     facts: ({ height, rate }, mean) => `Strouhal number ${(2 * height * rate).toFixed(2)}. On average it is ${mean.drag > 0.02 ? 'pushed forward' : mean.drag < -0.02 ? 'held back' : 'about balanced'} (${Tunnel.format(mean.drag)})`,

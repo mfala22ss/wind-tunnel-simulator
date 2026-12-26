@@ -27,7 +27,7 @@ Tunnel.part(function (Tunnel) {
     if (z > 60) return 0; let f = 0; for (let k = 60; k > 0; k--) f = k / (1 + k / (z + f)); return Math.exp(-z) / (z + f);
   }
   Tunnel.exactAt = (name, x, y, value, s) => FLOWS[name].at(x, y, value, s);
-  Tunnel.EXACT = { FLOWS, HALF, CENTRE, THICK, LEFT, RIGHT, LOW, HIGH };
+  Tunnel.EXACT = { viscosity: (name, value) => (name === 'vortex' || name === 'vortices' ? value : THICK), FLOWS, HALF, CENTRE, THICK, LEFT, RIGHT, LOW, HIGH };
 
   Tunnel.ExactFlow = class {
     constructor(name, value, detail = 1) {

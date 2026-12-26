@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Smoke Tunnel</title>
-<meta name="claude:search" content="A live wind tunnel with six tabs: a wing with a slotted flap, vortices shed by a cylinder, vehicles on the road (car, lorry, race car, two vans in a slipstream), a flapping wing, five basic flows with exact formulas, and a light aeroplane in 3D with working ailerons, elevator and rudder. Arrows, swirl colours, pressure, streaklines and lift and drag respond at once. A computational fluid dynamics (CFD) and aerodynamics simulator.">
+<meta name="claude:search" content="A live wind tunnel with six tabs: a wing with a slotted flap, vortices shed by a cylinder, vehicles in 3D on a moving road (car, lorry, race car, two vans in a slipstream), a flapping wing, five basic flows with exact formulas, and a light aeroplane in 3D with working ailerons, elevator and rudder. The Navier-Stokes equation is worked out live, term by term, at any point you pick. Arrows, viscosity, swirl colours, pressure, streaklines and lift and drag respond at once. A computational fluid dynamics (CFD) and aerodynamics simulator.">
 <meta name="description" content="A live wind tunnel: a wing, a cylinder, cars and lorries, a flapping wing, five basic flows and a whole aeroplane.">
 <link rel="stylesheet" href="index_files/style.css">
 </head>
@@ -34,6 +34,20 @@
   </section>
 
   <figure class="scale" id="scale"><figcaption id="scale-name">Vorticity</figcaption><div class="bar" id="scale-bar"></div><ol id="scale-ticks"></ol></figure>
+
+  <button type="button" id="ring" aria-label="Where the equation is worked out. Arrow keys move it" hidden></button>
+  <figure class="equation" id="equation" aria-label="Navier-Stokes equation at the ring" hidden>
+    <ol>
+      <li data-term="change"><math><mfrac><mrow><mo>∂</mo><mi>𝐮</mi></mrow><mrow><mo>∂</mo><mi>t</mi></mrow></mfrac></math><output>0</output><span class="beam" aria-hidden="true"><i></i></span><span>change here</span></li>
+      <li class="sign" aria-hidden="true">+</li>
+      <li data-term="carried"><math><mo>(</mo><mi>𝐮</mi><mo>·</mo><mo>∇</mo><mo>)</mo><mi>𝐮</mi></math><output>0</output><span class="beam" aria-hidden="true"><i></i></span><span>carried along</span></li>
+      <li class="sign" aria-hidden="true">=</li>
+      <li data-term="pressure"><math><mrow><mo>−</mo><mfrac><mn>1</mn><mi>ρ</mi></mfrac><mo>∇</mo><mi>p</mi></mrow></math><output>0</output><span class="beam" aria-hidden="true"><i></i></span><span>pressure</span></li>
+      <li class="sign" aria-hidden="true">+</li>
+      <li data-term="friction"><math><mi>ν</mi><msup><mo>∇</mo><mn>2</mn></msup><mi>𝐮</mi></math><output>0</output><span class="beam" aria-hidden="true"><i></i></span><span>viscosity</span></li>
+    </ol>
+    <figcaption><span id="equation-note"></span><span id="equation-unit"></span></figcaption>
+  </figure>
 
   <div class="run">
     <button type="button" id="reset" aria-label="Start the flow again" title="Start the flow again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5V8.5H9"/></svg></button>
@@ -67,8 +81,16 @@
 <script src="index_files/bodies.js"></script>
 <script src="index_files/locate.js"></script>
 <script src="index_files/exact.js"></script>
+<script src="index_files/terms.js"></script>
+<script src="index_files/shape3.js"></script>
+<script src="index_files/net3.js"></script>
+<script src="index_files/pressure3.js"></script>
+<script src="index_files/air3.js"></script>
 <script src="index_files/engine.js"></script>
 <script src="index_files/movers.js"></script>
+<script src="index_files/road3.js"></script>
+<script src="index_files/road-engine.js"></script>
+<script src="index_files/equation.js"></script>
 <script src="index_files/scenes.js"></script>
 <script src="index_files/scenes-moving.js"></script>
 <script src="index_files/view.js"></script>
@@ -80,6 +102,9 @@
 <script src="index_files/plane-shape.js"></script>
 <script src="index_files/plane-view.js"></script>
 <script src="index_files/plane-app.js"></script>
+<script src="index_files/road-paint.js"></script>
+<script src="index_files/road-view.js"></script>
+<script src="index_files/road-app.js"></script>
 <script src="index_files/app.js"></script>
 </body>
 </html>

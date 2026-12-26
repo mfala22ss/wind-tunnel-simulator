@@ -2,7 +2,7 @@
    Boxes instead of triangles: each box holds the pressure at its middle and the speed through each of its faces, so air is neither made nor lost to rounding error.
    Second order in space and time. Eddies smaller than a box are modelled (Smagorinsky). Solid parts are boxes whose faces are held at the speed of the solid. */
 Tunnel.part(function (Tunnel) {
-  const PAD = 2, TOP_SPEED = 6;
+  const PAD = 2, TOP_SPEED = 6, SKIN = 0.004; /* friction coefficient of turbulent air on a smooth car-sized skin */
   /* Widths, middles and distances along one direction, with two spare boxes at each end. */
   function axis(faces) {
     const n = faces.length - 1, N = n + 2 * PAD, face = new Float64Array(N + 1), wide = new Float64Array(N), mid = new Float64Array(N), gap = new Float64Array(N);
@@ -13,26 +13,49 @@ Tunnel.part(function (Tunnel) {
   }
 
   Tunnel.Air3 = class {
-    /* options: x, y, z (lists of box faces), viscosity, eddy (0 switches the model off), upwind (share of third-order damping), dt, wind(), road (speed of the floor, or null for a floor the air slides on), closed (walls at both ends, for tests) */
+    /* options: x, y, z (lists of box faces), viscosity, eddy (0 switches the model off), upwind (share of third-order damping), dt, wind(), road (speed of the floor, or null for a floor the air slides on), closed (walls at both ends, for tests), slide (false: air sticks to the skin), edge (0.78: air is held at square edges, where it tears off; 0: rounded shapes), small (seven-digit numbers, half the memory and faster) */
     constructor(options) {
-      Object.assign(this, { viscosity: 1e-5, eddy: 0.11, upwind: 1, dt: 0.04, wind: () => 1, road: 1, closed: false }, options);
+      Object.assign(this, { viscosity: 1e-5, eddy: 0.11, upwind: 1, dt: 0.04, wind: () => 1, road: 1, closed: false, slide: true, edge: 0, small: false }, options);
       this.ax = [axis(options.x), axis(options.y), axis(options.z)]; const [X, Y, Z] = this.ax; this.size = X.N * Y.N * Z.N; this.stride = [1, X.N, X.N * Y.N]; this.time = 0; this.steps = 0;
-      const field = () => new Float64Array(this.size); this.vel = [field(), field(), field()]; this.rate = [field(), field(), field()]; this.last = [field(), field(), field()]; this.p = field(); this.nut = field(); this.right = field(); this.line = new Float64Array(X.N + 1);
-      this.solid = [[], [], []]; this.poisson = new Tunnel.BoxPressure(X, Y, Z, this.closed); this.force = [0, 0, 0];
+      const List = this.small ? Float32Array : Float64Array, field = () => new List(this.size); this.vel = [field(), field(), field()]; this.rate = [field(), field(), field()]; this.last = [field(), field(), field()]; this.p = field(); this.nut = field(); this.right = field(); this.line = new Float64Array(X.N + 1);
+      this.solid = [[], [], []]; this.poisson = new Tunnel.BoxPressure(X, Y, Z, this.closed, List); this.force = [0, 0, 0]; this.shares = Array.from({ length: 4 }, () => [0, 0, 0]);
       this.vel[0].fill(this.closed ? 0 : this.wind(0)); this.edges();
     }
     at(i, j, k) { return i + PAD + this.stride[1] * (j + PAD) + this.stride[2] * (k + PAD); }
-    /* share(d, x, y, z, hx, hy, hz): how much of the box around a face is solid, 0 to 1. speed(d, x, y, z): how fast that solid moves. */
-    setSolid(share, speed = () => 0) {
-      const { ax, stride } = this;
+    /* solid(x, y, z): distance to the skin, negative inside. speed(d, x, y, z): how fast that solid moves. near(x, y, z): false where there is nothing to look for. owner(x, y, z): which of four parts takes the push, 0 to 3.
+       Just under the skin the air is a mirror image of the air outside: it slides along at the same speed and does not move through it. Air touching the skin is held back by friction. Deep inside all is still. A plate thinner than a box has no inside, so there the air crossing it is stopped.
+       With slide false the air sticks to the skin instead, which suits slow, thick flow. */
+    setSolid(solid, speed = () => 0, near = () => true, owner = () => 0) {
+      const { ax, stride } = this, e = 1e-3, find = (axis, v, onFace) => { const list = onFace ? axis.face : axis.mid; let i = 1; while (i < axis.N - 2 && list[i + 1] <= v) i++; return [i, Math.max(0, Math.min(1, (v - list[i]) / (list[i + 1] - list[i])))]; };
       for (let d = 0; d < 3; d++) {
-        const list = [], part = [], pace = [], where = [], c = [0, 0, 0], h = [0, 0, 0];
+        const list = [], whose = [], data = [], from = [], weight = [], c = [0, 0, 0], h = [0, 0, 0];
         for (let k = 0; k < ax[2].n; k++) for (let j = 0; j < ax[1].n; j++) for (let i = 0; i < ax[0].n; i++) {
-          const n = [i + PAD, j + PAD, k + PAD]; if (n[d] === PAD) continue; for (let e = 0; e < 3; e++) { c[e] = e === d ? ax[e].face[n[e]] : ax[e].mid[n[e]]; h[e] = e === d ? ax[e].gap[n[e]] : ax[e].wide[n[e]]; }
-          const s = share(d, c[0], c[1], c[2], h[0], h[1], h[2]); if (s > 0.001) { list.push(n[0] + stride[1] * n[1] + stride[2] * n[2]); part.push(Math.min(1, s)); pace.push(speed(d, c[0], c[1], c[2])); where.push(h[0] * h[1] * h[2]); }
+          const n = [i + PAD, j + PAD, k + PAD]; if (n[d] === PAD) continue; for (let q = 0; q < 3; q++) { c[q] = q === d ? ax[q].face[n[q]] : ax[q].mid[n[q]]; h[q] = q === d ? ax[q].gap[n[q]] : ax[q].wide[n[q]]; }
+          const [x, y, z] = c; if (!near(x, y, z)) continue; const near0 = solid(x, y, z), H = Math.cbrt(h[0] * h[1] * h[2]); if (near0 > 1.5 * H) continue;
+          const slope = (r) => [solid(x + r, y, z) - solid(x - r, y, z), solid(x, y + r, z) - solid(x, y - r, z), solid(x, y, z + r) - solid(x, y, z - r)].map((v) => v / (2 * r)), g = slope(e), l = Math.hypot(...g), f = near0 / Math.max(0.25, l); if (f > (this.slide ? H : H / 2)) continue;
+          const u = g.map((v) => v / (l || 1)), through = 1.6 * H + f, thin = this.slide && l > 0.2 && solid(x - through * u[0], y - through * u[1], z - through * u[2]) > 0; if (thin && Math.abs(f) > 0.5 * H) continue;
+          const sharp = !thin && Math.hypot(...slope(H)) < this.edge * l;
+          const still = !this.slide || sharp || f < -2.2 * H, part = this.slide && !sharp && !thin ? 1 : Math.min(1, 0.5 - f / H), kind = thin ? 3 : still ? (part > 0.001 ? 0 : 2) : f < 0 ? 1 : 2, out = f < 0 && !thin ? Math.max(1.1 * H, -f) : 0, p = c.map((v, q) => v + (out && out - f) * u[q]);
+          whose.push(owner(x, y, z)); list.push(n[0] + stride[1] * n[1] + stride[2] * n[2]); data.push(kind, part, u[0], u[1], u[2], speed(0, x, y, z), speed(1, x, y, z), speed(2, x, y, z), h[0] * h[1] * h[2], 1 / H);
+          for (let q = 0; q < 3; q++) { const [[a, s], [b, t], [m, w]] = [0, 1, 2].map((r) => find(ax[r], p[r], r === q)); for (let v = 0; v < 8; v++) { from.push(a + (v & 1) + stride[1] * (b + ((v >> 1) & 1)) + stride[2] * (m + (v >> 2))); weight.push((v & 1 ? s : 1 - s) * (v & 2 ? t : 1 - t) * (v & 4 ? w : 1 - w)); } }
         }
-        this.solid[d] = { list: Int32Array.from(list), part: Float64Array.from(part), pace: Float64Array.from(pace), room: Float64Array.from(where) };
+        this.solid[d] = { list: Int32Array.from(list), whose: Uint8Array.from(whose), data: Float64Array.from(data), from: Int32Array.from(from), weight: Float64Array.from(weight), change: new Float64Array(list.length) };
       }
+    }
+    /* Holds the air at the solid and adds up the push. All three directions look at the same air before any of them changes. */
+    hold() {
+      const { solid, vel: [u, v, w], vel, dt, force, viscosity } = this, U = this.wind(this.time);
+      for (let d = 0; d < 3; d++) {
+        const { list, data, from, weight, change } = solid[d]; if (!list) continue; const q = vel[d];
+        for (let n = 0, o = 0; n < list.length; n++, o += 10) {
+          const now = q[list[n]], own = U * data[o + 5 + d]; if (data[o] === 0) { change[n] = data[o + 1] * (own - now); continue; }
+          let a = 0, b = 0, g = 0; for (let k = 0, m = 24 * n; k < 8; k++, m++) { a += weight[m] * u[from[m]]; b += weight[m + 8] * v[from[m + 8]]; g += weight[m + 16] * w[from[m + 16]]; }
+          a -= U * data[o + 5]; b -= U * data[o + 6]; g -= U * data[o + 7]; const nd = data[o + 2 + d], through = a * data[o + 2] + b * data[o + 3] + g * data[o + 4], mine = (d === 0 ? a : d === 1 ? b : g) - through * nd;
+          if (data[o] === 1) { change[n] = own + mine - now; continue; }
+          const fast = Math.sqrt(Math.max(0, a * a + b * b + g * g - through * through)), rub = dt * data[o + 9] * (2 * viscosity * data[o + 9] + 0.5 * SKIN * fast); change[n] = (-rub / (1 + rub)) * mine - (data[o] === 3 ? data[o + 1] * through * nd : 0);
+        }
+      }
+      for (let d = 0; d < 3; d++) { const { list, whose, data, change } = solid[d]; force[d] = 0; if (!list) continue; for (const share of this.shares) share[d] = 0; for (let n = 0; n < list.length; n++) { vel[d][list[n]] += change[n]; this.shares[whose[n]][d] -= (change[n] * data[10 * n + 8]) / dt; } for (const share of this.shares) force[d] += share[d]; }
     }
     /* Fills the spare boxes: wind at the front, free slip at the sides and top, the moving road below, open at the back. */
     edges() {
@@ -71,9 +94,9 @@ Tunnel.part(function (Tunnel) {
       for (let j = 0; j < Y.N; j++) for (let i = 0; i < X.N; i++) { const b = i + j * sy; nut[b + (PAD - 1) * sz] = nut[b + PAD * sz]; nut[b + (PAD + Z.n) * sz] = nut[b + (PAD + Z.n - 1) * sz]; }
     }
     /* What moves momentum d through faces that look along e: carried by the air, less what friction passes across. carry and rub switch the two parts for tests and for the equation on screen. */
-    flux(d, e, out, carry = 1, rub = 1) {
+    flux(d, e, out, carry = 1, rub = 1, only = null) {
       const { ax, stride, vel, nut, viscosity, line } = this, q = vel[d], b = vel[e], sd = stride[d], se = stride[e], same = d === e, nx = ax[0].n, low = [PAD, PAD, PAD], high = [PAD + nx, PAD + ax[1].n, PAD + ax[2].n], damp = (this.upwind / 8) * carry, half = carry / 4;
-      low[d]++; if (same) high[e]++; else { high[e]++; } if (same) low[e] = PAD + 1;
+      low[d]++; if (same) high[e]++; else { high[e]++; } if (same) low[e] = PAD + 1; if (only) for (let r = 0; r < 3; r++) { low[r] = Math.max(low[r], only[r]); high[r] = Math.min(high[r], only[r] + 3); }
       const [xg, xw] = [ax[0].perGap, ax[0].perWide], G = same ? ax[e].perWide : ax[e].perGap, D = ax[d].perGap, V = same ? ax[e].perGap : ax[e].perWide, back = same ? 1 : 0; /* the flux of a face's own speed sits in the box behind it */
       for (let k = low[2]; k < high[2]; k++) for (let j = low[1]; j < high[1]; j++) {
         const row = j * stride[1] + k * stride[2], n = e === 1 ? j : k, m = d === 1 ? j : k, ge = e ? G[n - back] : 0, gd = d ? D[m] : 0, here = e ? V[n] : 0, there = e ? V[n - 1] : 0;
@@ -87,19 +110,31 @@ Tunnel.part(function (Tunnel) {
     }
     /* Rate of change of all three speeds without pressure. */
     rates(out, carry = 1, rub = 1) { this.edges(); this.eddies(); for (let d = 0; d < 3; d++) { out[d].fill(0); for (let e = 0; e < 3; e++) this.flux(d, e, out[d], carry, rub); } }
+    /* The four terms of the equation in the middle of one box, over the step about to be taken. Take the step through this so that the change can be measured. */
+    stepWithTerms([i, j, k]) {
+      const { stride, vel, p, ax, dt } = this, n = [i + PAD, j + PAD, k + PAD], c = n[0] + n[1] * stride[1] + n[2] * stride[2], pair = (q, d) => 0.5 * (q[c] + q[c + stride[d]]), before = [0, 1, 2].map((d) => pair(vel[d], d)), out = (this.scratch ||= new Float64Array(this.size)), only = n; this.edges(); this.eddies();
+      const [carried, friction] = [[1, 0], [0, 1]].map(([carry, rub]) => [0, 1, 2].map((d) => { for (let z = 0; z < 5; z++) for (let y = 0; y < 5; y++) for (let x = 0; x < 5; x++) { const m = c + x - 1 + (y - 1) * stride[1] + (z - 1) * stride[2]; if (m >= 0 && m < out.length) out[m] = 0; } for (let e = 0; e < 3; e++) this.flux(d, e, out, carry, rub, only); return pair(out, d); })), thicker = 1 + this.nut[c] / this.viscosity;
+      this.step(); const pressure = [0, 1, 2].map((d) => -0.5 * ((p[c] - p[c - stride[d]]) * ax[d].perGap[n[d]] + (p[c + stride[d]] - p[c]) * ax[d].perGap[n[d] + 1]));
+      return { change: [0, 1, 2].map((d) => (pair(vel[d], d) - before[d]) / dt), carried: carried.map((v) => -v), pressure, friction, speed: before, thicker };
+    }
+    /* Friction everywhere, along the way the air moves, in the middle of each box. */
+    friction() {
+      const { ax: [X, Y, Z], stride: [, sy, sz], vel: [u, v, w] } = this, r = (this.rub ||= [0, 1, 2].map(() => new Float64Array(this.size))), out = new Float32Array(X.n * Y.n * Z.n); this.rates(r, 0, 1); let o = 0;
+      for (let k = PAD; k < PAD + Z.n; k++) for (let j = PAD; j < PAD + Y.n; j++) for (let i = PAD; i < PAD + X.n; i++, o++) { const c = i + j * sy + k * sz, a = u[c] + u[c + 1], b = v[c] + v[c + sy], g = w[c] + w[c + sz]; out[o] = (0.5 * (a * (r[0][c] + r[0][c + 1]) + b * (r[1][c] + r[1][c + sy]) + g * (r[2][c] + r[2][c + sz]))) / Math.sqrt(a * a + b * b + g * g + 4e-4); }
+      return out;
+    }
     step() {
-      const { ax, stride, vel, p, dt, solid, force } = this, [X, Y, Z] = ax, first = !this.steps, a = first ? 1 : 1.5, b = first ? 0 : -0.5; [this.rate, this.last] = [this.last, this.rate]; const { rate, last } = this; this.rates(rate);
+      const { ax, stride, vel, dt } = this, [X, Y, Z] = ax, first = !this.steps, a = first ? 1 : 1.5, b = first ? 0 : -0.5; [this.rate, this.last] = [this.last, this.rate]; const { rate, last } = this; this.rates(rate);
       /* The air leaves at the back at about the speed of the wind. */
       const R = PAD + X.n, leave = this.closed ? 0 : (dt * Math.max(0.2, this.wind(this.time))) / X.wide[R - 1];
       for (let d = 0; d < 3; d++) {
-        const q = vel[d], r = rate[d], l = last[d], s = stride[d], per = ax[d].perGap, low = [PAD, PAD, PAD]; low[d]++;
+        const q = vel[d], r = rate[d], l = last[d], low = [PAD, PAD, PAD]; low[d]++;
         for (let k = low[2]; k < PAD + Z.n; k++) for (let j = low[1]; j < PAD + Y.n; j++) {
           const row = j * stride[1] + k * stride[2]; if (!d && !this.closed) q[row + R] += leave * (q[row + R - 1] - q[row + R]);
-          const g = d ? dt * per[d === 1 ? j : k] : 0; for (let i = low[0], c = row + i; i < R; i++, c++) q[c] += dt * (a * r[c] + b * l[c]) - (d ? g : dt * per[i]) * (p[c] - p[c - s]);
+          for (let i = low[0], c = row + i; i < R; i++, c++) q[c] += dt * (a * r[c] + b * l[c]);
         }
-        const { list, part, pace, room } = solid[d]; let push = 0; if (list) for (let n = 0; n < list.length; n++) { const c = list[n], stop = part[n] * (pace[n] * this.wind(this.time) - q[c]); q[c] += stop; push -= stop * room[n]; } force[d] = push / dt;
       }
-      this.time += dt; this.steps++; this.project();
+      this.hold(); this.time += dt; this.steps++; this.project();
     }
     /* The pressure that leaves every box with as much air going out as coming in. */
     project() {
@@ -108,7 +143,7 @@ Tunnel.part(function (Tunnel) {
       this.poisson.solve(right);
       const R = PAD + X.n; for (let k = PAD; k < PAD + Z.n; k++) for (let j = PAD; j < PAD + Y.n; j++) {
         const row = j * sy + k * sz, gy = dt * Y.perGap[j], gz = dt * Z.perGap[k];
-        for (let i = PAD, c = row + i; i < R; i++, c++) { const f = right[c]; if (i > PAD) u[c] -= dt * X.perGap[i] * (f - right[c - 1]); if (j > PAD) v[c] -= gy * (f - right[c - sy]); if (k > PAD) w[c] -= gz * (f - right[c - sz]); p[c] += f; }
+        for (let i = PAD, c = row + i; i < R; i++, c++) { const f = right[c]; if (i > PAD) u[c] -= dt * X.perGap[i] * (f - right[c - 1]); if (j > PAD) v[c] -= gy * (f - right[c - sy]); if (k > PAD) w[c] -= gz * (f - right[c - sz]); p[c] = f; }
         if (!closed) u[row + R] += 2 * dt * X.perWide[R - 1] * right[row + R - 1];
       }
       this.edges();

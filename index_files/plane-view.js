@@ -55,7 +55,7 @@
       const right = [ca, sa, 0], back = [sa * cb, -ca * cb, sb], up = [-sa * sb, ca * sb, cb], turn = ([x, y, z]) => [x * ct - z * st, y, x * st + z * ct]; /* level to aeroplane axes */
       const rows = [right, up, back].map(turn), mid = target, view = new Float32Array(16); rows.forEach((r, i) => { for (let c = 0; c < 3; c++) view[4 * c + i] = r[c]; view[12 + i] = -(r[0] * mid[0] + r[1] * mid[1] + r[2] * mid[2]) - (i === 2 ? far : 0); }); view[15] = 1;
       const lens = 1 / Math.tan(0.28), near = 0.5, end = 200, aspect = w / h, project = new Float32Array(16); project[0] = lens / aspect; project[5] = lens; project[10] = (end + near) / (near - end); project[11] = -1; project[14] = (2 * end * near) / (near - end);
-      this.camera = times(project, view); this.light = turn([-0.45 * ca + 0.35 * sa, -0.45 * sa - 0.35 * ca, 0.8]).map((v) => v / Math.hypot(0.45, 0.35, 0.8)); this.count = 0;
+      this.camera = times(project, view); this.gaze = { rows, mid, far, lens }; this.light = turn([-0.45 * ca + 0.35 * sa, -0.45 * sa - 0.35 * ca, 0.8]).map((v) => v / Math.hypot(0.45, 0.35, 0.8)); this.count = 0;
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(218 / 255, 218 / 255, 218 / 255, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     }
     /* First the shape, then again slightly swollen and inside out in black, which leaves an ink outline. */
@@ -64,6 +64,10 @@
       for (const edge of [0, 1.1 * this.ratio]) { gl.uniform1f(set.edge, edge); gl.cullFace(edge ? gl.FRONT : gl.BACK); for (const { buffer, count } of Object.values(this.parts)) { gl.bindBuffer(gl.ARRAY_BUFFER, buffer); for (const [name, size, offset] of [['place', 3, 0], ['facing', 3, 12], ['load', 1, 24], ['kind', 1, 28]]) { gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, 32, offset); gl.vertexAttribDivisor(at[name], 0); } gl.drawArrays(gl.TRIANGLES, 0, count); } }
       for (const i of Object.values(at)) gl.disableVertexAttribArray(i); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND);
     }
+    /* Where a point lands on the screen, in CSS pixels, or null behind the eye. */
+    project([x, y, z]) { const m = this.camera, w = m[3] * x + m[7] * y + m[11] * z + m[15]; if (w < 0.1) return null; const { clientWidth: W, clientHeight: H } = this.canvas; return [((m[0] * x + m[4] * y + m[8] * z + m[12]) / w / 2 + 0.5) * W, (0.5 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w / 2) * H]; }
+    /* The point under a place on the screen, on the upright plane through what the eye looks at. */
+    under(px, py) { const { clientWidth: W, clientHeight: H } = this.canvas, { rows: [right, up], mid, far, lens } = this.gaze, a = (((2 * px) / W - 1) * far * W) / H / lens, b = ((1 - (2 * py) / H) * far) / lens; return mid.map((v, i) => v + a * right[i] + b * up[i]); }
     add(ax, ay, az, bx, by, bz, r, g, b, a) { if (this.count >= MOST) return; const o = FLOATS * this.count++, l = this.list; l[o] = ax; l[o + 1] = ay; l[o + 2] = az; l[o + 3] = bx; l[o + 4] = by; l[o + 5] = bz; l[o + 6] = r; l[o + 7] = g; l[o + 8] = b; l[o + 9] = a; }
     /* Draws everything added since the last call. */
     drawStreaks(wide, dart) {

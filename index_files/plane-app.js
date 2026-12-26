@@ -5,13 +5,15 @@
   const WIDE = 300, WIDE_POINTS = 104, WIDE_DT = 0.4, WIDEST = 27, FINER = 1.4, CHART_RATE = 36, STEADY = 0.1; /* long lines that fill the view, the farthest the eye goes, panels at high resolution, chart points per second, share of a full turn still called steady */
   const PACE = 2.2; /* metres of air per second on screen: the wind is slowed about 23 times so the eye can follow it */
   const VIEWS = { Angle: [-0.62, 0.36, 17], Side: [0, 0.03, 18], Front: [-Math.PI / 2 + 0.001, 0.05, 23], Top: [0, 1.5, 25] }, G = 9.81;
+  const AIR = 1.48e-5; /* friction of air, m2/s */
   const TEAL = [0, 0.4, 0.41], RED = [0.78, 0.05, 0.05], BLUE = [0, 0.25, 0.8];
   /* The body only pushes the drawn air aside: sources along its length, as strong as its section grows (slender body rule). It adds no lift. */
   const SOURCES = Array.from({ length: 42 }, (_, i) => { const at = -2.35 + ((i + 0.5) * 8.35) / 42, area = (x) => { const b = Plane.bodyAt(x); return b ? Math.PI * b[1] * b[3] : 0; }, h = 8.35 / 84; return [at, (area(at + h) - area(at - h)) / (4 * Math.PI), Plane.bodyAt(at)[2]]; });
   const pushed = (v, p) => { for (const [x, s, z] of SOURCES) { const dx = p[0] - x, dz = p[2] - z, q = dx * dx + p[1] * p[1] + dz * dz + 0.02, k = s / (q * Math.sqrt(q)); v[0] += k * dx; v[1] += k * p[1]; v[2] += k * dz; } return v; };
 
   Tunnel.PlaneApp = class {
-    constructor(canvas, controls, chart) {
+    constructor(canvas, controls, chart, equation) {
+      this.equation = equation; this.spot = [0.9, 2.6, 1.35];
       this.controls = controls; this.chart = chart; this.owed = 0; this.facing = 'Angle'; this.view = new Tunnel.PlaneView(canvas); this.view.shape('body', Plane.bodyShape()); this.refine(false); this.travelled = 0; this.solves = 0;
       const seeds = Array.from({ length: LINES }, (_, i) => { const a = (i + 0.5) / LINES, b = (i * 0.618034) % 1; return i % 3 ? [START, -6.6 + 13.2 * a, 0.75 + 1.5 * (b - 0.5) ** 3 * 8] : [START, -6.6 + 13.2 * a, -1.6 + 4.6 * b]; }), line = (seed, points, swirl, dt = swirl ? 0.16 : DT) => ({ seed, points, swirl, goal: new Float32Array(3 * points), now: null, phase: Math.random(), dt });
       this.lines = seeds.map((s) => line(s, POINTS, 0)); for (const side of [-1, 1]) for (let i = 0; i < SWIRLS; i++) { const t = i * 2.399963, r = 0.05 + 0.45 * Math.sqrt((i + 0.5) / SWIRLS); this.lines.push(line([1.5, side * 5.45 + r * Math.cos(t), 0.93 + r * Math.sin(t)], SWIRL_POINTS, side)); }
@@ -28,7 +30,16 @@
     look(name = 'Angle') { const [around, above, off] = VIEWS[name]; this.controls.viewing((this.facing = name)); this.going = { around, above, off }; this.zoomed = 1; if (matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(this.eye, this.going); this.going = null; } }
     orbit(dx, dy) { this.controls.viewing((this.facing = null)); this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(-1.5, Math.min(1.5, this.eye.above + dy * 0.006)); }
     zoom(factor) { this.zoomed = Math.min(6, this.zoomed * factor); }
-    solve() { this.forces = this.lattice.solve(this.at); this.solves++; this.view.shape('wings', Plane.wingShape(this.lattice, this.at)); this.left = [...this.order]; this.show(); }
+    solve() { this.forces = this.lattice.solve(this.at); this.solves++; this.view.shape('wings', Plane.wingShape(this.lattice, this.at)); this.left = [...this.order]; this.show(); this.learn(); }
+    probe(point) { this.spot = point; this.learn(); }
+    boxAt(px, py) { return this.view.under(px, py); }
+    get place() { return this.view.gaze ? this.view.project(this.spot) : null; }
+    /* The terms of the equation, each worked out separately from the speeds around the ring. The flow is steady, so nothing changes at a fixed spot; pressure comes from Bernoulli's law. */
+    learn() {
+      const { spot, lattice } = this, H = 0.02, at = (p) => pushed(lattice.air(p, 0.14), p), v = at(spot), carried = [0, 0, 0], pressure = [0, 0, 0], friction = [0, 0, 0], nu = AIR / Plane.SPEED, half = (q) => (q[0] ** 2 + q[1] ** 2 + q[2] ** 2) / 2;
+      for (let d = 0; d < 3; d++) { const a = at(spot.map((q, i) => q + (i === d ? H : 0))), b = at(spot.map((q, i) => q - (i === d ? H : 0))); pressure[d] = (half(a) - half(b)) / (2 * H); for (let i = 0; i < 3; i++) { carried[i] += (v[d] * (a[i] - b[i])) / (2 * H); friction[i] += (nu * (a[i] - 2 * v[i] + b[i])) / (H * H); } }
+      this.equation.take(Tunnel.balance({ change: [0, 0, 0], carried, pressure, friction, speed: v }), 1, Plane.SPEED ** 2);
+    }
     /* Retraces lines until the time is up; the rest wait for the next frame. */
     trace(budget) {
       const end = performance.now() + budget, { lattice } = this, speed = (p) => pushed(lattice.air(p, 0.14), p);

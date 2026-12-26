@@ -22,15 +22,15 @@
     /* Lays out the page for a scene. Slider positions and layers are remembered when the person comes back. */
     use(name) {
       const scene = (this.scene = Tunnel.SCENES[name]); (this.last ||= {})[scene.tab] = name;
-      if (!this.kept.has(name)) this.kept.set(name, { values: Object.fromEntries(scene.dials.map((d) => [d.key, d.value])), layers: Object.fromEntries(scene.layers.map(([key]) => [key, !!scene.on[key]])) });
+      if (!this.kept.has(name)) this.kept.set(name, { values: Object.fromEntries(scene.dials.map((d) => [d.key, d.value])), layers: Object.fromEntries(scene.layers.map(([key]) => [key, !!scene.on[key] && !(key === 'equation' && innerWidth <= 760)])) });
       Object.assign(this, this.kept.get(name)); this.now = {};
       for (const a of $('tabs').children) if (a.dataset.key === scene.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       const family = scene.views ? scene.views.map((v) => [v, v]) : scene.key ? Object.values(Tunnel.SCENES).filter((s) => s.tab === scene.tab).map((s) => [s.key, s.name]) : [];
       $('picker').hidden = !family.length; $('picker').setAttribute('aria-label', scene.views ? 'Look from' : 'Which one'); document.querySelector('main').classList.toggle('sorted', family.length > 0);
       $('picker').innerHTML = family.map(([key, label]) => `<button type="button" data-key="${key}" aria-pressed="${key === scene.key}">${label}</button>`).join(''); $('title').textContent = scene.title;
       $('dials').className = scene.dials.length > 2 ? 'many' : '';
-      $('dials').innerHTML = scene.dials.map(({ key, label, min, max, step, ticked, says }) => `<div class="dial"><label for="${key}">${label}</label><output id="${key}-now" for="${key}"></output><i class="track${ticked ? ' ticked' : ''}" aria-hidden="true"></i>
-        <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${this.values[key]}"><span class="ends" aria-hidden="true"><span>${says ? says[0] : Tunnel.signed(min) + ' Min'}</span><span>${says ? says[1] : max + ' Max'}</span></span></div>`).join('');
+      $('dials').innerHTML = scene.dials.map(({ key, label, min, max, step, ticked, says, ends = says }) => `<div class="dial"><label for="${key}">${label}</label><output id="${key}-now" for="${key}"></output><i class="track${ticked ? ' ticked' : ''}" aria-hidden="true"></i>
+        <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${this.values[key]}"><span class="ends" aria-hidden="true"><span>${ends ? ends[0] : Tunnel.signed(min) + ' Min'}</span><span>${ends ? ends[1] : max + ' Max'}</span></span></div>`).join('');
       for (const { key } of scene.dials) this.paint(key);
       $('layers').innerHTML = scene.layers.map(([key, label, tip]) => `<button type="button" data-key="${key}" data-layer="${key}" aria-pressed="${this.layers[key]}" title="${tip}">${EYE}<span>${label}</span></button>`).join('');
       $('line-a').textContent = scene.lines[0]; $('line-b').textContent = scene.lines[1]; $('chart').setAttribute('aria-label', `${scene.lines.join(' and ')} over the last 800 steps`); $('rhythm').hidden = true;
@@ -44,18 +44,19 @@
     paint(key, now) {
       const input = $(key), want = +input.value; input.parentElement.style.setProperty('--fill', `${(100 * (want - input.min)) / (input.max - input.min)}%`);
       if (now !== undefined) this.now[key] = now;
-      const at = this.now[key], moving = at !== undefined && Math.abs(at - want) > (input.max - input.min) / 1800, says = this.scene.dials.find((d) => d.key === key)?.says, text = says ? says[want] : Tunnel.signed(want) + (moving ? ` (${Tunnel.signed(+at.toPrecision(3))})` : '');
+      const at = this.now[key], moving = at !== undefined && Math.abs(at - want) > (input.max - input.min) / 1800, says = this.scene.dials.find((d) => d.key === key)?.says, text = typeof says === 'function' ? says(want) : says ? says[want] : Tunnel.signed(want) + (moving ? ` (${Tunnel.signed(+at.toPrecision(3))})` : '');
       if ($(key + '-now').textContent !== text) $(key + '-now').textContent = text;
     }
     toggle(key) {
-      const rival = this.scene.rivals[key]; this.layers[key] = !this.layers[key]; if (this.layers[key] && rival) this.layers[rival] = false;
+      this.layers[key] = !this.layers[key]; if (this.layers[key]) for (const rival of this.scene.rivals[key] || []) this.layers[rival] = false;
       for (const button of $('layers').children) button.setAttribute('aria-pressed', this.layers[button.dataset.layer]);
       const icon = $('layers').querySelector(`[data-layer=${key}] svg`); if (!still.matches && window.Motion) Motion.animate(icon, { scale: [0.7, 1] }, { type: 'spring', stiffness: 520, damping: 14 });
       this.scale(); this.tell({ layers: this.layers });
     }
-    get colour() { return this.scene.solid ? (this.layers.pressure ? 'load' : null) : this.layers.pressure ? 'pressure' : this.layers.vorticity ? 'vorticity' : null; }
+    get colour() { const { layers, scene } = this; return layers.viscosity ? 'friction' : layers.pressure ? (scene.frictionless ? 'load' : 'pressure') : layers.vorticity && !scene.frictionless ? 'vorticity' : null; }
     scale() {
-      const scale = Tunnel.SCALES[this.colour], by = this.scene[this.colour] || 1; document.querySelector('main').classList.toggle('busy', !this.scene.solid && !!(this.layers.pressure || (this.scene.full && this.layers.vorticity))); $('scale').hidden = !scale; if (!scale) return;
+      document.querySelector('main').classList.toggle('sums', !!this.layers.equation); /* on phones the equation takes the chart's place */
+      const scale = Tunnel.SCALES[this.colour], by = this.scene[this.colour] || 1; document.querySelector('main').classList.toggle('busy', !this.scene.solid && !!(this.layers.pressure || (this.scene.full && (this.layers.vorticity || this.layers.viscosity)))); $('scale').hidden = !scale; if (!scale) return;
       $('scale-name').textContent = scale.name; $('scale-bar').style.background = Tunnel.scaleGradient(scale);
       $('scale-ticks').innerHTML = scale.ticks.map((v) => `<li style="bottom:${(100 * (v - scale.low)) / (scale.high - scale.low)}%">${Tunnel.signed(+(v * by).toPrecision(2))}</li>`).join('');
     }

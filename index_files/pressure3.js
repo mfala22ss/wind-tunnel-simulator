@@ -18,16 +18,16 @@ Tunnel.part(function (Tunnel) {
     return { n, stiff: A.map((r, i) => Math.max(0, r[i])), vector: V };
   }
   Tunnel.BoxPressure = class {
-    constructor(X, Y, Z, closed) {
+    constructor(X, Y, Z, closed, List = Float64Array) {
       Object.assign(this, { X, Y, Z, closed }); const { n: nx } = X, ny = Y.n, nz = Z.n, half = ny / 2; if (ny % 2) throw new Error('The grid needs an even number of boxes across');
       for (let j = 0; j < half; j++) if (Math.abs(Y.wide[PAD + j] - Y.wide[PAD + ny - 1 - j]) > 1e-9) throw new Error('The grid must be the same on the left and the right');
       /* Left and right mirror each other, so waves are either even or odd, which halves the work. */
       this.even = waves(Y.wide, Y.gap, half, PAD, 'wall'); this.odd = waves(Y.wide, Y.gap, half, PAD, 'odd'); this.up = waves(Z.wide, Z.gap, nz, PAD);
       this.rootY = Float64Array.from({ length: half }, (_, j) => Math.sqrt(Y.wide[PAD + j])); this.rootZ = Float64Array.from({ length: nz }, (_, k) => Math.sqrt(Z.wide[PAD + k]));
-      this.a = new Float64Array(nx * ny * nz); this.b = new Float64Array(nx * ny * nz); this.flat = (m) => { const f = new Float64Array(m.n * m.n), g = new Float64Array(m.n * m.n); for (let i = 0; i < m.n; i++) for (let j = 0; j < m.n; j++) { f[i * m.n + j] = m.vector[j][i]; g[i * m.n + j] = m.vector[i][j]; } return { to: f, from: g }; };
+      this.a = new List(nx * ny * nz); this.b = new List(nx * ny * nz); this.flat = (m) => { const f = new Float64Array(m.n * m.n), g = new Float64Array(m.n * m.n); for (let i = 0; i < m.n; i++) for (let j = 0; j < m.n; j++) { f[i * m.n + j] = m.vector[j][i]; g[i * m.n + j] = m.vector[i][j]; } return { to: f, from: g }; };
       this.E = this.flat(this.even); this.O = this.flat(this.odd); this.U = this.flat(this.up);
       /* The chains along the wind, eliminated once and for all. */
-      this.below = new Float64Array(nx); this.over = new Float64Array(nx * ny * nz); this.pivot = new Float64Array(nx * ny * nz); let pinned = !closed;
+      this.below = new Float64Array(nx); this.over = new List(nx * ny * nz); this.pivot = new List(nx * ny * nz); let pinned = !closed;
       for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) {
         const stiff = this.up.stiff[k] + (j < half ? this.even.stiff[j] : this.odd.stiff[j - half]), o = nx * (j + ny * k); let before = 0;
         for (let i = 0; i < nx; i++) {

@@ -6,6 +6,8 @@
     vorticity: { name: 'Vorticity', low: -15, high: 15, ticks: [15, 10, 5, 0, -5, -10, -15], stops: VORTICITY },
     pressure: { name: 'Pressure', low: -0.8, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5, -0.8], stops: TURBO.map((c, i) => [-0.8 + (1.3 * i) / 8, ...c]) },
   };
+  /* Friction inside the air, measured along the way it moves. */
+  SCALES.friction = { name: 'Viscosity', low: -1, high: 1, ticks: [1, 0.5, 0, -0.5, -1], stops: [[-1, 74, 16, 122], [-0.35, 140, 72, 204], [-0.09, 170, 120, 220], [-0.02, 218, 218, 218, 0], [0.02, 218, 218, 218, 0], [0.09, 96, 190, 120], [0.35, 26, 150, 78], [1, 0, 84, 44]] };
   /* On the aeroplane: pressure difference between the two sides, over the pressure of the wind. */
   SCALES.load = { name: 'Pressure', low: -1, high: 2, ticks: [2, 1.5, 1, 0.5, 0, -0.5, -1], stops: [[-1, 0, 70, 204], [-0.45, 96, 158, 236], [0, 246, 246, 244], [0.6, 255, 196, 92], [1.2, 240, 96, 40], [2, 176, 0, 24]] };
   Tunnel.SCALES = SCALES;
@@ -61,7 +63,7 @@
         const v = low + ((high - low) * i) / (N - 1); let k = 1; while (k < stops.length - 1 && stops[k][0] < v) k++;
         const a = stops[k - 1], b = stops[k], f = (v - a[0]) / (b[0] - a[0]); for (let c = 0; c < 4; c++) data[4 * i + c] = Math.round((a[c + 1] ?? 255) * (1 - f) + (b[c + 1] ?? 255) * f);
         /* let the pale end borrow the hue of its neighbour, so faint swirl fades instead of greying */
-        if (data[4 * i + 3] < 255) { const hue = v < 0 ? stops[4] : stops[7]; for (let c = 0; c < 3; c++) data[4 * i + c] = hue[c + 1]; }
+        if (data[4 * i + 3] < 255) { const hue = v < 0 ? stops.findLast((q) => q[0] < 0 && q.length < 5) : stops.find((q) => q[0] > 0 && q.length < 5); for (let c = 0; c < 3; c++) data[4 * i + c] = hue[c + 1]; }
       }
       gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, N, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
@@ -88,10 +90,10 @@
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.lines); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Int32Array.from(lines), gl.STATIC_DRAW);
       this.counts = { indices: triangles.length, lines: lines.length };
     }
-    /* Each state keeps its own small buffer: x, y, swirl, pressure per node. */
+    /* Each state keeps its own small buffer: x, y, swirl, pressure, friction per node. */
     upload(state) {
-      const { gl } = this, n = state.x.length, data = new Float32Array(4 * n);
-      for (let i = 0; i < n; i++) { data[4 * i] = state.x[i]; data[4 * i + 1] = state.y[i]; data[4 * i + 2] = state.swirl[i]; data[4 * i + 3] = state.p[i]; }
+      const { gl } = this, n = state.x.length, data = new Float32Array(5 * n), f = state.f;
+      for (let i = 0; i < n; i++) { data[5 * i] = state.x[i]; data[5 * i + 1] = state.y[i]; data[5 * i + 2] = state.swirl[i]; data[5 * i + 3] = state.p[i]; data[5 * i + 4] = f ? f[i] : 0; }
       state.buffer = this.spare?.pop() || gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, state.buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
     }
     release(state) { if (state.buffer) (this.spare ||= []).push(state.buffer); state.buffer = null; }
@@ -101,8 +103,8 @@
     drawField(a, b, blend, { colour, mesh }) {
       const { gl, field: { p, at, set } } = this; if (!colour && !mesh) return;
       gl.useProgram(p); gl.uniform4fv(set.view, this.frame()); gl.uniform1f(set.blend, blend);
-      const read = (name, buffer, size, offset) => { if (at[name] === undefined || at[name] < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, 16, offset); gl.vertexAttribDivisor(at[name], 0); };
-      const offset = colour === 'pressure' ? 12 : 8;
+      const read = (name, buffer, size, offset) => { if (at[name] === undefined || at[name] < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, 20, offset); gl.vertexAttribDivisor(at[name], 0); };
+      const offset = { vorticity: 8, pressure: 12, friction: 16 }[colour] ?? 8;
       read('pointA', a.buffer, 2, 0); read('pointB', b.buffer, 2, 0); read('valueA', a.buffer, 1, offset); read('valueB', b.buffer, 1, offset);
       if (colour) { gl.uniform4f(set.flat_, 0, 0, 0, 0); gl.uniform2f(set.range, SCALES[colour].low * this.strength[colour], SCALES[colour].high * this.strength[colour]); gl.bindTexture(gl.TEXTURE_2D, this.textures[colour]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.indices); gl.drawElements(gl.TRIANGLES, this.counts.indices, gl.UNSIGNED_INT, 0); }
       if (mesh) { gl.uniform4f(set.flat_, 0.05, 0.12, 0.14, 0.42); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.lines); gl.drawElements(gl.LINES, this.counts.lines, gl.UNSIGNED_INT, 0); }

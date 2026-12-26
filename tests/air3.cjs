@@ -6,14 +6,14 @@ const uneven = (L, n) => even(0, 1, n).map((t) => L * (t - (0.25 * Math.sin(4 * 
 
 if (part === 'exact') {
   /* Taylor-Green vortices in a closed box, one test for each pair of directions: they keep their shape and fade as exp(-2 nu t). */
-  const nu = 0.05, END = 1; for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) for (const lay of [even.bind(null, 0), (L, n) => uneven(L, n)]) {
+  const nu = 0.05, END = 1; for (const small of [false, true]) for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) for (const lay of [even.bind(null, 0), (L, n) => uneven(L, n)]) {
     const errors = [16, 32].map((n) => {
-      const list = [0, 1, 2].map((d) => (d === a || d === b ? (lay.length === 2 && lay.name !== 'bound even' ? lay(Math.PI, n) : even(0, Math.PI, n)) : even(0, 1, 4))), dt = 0.4 / n, air = new Tunnel.Air3({ x: list[0], y: list[1], z: list[2], viscosity: nu, eddy: 0, upwind: 1, dt, road: null, closed: true });
+      const list = [0, 1, 2].map((d) => (d === a || d === b ? (lay.length === 2 && lay.name !== 'bound even' ? lay(Math.PI, n) : even(0, Math.PI, n)) : even(0, 1, 4))), dt = 0.4 / n, air = new Tunnel.Air3({ x: list[0], y: list[1], z: list[2], viscosity: nu, eddy: 0, upwind: 1, dt, road: null, closed: true, small });
       const each = (f) => { for (let d = 0; d < 3; d++) for (let k = 0; k < air.ax[2].n; k++) for (let j = 0; j < air.ax[1].n; j++) for (let i = 0; i < air.ax[0].n; i++) { const m = [i + 2, j + 2, k + 2], at = m.map((v, e) => (e === d ? air.ax[e].face[v] : air.ax[e].mid[v])); f(d, air.at(i, j, k), at); } }, exact = (d, at, t) => (d === a ? Math.sin(at[a]) * Math.cos(at[b]) : d === b ? -Math.cos(at[a]) * Math.sin(at[b]) : 0) * Math.exp(-2 * nu * t);
       each((d, c, at) => { air.vel[d][c] = exact(d, at, 0); }); air.project(); air.p.fill(0); const steps = Math.round(END / dt); for (let s = 0; s < steps; s++) air.step();
       let sum = 0, count = 0; each((d, c, at) => { sum += (air.vel[d][c] - exact(d, at, air.time)) ** 2; count++; }); air.lost = air.leak(); return { error: Math.sqrt(sum / count), leak: air.lost };
     });
-    const order = Math.log2(errors[0].error / errors[1].error); check(`fading vortices in directions ${a}${b}, ${lay.name === 'bound even' ? 'even' : 'uneven'} boxes`, (order > 1.8 || errors[1].error < 2e-5) && errors[1].error < 5e-4 && errors[1].leak < 1e-10, `error ${errors.map((e) => e.error.toExponential(2)).join(' then ')}, order ${order.toFixed(2)}, air lost ${errors[1].leak.toExponential(1)}`);
+    const order = Math.log2(errors[0].error / errors[1].error); check(`fading vortices in directions ${a}${b}, ${lay.name === 'bound even' ? 'even' : 'uneven'} boxes, ${small ? 7 : 16} digits`, (order > 1.8 || errors[1].error < 2e-5) && errors[1].error < 5e-4 && errors[1].leak < (small ? 1e-4 : 1e-10), `error ${errors.map((e) => e.error.toExponential(2)).join(' then ')}, order ${order.toFixed(2)}, air lost ${errors[1].leak.toExponential(1)}`);
   }
 }
 if (part === 'exact') {
@@ -36,9 +36,8 @@ if (part === 'exact') {
 if (part === 'ball' || part === 'block') {
   const fine = +extra || 14, ball = part === 'ball', near = 1 / fine, grow = (from, to) => { const out = []; let x = from, h = near; while (x < to) { h *= 1.09; x += h; out.push(x); } return out; };
   const core = (a, b) => even(a, b, Math.round((b - a) * fine)), x = [...grow(1.1, 5).map((v) => -v).reverse(), ...core(-1.1, 2), ...grow(2, 11)], side = grow(1, 5), y = [...side.map((v) => -v).reverse(), ...core(-1, 1), ...side];
-  const air = new Tunnel.Air3({ x, y, z: y, viscosity: ball ? 0.01 : 1e-5, dt: 0.35 / fine, road: null, eddy: ball ? 0 : +(process.env.EDDY ?? 0.11), upwind: +(process.env.UP ?? 1), wind: (t) => 1 - Math.exp(-3 * t) }); const S = 4;
-  const inside = ball ? (x, y, z) => x * x + y * y + z * z < 0.25 : (x, y, z) => Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 0.5;
-  air.setSolid((d, x, y, z, a, b, c) => { let n = 0; for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) for (let k = 0; k < S; k++) if (inside(x + a * ((i + 0.5) / S - 0.5), y + b * ((j + 0.5) / S - 0.5), z + c * ((k + 0.5) / S - 0.5))) n++; return n / S ** 3; });
+  const air = new Tunnel.Air3({ x, y, z: y, viscosity: ball ? 0.01 : 1e-5, dt: 0.35 / fine, road: null, slide: !ball, edge: 0.78, eddy: ball ? 0 : +(process.env.EDDY ?? 0.11), upwind: +(process.env.UP ?? 1), wind: (t) => 1 - Math.exp(-3 * t) });
+  const solid = ball ? (x, y, z) => Math.hypot(x, y, z) - 0.5 : (x, y, z) => { const a = Math.abs(x) - 0.5, b = Math.abs(y) - 0.5, c = Math.abs(z) - 0.5; return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(0, Math.max(a, b, c)); }; air.setSolid(solid);
   const area = ball ? Math.PI / 4 : 1, END = ball ? 14 : 30, FROM = ball ? 12 : 14; let sum = 0, n = 0, wake = 0; const t = performance.now(); let seed = 1; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
   while (air.time < END) { if (!ball && air.time < 3) for (let c = 0; c < air.size; c++) air.vel[1][c] += 0.02 * chance(); air.step(); if (air.time > FROM) { sum += air.force[0]; n++; if (n % 5 === 0) wake += balance(air); } }
   const cd = (2 * sum) / n / area, cw = (2 * wake) / Math.floor(n / 5) / area; console.log(`${part}: ${air.ax.map((a) => a.n).join('x')}, ${fine} boxes across, drag coefficient ${cd.toFixed(3)}, from the air around it ${cw.toFixed(3)}, ${((performance.now() - t) / 1000).toFixed(0)} s, leak ${air.leak().toExponential(1)}`);
@@ -50,7 +49,7 @@ function balance(air) {
   return sum;
 }
 if (part === 'speed') {
-  const [nx, ny, nz] = (extra || '104x48x28').split('x').map(Number), air = new Tunnel.Air3({ x: even(-4, 12, nx), y: even(-3, 3, ny), z: even(0, 4, nz) }); air.setSolid((d, x, y, z) => (Math.abs(x) < 1 && Math.abs(y) < 0.8 && z > 0.2 && z < 1.4 ? 1 : 0));
+  const [nx, ny, nz] = (extra || '104x48x28').split('x').map(Number), air = new Tunnel.Air3({ x: even(-4, 12, nx), y: even(-3, 3, ny), z: even(0, 4, nz) }); air.setSolid((x, y, z) => Math.max(Math.abs(x) - 1, Math.abs(y) - 0.8, Math.abs(z - 0.8) - 0.6));
   for (let i = 0; i < 40; i++) air.step(); let t = performance.now(); for (let i = 0; i < 100; i++) air.step(); t = (performance.now() - t) / 100; const r = air.right; let q = performance.now(); for (let i = 0; i < 100; i++) air.poisson.solve(r); q = (performance.now() - q) / 100; console.log(`${nx * ny * nz} boxes: ${t.toFixed(1)} ms a step, of which pressure ${q.toFixed(1)}; fastest ${air.fastest().toFixed(2)}, leak ${air.leak().toExponential(1)}`);
 }
 module.exports = { Tunnel, check, even };

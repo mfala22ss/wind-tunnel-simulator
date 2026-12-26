@@ -31,7 +31,7 @@ Tunnel.part(function (Tunnel) {
 
     setMesh(mesh) {
       this.mesh = mesh; const n = mesh.nodeCount, t = mesh.triangles;
-      for (const name of ['u', 'v', 'uOld', 'vOld', 'p', 'px', 'py', 'swirl', 'mass', 'bu', 'bv', 'q', 'before', 'wu', 'wv', 'su', 'sv', 'hold', 'nx', 'ny', 'tx', 'ty', 'drag', 'cu', 'cv', 'gx', 'gy']) this[name] = new Float64Array(n);
+      for (const name of ['u', 'v', 'uOld', 'vOld', 'uOlder', 'vOlder', 'p', 'px', 'py', 'swirl', 'mass', 'bu', 'bv', 'q', 'before', 'wu', 'wv', 'su', 'sv', 'hold', 'nx', 'ny', 'tx', 'ty', 'drag', 'cu', 'cv', 'gx', 'gy']) this[name] = new Float64Array(n);
       this.x = Float64Array.from(mesh.x); this.y = Float64Array.from(mesh.y);
       this.graph = mesh.graph || (mesh.graph = Tunnel.graph(n, t)); this.matrix = new Float64Array(this.graph.column.length); this.stiff = new Float64Array(this.graph.column.length);
       this.solver = mesh.solver || (mesh.solver = new Tunnel.DirectSolver(this.graph, mesh.x, mesh.y));
@@ -61,7 +61,7 @@ Tunnel.part(function (Tunnel) {
     }
     /* The flap moved: carry the flow over to a new mesh by reading the old one at the new nodes. */
     changeMesh(mesh) {
-      const names = ['u', 'v', 'uOld', 'vOld', 'p', 'px', 'py'], old = names.map((name) => this[name]), find = new Tunnel.Locator(this.mesh.triangles, this.mesh.nodeCount);
+      const names = ['u', 'v', 'uOld', 'vOld', 'uOlder', 'vOlder', 'p', 'px', 'py'], old = names.map((name) => this[name]), find = new Tunnel.Locator(this.mesh.triangles, this.mesh.nodeCount);
       find.move(this.x, this.y); this.setMesh(mesh); this.place(this.angle);
       for (let i = 0, from = 0; i < mesh.nodeCount; i++) {
         const X = this.x[i], Y = this.y[i]; let e = find.find(X, Y, from), w;
@@ -193,7 +193,7 @@ Tunnel.part(function (Tunnel) {
         }
       }
       this.wallFriction();
-      uOld.set(u); vOld.set(v); u.set(cu); v.set(cv); this.holdWalls(u, v);
+      this.uOlder.set(uOld); this.vOlder.set(vOld); uOld.set(u); vOld.set(v); u.set(cu); v.set(cv); this.holdWalls(u, v);
       this.relax(4);
     }
     /* Sweep up and down the stream until the implicit momentum equations are satisfied.
