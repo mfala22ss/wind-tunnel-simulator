@@ -2,7 +2,7 @@
 
 Smoke Tunnel is a free wind tunnel simulator that runs in your browser. It solves the equations of moving air while you watch, for a flapping wing, whole aeroplanes, cars, lorries, shock waves, water waves and more.
 
-![The Road vehicles tab: a car at 100 km/h with arrows coloured by air speed in a large window, the live equation, and a control desk below with sliders, keys and two rows of tubes for lift and drag](docs/pictures/page-car.jpg)
+![The Road vehicles tab: a car at 100 km/h with arrows coloured by air speed in a large window, the live equation, and a control desk below with sliders, keys and two rows of tubes for lift and drag](docs/pictures/screen-road-vehicles.jpg)
 
 **To start:** download the folder and open `index.html`. There is nothing to install or build, and it works without the internet. You need a browser with WebGL 2.
 
@@ -25,7 +25,7 @@ The air fills one large window, as in a real tunnel. Everything you touch sits o
 
 ### Aircraft
 
-![The Aircraft tab: a flapping wing and the row of vortices behind it, orange and violet by spin, above a desk with sliders, keys and tubes](docs/pictures/page-flapping.jpg)
+![The Aircraft tab: a flapping wing and the row of vortices behind it, orange and violet by spin, above a desk with sliders, keys and tubes](docs/pictures/screen-aircraft.jpg)
 
 <table>
 <tr>
@@ -391,6 +391,6 @@ The code, words and pictures made for this project are free to use, change and s
 | `index_files/fonts/` | SIL Open Font License 1.1, see `index_files/fonts/OFL.txt` |
 | `index_files/models-planes.js`, `index_files/models-roads.js` | Facts from Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and Wikidata, CC0 |
 | `index_files/outlines-cars.js` | Outlines measured in photos from Wikimedia Commons. Each keeps the licence listed for its photo in [catalogue/PHOTOS.md](catalogue/PHOTOS.md) |
-| `docs/pictures/models.svg`, `docs/pictures/page-car.jpg` | The same terms where they show those figures and outlines |
+| `docs/pictures/models.svg`, `docs/pictures/screen-road-vehicles.jpg` | The same terms where they show those figures and outlines |
 
 Real makers' names are used only to say which vehicle is meant. No maker has endorsed this project.
