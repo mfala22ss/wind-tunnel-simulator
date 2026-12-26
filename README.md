@@ -380,3 +380,17 @@ The idea came from the Explore mode of [Digital Dynamics Studio](https://www.dig
 - [Motion](https://motion.dev), MIT, licence beside it in `index_files/`.
 - [Barlow](https://github.com/jpt/barlow) typeface, SIL Open Font License 1.1, licence in `index_files/fonts/OFL.txt`.
 - Vehicle figures from Wikipedia contributors (CC BY-SA 4.0) and Wikidata (CC0). Photographers are listed in [catalogue/PHOTOS.md](catalogue/PHOTOS.md).
+
+## Licence
+
+The code, words and pictures made for this project are free to use, change and share under the [MIT licence](LICENSE). A few parts belong to others and keep their own terms:
+
+| Part | Licence |
+| --- | --- |
+| `index_files/motion.js` | MIT, see `index_files/motion-LICENSE.md` |
+| `index_files/fonts/` | SIL Open Font License 1.1, see `index_files/fonts/OFL.txt` |
+| `index_files/models-planes.js`, `index_files/models-roads.js` | Facts from Wikipedia, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), and Wikidata, CC0 |
+| `index_files/outlines-cars.js` | Outlines measured in photos from Wikimedia Commons. Each keeps the licence listed for its photo in [catalogue/PHOTOS.md](catalogue/PHOTOS.md) |
+| `docs/pictures/models.svg`, `docs/pictures/page-car.jpg` | The same terms where they show those figures and outlines |
+
+Real makers' names are used only to say which vehicle is meant. No maker has endorsed this project.
