@@ -1,6 +1,6 @@
-# Smoke Tunnel
+# Wind Tunnel Simulator
 
-A wind tunnel that runs in your browser. It solves the equations of moving air while you watch, for wings, whole aeroplanes, cars, lorries, shock waves, water waves and more.
+Smoke Tunnel is a free wind tunnel simulator that runs in your browser. It solves the equations of moving air while you watch, for wings, whole aeroplanes, cars, lorries, shock waves, water waves and more.
 
 ![The Road vehicles tab: a car at 100 km/h with arrows coloured by air speed, the live equation, and a chart of lift and drag](docs/pictures/page-car.jpg)
 
@@ -371,4 +371,4 @@ To draw the pictures on this page again:
 
 ## Credits
 
-Inspired by the Explore mode of Digital Dynamics Studio. No code, text or artwork from it is used. Motion (MIT, licence alongside). Vehicle figures from Wikipedia contributors (CC BY-SA 4.0) and Wikidata (CC0); photographers in [catalogue/PHOTOS.md](catalogue/PHOTOS.md).
+Inspired by the Explore mode of Digital Dynamics Studio. No code, text or artwork from it is used. Motion (MIT, licence alongside). Vehicle figures from Wikipedia contributors (CC BY-SA 4.0) and Wikidata (CC0); photographers in [catalogue/PHOTOS.md](catalogue/PHOTOS.md). The vehicle tables and outlines taken from them stay under those licences.
