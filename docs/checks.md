@@ -2,7 +2,7 @@
 
 What each solver was tested against, how close it came, and what it cannot do. The README lists the commands.
 
-## Wing tab
+## The two-dimensional solver
 
 Cylinder benchmark 2D-2 of Schafer and Turek, not used for tuning:
 
@@ -12,17 +12,11 @@ Cylinder benchmark 2D-2 of Schafer and Turek, not used for tuning:
 | Peak lift coefficient | 0.978 | 0.99 to 1.01 |
 | Peak drag coefficient | 3.206 | 3.22 to 3.24 |
 
-`tests/reference.json` holds values read from the simulator that inspired this one. The turbulence and wall-grip settings were chosen to match its layer thickness and forces, so this is a comparison, not independent proof.
+The force on a wing is measured in two independent ways, from the momentum of the air and from pressure and friction on the skin. `benchmark.cjs force` holds the flapping wing still at 0, 6 and 12 degrees: lift agrees to 0.001 and drag to 0.008.
 
-| Setting | Lift here | Lift there | Drag here | Drag there |
-| --- | --- | --- | --- | --- |
-| 0 degrees, flap 0 | 0.695 | 0.572 | 0.029 | 0.033 |
-| 12 degrees, flap 0 | 2.93 | 3.32 | 0.137 | 0.122 |
-| 0 degrees, flap 20 | 3.25 | 3.28 | 0.108 | 0.095 |
+An earlier version had a wing with a slotted flap, whose shape and numbers were fitted to another simulator. It was removed. The settings for turbulence and wall grip were chosen with that wing, and the flapping wing still uses them. Its own check is Theodorsen's theory, below.
 
-Drag is air pressure only. Total drag, with skin friction, is 0.05 to 0.07 higher. Pressure-only drag matches the reference; that the reference leaves out friction is an inference. `motion.cjs` checks the start from still air, the speed of turning and the flap against the same source. At 25 degrees the air breaks away about 70 steps earlier here.
-
-Limits: two dimensional; turbulence and wall friction are modelled; node speed is capped at 10 times the wind for safety, which acts during hard turns and deep stall; a new mesh is used for every 2.5 degrees of flap, and that single step repeats the previous force. Not compared with experiment.
+Limits: two dimensional; turbulence and wall friction are modelled on the flapping wing; air speed is capped at 10 times the wind for safety. Stall is not compared with experiment.
 
 ## Cylinder tab
 
@@ -87,7 +81,7 @@ Both tabs are three-dimensional, and the air is drawn through the whole space, n
 
 ## The width of the flat flows
 
-The wing, cylinder, flapping and basic-flow tabs are solved in two dimensions, for a body that goes on for ever to both sides. The 3D switch (off at first, because the flat slice shows the vortices most clearly) shows a length cut out of that: every slice across the width reads the same solved picture, so no air goes round the ends and nothing changes along the width. Real wakes break up along the width too; that is not worked out. With the switch off, the same solution is drawn as one flat slice.
+The cylinder, flapping and basic-flow scenes are solved in two dimensions, for a body that goes on for ever to both sides. The 3D switch (off at first, because the flat slice shows the vortices most clearly) shows a length cut out of that: every slice across the width reads the same solved picture, so no air goes round the ends and nothing changes along the width. Real wakes break up along the width too; that is not worked out. With the switch off, the same solution is drawn as one flat slice.
 
 - `span-air.js` draws the solver's triangles into a 2048 by 1024 picture (half that on phones) that arrows and clouds read.
 - Spin only ever turns about the width here, so the clouds show all of it, with the same colour from every side. On the vehicles only the part about the line of sight is shown.
@@ -140,7 +134,7 @@ The catalogues hold published figures. What the page works out from them is a se
 
 ## Weather
 
-Temperature, height, humidity and gusts set the density, viscosity and speed of sound of the air, and those feed the flow. On the wing, on the road and on the aeroplane a gust is treated as a steady wind of that moment's strength: the pattern stays and the push follows the square of the wind. Up and down gusts are not worked out. `tests/weather-road.cjs` checks both rules on the car, and `tests/weather.cjs` checks the wing. The slotted wing needs this rule: when the whole tunnel sped up, its two ways of measuring lift disagreed (3.46 against 1.69, where steady wind gives 2.07 and 2.08), so the solver is not to be trusted there in a fast-changing wind. The cylinder passes: in a surge of 0.1 its drag rises by 0.28 to 0.30 at once, against 0.314 from the exact law.
+Temperature, height, humidity and gusts set the density, viscosity and speed of sound of the air, and those feed the flow. On the road and on the aeroplane a gust is treated as a steady wind of that moment's strength: the pattern stays and the push follows the square of the wind. Up and down gusts are not worked out. `tests/weather-road.cjs` checks both rules on the car. On the flapping wing and the cylinder the whole tunnel speeds up and slows down. The cylinder follows that correctly: in a surge of 0.1 its drag rises by 0.28 to 0.30 at once, against 0.314 from the exact law.
 
 The weather panel averages a flow that beats over whole beats only. While gusts blow, the flat tabs show the lowest and highest value instead of an average. Rain is not worked out: the page only points to NASA's tests of lift lost on a wet wing.
 

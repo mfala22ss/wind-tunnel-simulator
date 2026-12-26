@@ -1,6 +1,6 @@
 /* Every road vehicle in the catalogue is built: its solid must have the published length, width and height and no holes in the numbers.
    node tests/models-road.cjs shape cars|trucks|racers [part/parts] ; node tests/models-road.cjs outline : every outline measured in a photo is still there in the solid; node tests/models-road.cjs air <list> "<name>" [steps] : solves the air round one and prints the drag */
-const assert = require('assert'), Tunnel = require('./load.cjs')('wing', 'shape3', 'road-styles', 'road-traced', 'road-faces', 'road-design', 'pressure3', 'air3', 'road3', 'models-planes', 'models-roads', 'outlines-cars');
+const assert = require('assert'), Tunnel = require('./load.cjs')('base', 'shape3', 'road-styles', 'road-traced', 'road-faces', 'road-design', 'pressure3', 'air3', 'road3', 'models-planes', 'models-roads', 'outlines-cars');
 const [, , what, list, more, steps = 500] = process.argv, scene = { cars: 'car', trucks: 'lorry', racers: 'racer' }[list], rows = Tunnel.MODELS[list];
 if (what === 'shape') {
   const [n, of] = (more || '1/1').split('/').map(Number), mine = rows.filter((_, i) => i % of === n - 1), off = [], H = 0.03; const kinds = {}; assert(mine.length, `nothing to build in part ${more}: give it as 1/8`);

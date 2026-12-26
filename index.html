@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Smoke Tunnel</title>
-<meta name="claude:search" content="A live wind tunnel in four tabs. Aircraft: a wing with a slotted flap, a flapping wing and a whole aeroplane, with 552 real airliners, business jets and light aeroplanes to choose from. Road vehicles in 3D: car, lorry, race car and slipstream, with more than 6,600 real cars, buses, lorries and race cars to choose from by maker, year and type. Gases: shock waves, nozzle, shock tube, sound. Fluids: cylinder vortices, waves, heat, mixing and basic flows. The Navier-Stokes equation is worked out live at any point. Slow motion, weather, statistics, SVG and CSV downloads and teaching tools. A computational fluid dynamics (CFD) and aerodynamics simulator.">
-<meta name="description" content="A live wind tunnel: wings, real aeroplanes, cars, lorries and race cars, gases and fluids, with the equations worked out as you watch.">
+<meta name="claude:search" content="A live wind tunnel in four tabs. Aircraft: a flapping wing and a whole aeroplane, with 552 real airliners, business jets and light aeroplanes to choose from. Road vehicles in 3D: car, lorry, race car and slipstream, with more than 6,600 real cars, buses, lorries and race cars to choose from by maker, year and type. Gases: shock waves, nozzle, shock tube, sound. Fluids: cylinder vortices, waves, heat, mixing and basic flows. The Navier-Stokes equation is worked out live at any point. Slow motion, weather, statistics, SVG and CSV downloads and teaching tools. A computational fluid dynamics (CFD) and aerodynamics simulator.">
+<meta name="description" content="A live wind tunnel: a flapping wing, real aeroplanes, cars, lorries and race cars, gases and fluids, with the equations worked out as you watch.">
 <link rel="stylesheet" href="index_files/style.css">
 </head>
 <body>
 <main>
   <canvas id="air" role="img" aria-label="Moving air"></canvas>
   <canvas id="solid" aria-hidden="true" hidden></canvas>
-  <canvas id="wing" aria-hidden="true"></canvas>
+  <canvas id="outline" aria-hidden="true"></canvas>
 
   <header>
     <p class="brand">Smoke Tunnel</p>
@@ -23,7 +23,7 @@
     <button type="button" class="text" id="learn" aria-expanded="false" aria-controls="lesson">Learn more
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7v.5"/></svg></button>
     </div>
-    <h1 id="title">Wing with a slotted flap</h1>
+    <h1 id="title">A flapping wing pushes itself along</h1>
     <div class="picker" id="picker" role="group" aria-label="Which one" hidden></div>
     <div class="looks" id="looks"><button type="button" id="model" aria-expanded="false" aria-controls="garage" hidden></button><div class="picker" id="views" role="group" aria-label="Look from"></div></div>
   </header>
@@ -115,7 +115,7 @@
   </aside>
 </main>
 <script src="index_files/motion.js"></script>
-<script src="index_files/wing.js"></script>
+<script src="index_files/base.js"></script>
 <script src="index_files/mesher.js"></script>
 <script src="index_files/linear.js"></script>
 <script src="index_files/flow.js"></script>

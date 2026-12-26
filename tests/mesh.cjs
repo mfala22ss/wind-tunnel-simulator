@@ -1,8 +1,8 @@
 /* The mesh must fill exactly the tunnel minus the bodies, keep every outline edge, and have no bad triangles. */
-const Tunnel = require('./load.cjs')('wing', 'mesher');
+const Tunnel = require('./load.cjs')('base', 'mesher', 'bodies');
 const assert = require('assert');
-for (const flap of process.argv[2] ? [+process.argv[2]] : Array.from({ length: 17 }, (_, i) => 2.5 * i)) {
-  const start = performance.now(), m = Tunnel.wingMesh(flap), ms = performance.now() - start, t = m.triangles;
+for (const [name, make, detail, expected] of [['flapping wing', 'finMesh', 1, 0.329], ['flapping wing', 'finMesh', 1.15, 0.329], ['cylinder', 'roundMesh', 1, Math.PI / 4], ['cylinder', 'roundMesh', 1.35, Math.PI / 4]]) {
+  const start = performance.now(), m = Tunnel[make](detail), ms = performance.now() - start, t = m.triangles;
   let area = 0, worst = 180; const edges = new Set();
   for (let i = 0; i < t.length; i += 3) {
     const v = [t[i], t[i + 1], t[i + 2]];
@@ -14,9 +14,9 @@ for (const flap of process.argv[2] ? [+process.argv[2]] : Array.from({ length: 1
     }
   }
   const shoelace = (loop) => loop.reduce((s, n, i) => { const o = loop[(i + 1) % loop.length]; return s + (m.x[n] * m.y[o] - m.x[o] * m.y[n]) / 2; }, 0);
-  const [main, tail, box] = m.loops, solid = shoelace(main) + shoelace(tail);
-  let missing = 0; for (const loop of [main, tail]) loop.forEach((n, i) => { if (!edges.has(loop[(i + 1) % loop.length] + ',' + n)) missing++; });
-  console.log(`flap ${flap}: ${m.nodeCount} nodes, ${t.length / 3} triangles, smallest corner ${worst.toFixed(1)} deg, missing edges ${missing}, area error ${(area - (800 - solid)).toExponential(1)}, ${ms.toFixed(0)} ms`);
-  assert(solid > 1.5 && solid < 2.2, 'wing area ' + solid); assert.equal(missing, 0); assert(Math.abs(area - (800 - solid)) < 1e-6); assert(worst > 12);
+  const [body] = m.loops, solid = shoelace(body);
+  let missing = 0; body.forEach((n, i) => { if (!edges.has(body[(i + 1) % body.length] + ',' + n)) missing++; });
+  console.log(`${name} at detail ${detail}: ${m.nodeCount} nodes, ${t.length / 3} triangles, smallest corner ${worst.toFixed(1)} deg, missing edges ${missing}, area error ${(area - (800 - solid)).toExponential(1)}, ${ms.toFixed(0)} ms`);
+  assert(Math.abs(solid / expected - 1) < 0.02, name + ' area ' + solid); assert.equal(missing, 0); assert(Math.abs(area - (800 - solid)) < 1e-6); assert(worst > 12);
 }
 console.log('mesh ok');

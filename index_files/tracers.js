@@ -2,7 +2,7 @@
 (function () {
   const MOST = 9000, LINES = 41, LINE_GAP = 0.085, LINE_SPREAD = 1, LONG = 21, SHORT = 11, HEAD = 7; /* pixels: an arrow in air at wind speed; about the least for slow air, unless it is almost still; the arrowhead */
   const PIXELS_EACH = 1000, MARGIN = 0.7, FULL = 1.25; /* screen area per arrow; how far off screen they enter and leave; usual number against an even spread */
-  const EXTRA = 3, BAND = 0.22; /* the stream that meets the wing carries this many times more arrows, over this half-width */
+  const EXTRA = 3, BAND = 0.22; /* the stream that meets the body carries this many times more arrows, over this half-width */
   const EDGE = (Tunnel.EDGE = { left: -9.9, right: 29.9, bottom: -9.9, top: 9.9 });
   const bell = () => Math.sqrt(-Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random()); /* spread as exp(-t^2) */
   const chance = (rate) => Math.floor(rate + Math.random());

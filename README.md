@@ -1,6 +1,6 @@
 # Wind Tunnel Simulator
 
-Smoke Tunnel is a free wind tunnel simulator that runs in your browser. It solves the equations of moving air while you watch, for wings, whole aeroplanes, cars, lorries, shock waves, water waves and more.
+Smoke Tunnel is a free wind tunnel simulator that runs in your browser. It solves the equations of moving air while you watch, for a flapping wing, whole aeroplanes, cars, lorries, shock waves, water waves and more.
 
 ![The Road vehicles tab: a car at 100 km/h with arrows coloured by air speed, the live equation, and a chart of lift and drag](docs/pictures/page-car.jpg)
 
@@ -14,22 +14,21 @@ Smoke Tunnel is a free wind tunnel simulator that runs in your browser. It solve
 
 | Tab | Scenes | How the air is found |
 | --- | --- | --- |
-| Aircraft | Wing with a slotted flap, flapping wing, whole aeroplane | Flow equations on a moving mesh; a vortex lattice for the aeroplane |
+| Aircraft | Flapping wing, whole aeroplane | Flow equations on a moving mesh; a vortex lattice for the aeroplane |
 | Road vehicles | Car, lorry, race car, two vans in a slipstream | A three-dimensional flow solver on boxes |
 | Gases | Sharp wing, round nose, nozzle, shock tube, sound | A compressible flow solver; exact formulas for the last two |
 | Fluids | Cylinder, water waves, rising heat, mixing layers, five basic flows | Flow solvers; exact formulas for waves and basic flows |
 
 ### Aircraft
 
-![The Aircraft tab: a wing with its flap in, coloured by spin, with sliders, layers, the live equation and the chart](docs/pictures/page-wing.jpg)
+![The Aircraft tab: a flapping wing and the row of vortices behind it, coloured by spin, with sliders, layers, the live equation and the chart](docs/pictures/page-flapping.jpg)
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/pictures/wing.svg" width="100%" alt="Wing with a slotted flap. Arrows of air part at the nose, speed over the top and are turned downward by the flap. Blue is pressure below the open wind, red above."><br><b>Wing with a slotted flap</b><br>Tilt the wing up to 46° either way and lower the flap to 40°. Watch lift grow, then collapse in a stall.</td>
 <td width="50%" valign="top"><img src="docs/pictures/flapping.svg" width="100%" alt="A flapping wing pushes itself along. The wing beats up and down and twists. It leaves a row of vortices that drive a jet backwards."><br><b>Flapping wing</b><br>Set the height, rate and twist of the beat. With the right mix the wing pushes itself forward, as birds and fish do.</td>
+<td width="50%" valign="top"><img src="docs/pictures/aeroplane.svg" width="100%" alt="Light aeroplane in the wind. Air passes the whole aeroplane. Red arrows start at the wingtips and wind up into two trailing vortices."><br><b>Aeroplane</b><br>Move the ailerons, elevator and rudder and see which way it would turn. Look from an angle, the side, the front or the top.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="docs/pictures/aeroplane.svg" width="100%" alt="Light aeroplane in the wind. Air passes the whole aeroplane. Red arrows start at the wingtips and wind up into two trailing vortices."><br><b>Aeroplane</b><br>Move the ailerons, elevator and rudder and see which way it would turn. Look from an angle, the side, the front or the top.</td>
 <td width="50%" valign="top"><img src="docs/pictures/engines.svg" width="100%" alt="What the engines do to the air. Each propeller draws air in and throws it back as a narrower, faster stream."><br><b>Engines</b><br>Switch the engines off, or set their thrust to 1, 2 or 3 times the drag. Propellers and jets both throw air back.</td>
 </tr>
 </table>
@@ -153,9 +152,9 @@ Modelled. Eddies too small for the mesh act like extra viscosity $`\nu_t`$, wher
 
 | What | Rule | File |
 | --- | --- | --- |
-| Mixing length, for the wing | $`\nu_t = l^2 \lvert S \rvert`$, with $`l`$ at most $`0.41`$ times the distance to the wall | `flow.js` |
+| Mixing length, for the flapping wing | $`\nu_t = l^2 \lvert S \rvert`$, with $`l`$ at most $`0.41`$ times the distance to the wall | `flow.js` |
 | Smagorinsky, for vehicles | $`\nu_t = (0.11\,\Delta)^2 \lvert S \rvert`$, with $`\Delta`$ the box size | `air3.js` |
-| [Law of the wall](https://en.wikipedia.org/wiki/Law_of_the_wall), for the wing's skin | $`u^* = \dfrac{0.41\,U}{\ln(9.8\,y\,u^*/\nu)}`$ | `flow.js` |
+| [Law of the wall](https://en.wikipedia.org/wiki/Law_of_the_wall), for the flapping wing's skin | $`u^* = \dfrac{0.41\,U}{\ln(9.8\,y\,u^*/\nu)}`$ | `flow.js` |
 | Skin friction on rounded vehicles | coefficient $`0.004`$ | `air3.js` |
 
 ### Aeroplane: vortices and engines
@@ -328,8 +327,8 @@ Mathlib has no fluid mechanics of its own, so the equations are stated here with
 
 | In `index_files/` | Job |
 | --- | --- |
-| `wing.js`, `mesher.js`, `linear.js`, `flow.js` | The wing's outline, its mesh, sparse matrices, and the two-dimensional flow equations |
-| `bodies.js`, `movers.js` | The flapping wing and its moving mesh |
+| `base.js`, `mesher.js`, `linear.js`, `flow.js` | The object every file adds to, triangle meshes, sparse matrices, and the two-dimensional flow equations |
+| `bodies.js`, `movers.js` | The outline of the flapping wing, its mesh, and its beat |
 | `hull.js`, `plane-solid.js` | Keeps arrows outside the body; where aeroplanes are solid and how their engines push the air |
 | `air3.js`, `pressure3.js`, `road3.js`, `road-engine.js` | The three-dimensional solver, and a vehicle placed in it |
 | `gas.js`, `gas-laws.js`, `gas-shapes.js`, `more-gas.js` | Compressible flow, the laws it is tested against, and the shapes |
@@ -346,18 +345,17 @@ Mathlib has no fluid mechanics of its own, so the equations are stated here with
 
 ## Tests
 
-    node tests/mesh.cjs                 # also: engine, exact, plane, spin, compare, gas-laws, weather, weather-road, plane-solid, models, pictures
+    node tests/mesh.cjs                 # also: engine, exact, plane, spin, gas-laws, weather, weather-road, plane-solid, models, pictures
     node tests/round.cjs 100            # Reynolds number, then an optional spin
     node tests/bodies.cjs heave         # also: flap
     node tests/air3.cjs exact           # also: ball, block 9, egg 9 (boxes across)
     node tests/road3.cjs car            # also: lorry 1, racer 24, convoy 4; then detail, then viscosity
     node tests/sweep.cjs car 0 20 4 1   # setting, km/h, power of ten times air's viscosity, detail
-    node tests/terms.cjs exact          # also: points wing, cylinder, flapping, car
+    node tests/terms.cjs exact          # also: cylinder, flapping; points cylinder, flapping, car
     node tests/gas.cjs tube             # also: wedge, nozzle, nose 2 3
     node tests/fluid.cjs grow           # also: kept, heat
     node tests/more.cjs formulas        # also: mixing, speed
     node tests/benchmark.cjs cylinder   # also: force
-    node tests/motion.cjs turn          # also: start, flap
     node tests/models-road.cjs shape cars 1/8   # every real vehicle keeps its published size; also: trucks, racers
     node tests/models-road.cjs outline          # the solids follow the photo outlines
     PW=... node tests/ui.cjs layout     # the page in a real browser
@@ -367,8 +365,8 @@ Mathlib has no fluid mechanics of its own, so the equations are stated here with
 To draw the pictures on this page again:
 
     node docs/pictures/make.cjs         # lists them
-    node docs/pictures/make.cjs wing    # draws one; "all" draws every one, in a few minutes
+    node docs/pictures/make.cjs car     # draws one; "all" draws every one, in a few minutes
 
 ## Credits
 
-Inspired by the Explore mode of Digital Dynamics Studio. No code, text or artwork from it is used. Motion (MIT, licence alongside). Vehicle figures from Wikipedia contributors (CC BY-SA 4.0) and Wikidata (CC0); photographers in [catalogue/PHOTOS.md](catalogue/PHOTOS.md). The vehicle tables and outlines taken from them stay under those licences.
+The idea and the layout of the screen follow the Explore mode of [Digital Dynamics Studio](https://www.digitaldynamics.studio/explore). This project is not theirs and they have not endorsed it. The code, words and pictures here were made for this project. Motion (MIT, licence alongside). Vehicle figures from Wikipedia contributors (CC BY-SA 4.0) and Wikidata (CC0); photographers in [catalogue/PHOTOS.md](catalogue/PHOTOS.md). The vehicle tables and outlines taken from them stay under those licences.

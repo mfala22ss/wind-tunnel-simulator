@@ -1,6 +1,6 @@
 /* The flapping wing. node tests/bodies.cjs <part> [flap: cruise, lazy, sprint, stiff]
    heave: small up and down motion against Theodorsen's exact thin-wing theory. flap: a hard beat pushes the wing forward. */
-const T = require('./load.cjs')('wing', 'mesher', 'linear', 'flow', 'bodies'), assert = require('assert'), [, , part] = process.argv, mean = (l) => l.reduce((a, b) => a + b, 0) / l.length, clock = performance.now();
+const T = require('./load.cjs')('base', 'mesher', 'linear', 'flow', 'bodies'), assert = require('assert'), [, , part] = process.argv, mean = (l) => l.reduce((a, b) => a + b, 0) / l.length, clock = performance.now();
 const mesh = (m) => { let least = 1e9; const { x, y, triangles: t } = m; for (let k = 0; k < t.length; k += 3) { const [a, b, c] = [t[k], t[k + 1], t[k + 2]], d = (p, q) => Math.hypot(x[p] - x[q], y[p] - y[q]), area = (x[b] - x[a]) * (y[c] - y[a]) - (y[b] - y[a]) * (x[c] - x[a]); least = Math.min(least, (area * 2 * Math.sqrt(3)) / (d(a, b) ** 2 + d(b, c) ** 2 + d(c, a) ** 2)); } assert(least > 0.15, 'poor triangle ' + least); return least; };
 const parts = {
   heave() {

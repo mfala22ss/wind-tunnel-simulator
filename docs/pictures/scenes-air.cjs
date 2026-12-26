@@ -1,12 +1,6 @@
 /* Aircraft scenes solved in two dimensions, and the cylinder. */
 const { Tunnel, play, beat, round, wind } = require('./solve.cjs'), { COLOUR, num, bands, both, flip, turning, page } = require('./draw.cjs'), { DT, frame, shape, stream, rows } = require('./flat.cjs');
 
-function wing() {
-  const view = [-4.6, 7.4, -2.7, 2.7], at = { angle: 8, flap: 20 }, run = play('wing', at), { put, high } = frame(view); run.next(620); const s = run.look(view, 'p'), { lift, drag } = run.state;
-  const air = wind([s], 1, false), pace = 2.2, flow = stream({ air, seeds: rows(-4.6, -2.7, 2.7, 15), rhythm: 0.95, pace, view, put, every: 0.35, limit: 30 });
-  return page({ title: 'Wing with a slotted flap', about: 'Arrows of air part at the nose, speed over the top and are turned downward by the flap. Blue is pressure below the open wind, red above.', high, back: bands(s, both([0.15, 0.35, 0.7, 1.2], 0.17), put), ...flow, front: Tunnel.wing(at.flap).map(({ points }) => shape(points.map((q) => Tunnel.turn(q, at.angle)), put)).join(''), note: 'Tilted 8°, flap down 20°. Red pushes, blue pulls', side: `Lift ${lift.toFixed(1)}, drag ${drag.toFixed(2)}` });
-}
-
 function cylinder(spin) {
   const view = [-2.4, 12.6, -2.9, 2.9], run = play('cylinder', { reynolds: 100, spin }), { put, high, k } = frame(view); run.next(1100); const lifts = []; for (let i = 0; i < 420; i++) lifts.push(run.next().lift); const steps = beat(lifts), P = steps * DT, F = 20, sheets = round(run, view, 'swirl', steps, F), pace = 2.1;
   const flow = stream({ air: wind(sheets, P / F, true), seeds: rows(-2.4, -2.9, 2.9, 11), rhythm: P, per: 5, pace, view, put, every: 0.5, limit: 40 }), [x, y] = put([0, 0]), turn = spin && Math.PI / Math.abs(spin);
@@ -22,4 +16,4 @@ function flapping() {
   /* the page turns the wing about its own origin, then lifts it */ const front = `<g transform="translate(${num(x)} ${num(y)})"><g transform="translate(0 ${num(-pose[0][0] * k)})">${turning('translate', pose.map((p) => `0 ${num(-p[0] * k)}`), P / pace)}<g transform="rotate(${num(Math.sign(Tunnel.turn([1, 0], 10)[1]) * -pose[0][1])})">${turning('rotate', pose.map((p) => num(Math.sign(Tunnel.turn([1, 0], 10)[1]) * -p[1])), P / pace)}<path fill="${COLOUR.body}" d="M${body}z"/></g></g></g>`;
   return page({ title: 'A flapping wing pushes itself along', about: 'The wing beats up and down and twists. It leaves a row of vortices that drive a jet backwards.', high, back: flip(sheets.map((s) => bands(s, both([0.5, 1.3, 2.8], 0.24), put)), P / pace), ...flow, front, note: 'Beat height 0.8, rate 0.16, twist 20°', side: `Mean thrust ${push.toFixed(2)}` });
 }
-module.exports = { wing, cylinder: () => cylinder(0), 'cylinder-spin': () => cylinder(-1), flapping };
+module.exports = { cylinder: () => cylinder(0), 'cylinder-spin': () => cylinder(-1), flapping };

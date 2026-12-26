@@ -1,7 +1,7 @@
 /* The warm-layer solver against theory: when a heated layer starts to turn over, how fast, and whether energy is kept.
    node tests/fluid.cjs [grow|kept|heat]: the parts do not depend on each other, so run them side by side. */
 const part = process.argv[2] || 'all', runs = (name) => part === 'all' || part === name;
-const assert = require('assert'), Tunnel = require('./load.cjs')('wing', 'fluid'), { TALL: H, WIDE: L } = Tunnel.LAYER, U = 0.9;
+const assert = require('assert'), Tunnel = require('./load.cjs')('base', 'fluid'), { TALL: H, WIDE: L } = Tunnel.LAYER, U = 0.9;
 const layer = (Ra, Pr, o = {}) => { const spread = (U * H) / Math.sqrt(Ra * Pr), l = new Tunnel.Layer({ lift: (U * U) / H, rub: spread * Pr, spread, warm: 0.5, ...o }); return l; }, energy = (l) => { let s = 0; for (let j = 0; j <= l.rows; j++) for (let i = 0; i < l.columns; i++) s += (j % l.rows ? 1 : 0.5) * (l.u[j * l.columns + i] ** 2 + l.v[j * l.columns + i] ** 2); return s / (l.columns * l.rows); };
 /* growth of a small roll one box wide: compare with the exact rate for smooth plates */
 if (runs('grow')) for (const Ra of [500, 640, 680, 1500]) {

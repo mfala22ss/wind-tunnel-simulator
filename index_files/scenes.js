@@ -11,22 +11,6 @@
   const wall = (low, high) => [[-60, low], [90, low], [90, high], [-60, high]], { HALF, CENTRE, LEFT, RIGHT, LOW, HIGH } = Tunnel.EXACT;
   const round = (turned) => Array.from({ length: 120 }, (_, i) => [0.5 * Math.cos((i * Math.PI) / 60 + turned), 0.5 * Math.sin((i * Math.PI) / 60 + turned)]);
 
-  const wing = {
-    tab: 'wing', title: 'Wing with a slotted flap', fine: true, lines: ['Lift', 'Drag'], layers: AIR, rivals: RIVALS, on: ON, vorticity: 1, pressure: 1, friction: 0.25, spot: [-1.9, 0.85], where: 'above the front of the wing', smokeAt: -0.33,
-    dials: [{ key: 'angle', label: 'Angle of Attack', min: -46, max: 46, step: 1, value: 0 }, { key: 'flap', label: 'Flap Angle', min: 0, max: 40, step: 5, value: 0, ticked: true }],
-    shapes: ({ angle, flap }) => Tunnel.wing(flap).map(({ points }) => points.map((q) => Tunnel.turn(q, angle))), nose: ({ angle }) => Tunnel.turn([-2.6, 0], angle),
-    heading: 'How a wing holds itself up', intro: 'Air comes in from the left. The wing bends it downward, and the push back is lift. The part of the push that points along the wind is drag.',
-    lessons: [
-      [{ angle: 0, flap: 0 }, 'Cruise', 'Level wing, flap in. Thin layers, a clean wake, very little drag.'],
-      [{ angle: 12, flap: 0 }, 'Climb', 'Tilt up to 12 degrees. Lift grows more than fourfold while the air still follows the wing.'],
-      [{ angle: 0, flap: 20 }, 'Landing flap', 'Level wing, flap down 20. Watch air squeeze through the slot and lift jump as much as tilting did.'],
-      [{ angle: 25, flap: 0 }, 'Stall', 'At 25 degrees the air lets go of the top. Vortices roll off and drag climbs steeply.'],
-      [{ angle: -12, flap: 0 }, 'Upside down', 'Tilt the nose below the wind. This wing was shaped to work the other way up.'],
-    ],
-    more: COLOURS + `<h3>What the numbers mean</h3><p>The wing is 5 units long in wind of speed 1 and density 1, at a Reynolds number of 500,000. Lift and drag are forces per unit of span on the wing and flap together. Divide by 2.5 for the usual coefficients. Drag here counts air pressure only and leaves out the rubbing of air along the skin, which would add about 0.05 to 0.07.</p>
-      <h3>Short arrows</h3><p>Arrow length follows the speed of the air. Behind the wing the air is slow, so arrows there are short. In the flat view they are never drawn shorter than about 10 pixels unless the air is almost still.</p>
-      <h3>How far to trust it</h3><p>${N} This tab solves them step by step on about 6,000 mesh points while you watch, so its picture is an approximation. The method was checked on a standard cylinder test, where it lands within about 3% of published results. Turbulence and wall friction are modelled, not resolved, and real stall is three-dimensional. Use it to build intuition, not to design an aircraft.</p>`,
-  };
   const cylinder = {
     tab: 'cylinder', title: 'Vortices behind a cylinder', fine: true, lines: ['Lift', 'Drag'], layers: AIR, rivals: RIVALS, on: ON, vorticity: 0.25, pressure: 1, friction: 0.4, spot: [1.1, 0.5], where: 'just behind the cylinder', smokeAt: 0, rhythm: true,
     dials: [{ key: 'reynolds', label: 'Reynolds Number', min: 20, max: 180, step: 5, value: 100 }, { key: 'spin', label: 'Spin', min: -2, max: 2, step: 0.25, value: 0 }],
@@ -86,6 +70,6 @@
       <div id="readings"></div>
       <h3>How far to trust it</h3><p>Lift comes from the vortex lattice method, a standard early design tool. It matches a textbook swept wing to 0.1%. It leaves out friction, so the drag on the chart is only the part that comes from making lift; the drag the engines must beat adds a typical allowance for skin and body (3% of the wing area for propeller aeroplanes, 2% for jets), which is an estimate. It cannot stall, so the angle stops at 10 degrees. The lift counts the wing, tail and fin only. The body bends the arrows and lines you see but adds no lift. The engines blow the drawn air, but that faster air does not change the lift here, though on real propeller aeroplanes it adds some. The wake is drawn straight back, though a real one curls up. The formula for each straight piece of vortex is proved in Lean; the method as a whole is tested, not proved.</p>`,
   };
-  Tunnel.SHARED = { AIR, RIVALS, ON, COLOURS, N }; Tunnel.SCENES = { wing, cylinder, ...flows, aeroplane }; Tunnel.CENTRE_X = CENTRE;
+  Tunnel.SHARED = { AIR, RIVALS, ON, COLOURS, N }; Tunnel.SCENES = { cylinder, ...flows, aeroplane }; Tunnel.CENTRE_X = CENTRE;
   Tunnel.FLOWS = Object.values(flows);
 })();

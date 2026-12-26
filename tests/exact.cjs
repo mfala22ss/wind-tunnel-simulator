@@ -1,6 +1,6 @@
 /* The formulas typed into the page must solve the flow equations too, not only their twins in proofs/Flows.lean.
    Every derivative is measured by finite differences and put into the equations. */
-const assert = require('assert'), Tunnel = require('./load.cjs')('wing', 'linear', 'flow', 'exact'), { THICK, HALF } = Tunnel.EXACT, d = 1e-3;
+const assert = require('assert'), Tunnel = require('./load.cjs')('base', 'linear', 'flow', 'exact'), { THICK, HALF } = Tunnel.EXACT, d = 1e-3;
 const cases = { shear: [1.3, THICK], channel: [0.12, THICK], stagnation: [0.3, 0.1], vortex: [0.05, 0.05], vortices: [0.04, 0.04] };
 for (const [name, [value, nu]] of Object.entries(cases)) {
   const rate = { vortex: 4 * nu, vortices: 2 * nu }[name] || 0, f = (x, y, t = 0) => Tunnel.exactAt(name, x, y, value, 0.8 + rate * t); let worst = 0, size = 0;

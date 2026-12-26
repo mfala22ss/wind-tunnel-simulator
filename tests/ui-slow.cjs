@@ -5,7 +5,7 @@ module.exports = ({ peek, until, say, shots }) => {
   const far = (p, solid) => p.evaluate((solid) => { const s = solid === 'plane' ? Tunnel.peek().plane : Tunnel.peek(); return solid ? s.travelled : s.step + s.clock; }, solid);
   const rate = async (p, solid, ms) => { const [a, t] = await p.evaluate(() => [0, performance.now()]); const from = await far(p, solid) - a; await p.waitForTimeout(ms); const to = await far(p, solid), end = await p.evaluate(() => performance.now()); return (1000 * (to - from)) / (end - t); };
   async function paced(open, name, solid) {
-    const p = await open({}, null, false, '#' + name); await until(p, (s) => (solid === 'plane' ? s.plane?.travelled > 2 : s.step > 10), 20000, name); await p.locator('#wing').focus().catch(() => {});
+    const p = await open({}, null, false, '#' + name); await until(p, (s) => (solid === 'plane' ? s.plane?.travelled > 2 : s.step > 10), 20000, name); await p.locator('#outline').focus().catch(() => {});
     const got = [await rate(p, solid, 2200)]; for (const want of ['1/2', '1/4', '1/10']) { await p.click('#pace'); assert.equal(await p.textContent('#pace-now'), want); await p.waitForTimeout(250); got.push(await rate(p, solid, 2200)); }
     [1, 1 / 2, 1 / 4, 1 / 10].forEach((want, i) => assert(Math.abs(got[i] / got[0] - want) < 0.12 * want + 0.012, `${name}: ${got.map((g) => g.toFixed(3))}`)); say(`${name} slows down`, got.map((g) => (g / got[0]).toFixed(3)).join(', '));
     if (shots) await p.screenshot({ path: `${shots}/slow-${name}.png` });
@@ -16,7 +16,7 @@ module.exports = ({ peek, until, say, shots }) => {
     await p.click('#run'); await p.waitForTimeout(300); assert((await far(p, solid)) > next); await p.close();
   }
   return {
-    async slow(open) { await paced(open, 'wing', ''); await paced(open, 'nose', ''); },
+    async slow(open) { await paced(open, 'flapping', ''); await paced(open, 'nose', ''); },
     async 'slow-3d'(open) { await paced(open, 'car', 'road'); await paced(open, 'aeroplane', 'plane'); },
   };
 };

@@ -1,5 +1,5 @@
 /* Checks the spin of the 3D air, as drawn in the clouds, against flows whose spin is known by calculus. node tests/spin.cjs */
-const assert = require('assert'), Tunnel = require('./load.cjs')('wing', 'pressure3', 'air3', 'weather', 'engine', 'road-engine');
+const assert = require('assert'), Tunnel = require('./load.cjs')('base', 'pressure3', 'air3', 'weather', 'engine', 'road-engine');
 const uneven = (n, from, step, grow) => { const mid = new Float64Array(n + 4); let at = from; for (let i = 0; i < n; i++) { mid[2 + i] = at; at += step * grow ** i; } return { n, mid }; };
 const ax = [uneven(9, -1, 0.2, 1.1), uneven(7, -0.5, 0.15, 1.2), uneven(8, 0.1, 0.1, 1.15)], [X, Y, Z] = ax.map((a) => a.n), size = X * Y * Z, spin = (flow, friction) => {
   const speeds = [0, 1, 2].map(() => new Float32Array(size)); let o = 0; for (let k = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++, o++) flow(ax[0].mid[2 + i], ax[1].mid[2 + j], ax[2].mid[2 + k]).forEach((v, d) => (speeds[d][o] = v)); return Tunnel.Engine.prototype.curl.call({ road: { air: { ax } } }, speeds, friction);

@@ -1,4 +1,4 @@
-/* Draws the air (colour, mesh, arrows) with WebGL and the wing on a second canvas above it. */
+/* Draws the air (colour, mesh, arrows) with WebGL and the bodies on a second canvas above it. */
 (function () {
   const VORTICITY = [[-15, 0, 0, 255], [-10, 0, 136, 255], [-6, 0, 240, 255], [-2.6, 74, 74, 255], [-1, 0, 240, 255], [-0.22, 218, 218, 218, 0], [0.22, 218, 218, 218, 0], [1, 255, 246, 0], [2.4, 255, 84, 66], [5, 255, 250, 0], [10, 255, 136, 0], [15, 255, 0, 0]];
   const TURBO = [[48, 18, 59], [70, 105, 224], [41, 187, 236], [49, 241, 153], [163, 253, 60], [237, 208, 58], [251, 128, 34], [210, 49, 5], [122, 4, 3]];
@@ -48,9 +48,9 @@
     }`;
 
   Tunnel.View = class {
-    constructor(air, wing) {
+    constructor(air, outline) {
       const gl = (this.gl = air.getContext('webgl2', { alpha: false, antialias: true })); if (!gl) throw new Error('WebGL 2 is not available');
-      this.air = air; this.wing = wing; this.pen = wing.getContext('2d'); this.home = { x: 1.745, y: 0, zoom: 1 }; this.centre = this.held = this.home; this.width = this.height = 0; this.scale = 1; this.zoom = 1; this.room = null; this.strength = { vorticity: 1, pressure: 1 };
+      this.air = air; this.outline = outline; this.pen = outline.getContext('2d'); this.home = { x: 1.745, y: 0, zoom: 1 }; this.centre = this.held = this.home; this.width = this.height = 0; this.scale = 1; this.zoom = 1; this.room = null; this.strength = { vorticity: 1, pressure: 1 };
       this.field = this.program(FIELD_VERTEX, FIELD_FRAGMENT); this.arrow = this.program(ARROW_VERTEX, ARROW_FRAGMENT);
       this.buffers = { indices: gl.createBuffer(), lines: gl.createBuffer(), corner: gl.createBuffer(), arrows: gl.createBuffer() };
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.corner); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -80,7 +80,7 @@
     }
     resize() {
       const ratio = Math.min(2, window.devicePixelRatio || 1), w = this.air.clientWidth, h = this.air.clientHeight; if (!w || !h) return; /* hidden: it has no size to fit */
-      if (this.width !== w || this.height !== h || this.ratio !== ratio) { Object.assign(this, { width: w, height: h, ratio }); for (const c of [this.air, this.wing]) { c.width = Math.round(w * ratio); c.height = Math.round(h * ratio); } }
+      if (this.width !== w || this.height !== h || this.ratio !== ratio) { Object.assign(this, { width: w, height: h, ratio }); for (const c of [this.air, this.outline]) { c.width = Math.round(w * ratio); c.height = Math.round(h * ratio); } }
       const { room } = this, usual = Math.min(Math.max(w / 12.8, h / 8), w / 6.2);
       /* The view never leaves the room the air was worked out in, so there is no empty space to see. */
       const least = room ? Math.max(w / (room.right - room.left), h / (room.top - room.bottom)) / usual : 0; this.zoom = Math.max(least, this.zoom); this.scale = usual * this.zoom; if (!room) return;

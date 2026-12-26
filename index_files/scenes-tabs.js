@@ -1,7 +1,7 @@
 /* The tabs, by subject. Each lists the scenes behind it, in order, with the short name on its button. */
 (function () {
   Tunnel.TABS = [
-    ['aircraft', 'Aircraft', { wing: 'Wing section', flapping: 'Flapping wing', aeroplane: 'Aeroplane' }],
+    ['aircraft', 'Aircraft', { flapping: 'Flapping wing', aeroplane: 'Aeroplane' }],
     ['road', 'Road vehicles', { car: 'Car', lorry: 'Lorry', racer: 'Race car', convoy: 'Slipstream' }],
     ['gases', 'Gases', { diamond: 'Sharp wing', nose: 'Round nose', nozzle: 'Nozzle', tube: 'Shock tube', sound: 'Sound' }],
     ['fluids', 'Fluids', { cylinder: 'Cylinder', waves: 'Waves', heat: 'Heat', mixing: 'Mixing', shear: 'Shear', channel: 'Channel', stagnation: 'Head-on', vortex: 'Vortex', vortices: 'Array' }],

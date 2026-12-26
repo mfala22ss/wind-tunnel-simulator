@@ -1,5 +1,5 @@
 /* Runs the page's own solvers and keeps what they find on an even grid, so that a picture can follow the air through it. */
-const path = require('path'), Tunnel = require(path.join(__dirname, '../../tests/load.cjs'))('wing', 'mesher', 'linear', 'flow', 'bodies', 'locate', 'exact', 'terms', 'shape3', 'road-styles', 'road-traced', 'road-faces', 'road-design', 'net3', 'pressure3', 'air3', 'weather', 'engine', 'movers', 'road3', 'road-engine', 'gas-laws', 'gas', 'gas-shapes', 'fluid', 'more-gas', 'more-exact', 'more-fluid');
+const path = require('path'), Tunnel = require(path.join(__dirname, '../../tests/load.cjs'))('base', 'mesher', 'linear', 'flow', 'bodies', 'locate', 'exact', 'terms', 'shape3', 'road-styles', 'road-traced', 'road-faces', 'road-design', 'net3', 'pressure3', 'air3', 'weather', 'engine', 'movers', 'road3', 'road-engine', 'gas-laws', 'gas', 'gas-shapes', 'fluid', 'more-gas', 'more-exact', 'more-fluid');
 const COLUMNS = 200;
 
 /* One moment of a flow on an even grid over view = [left, right, bottom, top]. NaN where there is no air. */

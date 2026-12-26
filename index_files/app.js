@@ -1,14 +1,14 @@
 /* Ties it together: the engine computes steps ahead of time, the page plays them back evenly at the screen's own rate. */
 (function () {
-  const START_UP = 120, SETTLING = 60, LEAST = 100, RECENT = 360, TOLD = ['wing', 'vehicles', 'aeroplane']; /* steps left out of averages while the wind builds up, and after a slider moves; fewest and most averaged */
+  const START_UP = 120, SETTLING = 60, LEAST = 100, RECENT = 360, TOLD = ['vehicles', 'aeroplane']; /* steps left out of averages while the wind builds up, and after a slider moves; fewest and most averaged */
   const STEPS_PER_SECOND = 36, AHEAD = 7, FINE = 1.35;
   const ROOM = { left: -9.9, right: 29.2, bottom: -9.7, top: 9.7 }; /* the view stays in here: just inside the tunnel, so arrows come and go off screen */
   const $ = (id) => document.getElementById(id), wait = [], meshes = new Map();
-  let view, tracers, asked = 0, clock = 0, last = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches, spokenAt = 0, factsAt = 0, steadyFrom = START_UP, idle = 0, blend = {}, shownMesh = null;
+  let view, tracers, asked = 0, clock = 0, last = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches, spokenAt = 0, factsAt = 0, steadyFrom = START_UP, blend = {}, shownMesh = null;
   const SOLID = { vehicles: 'RoadApp', aeroplane: 'PlaneApp' }, stages = {};
   let scene, name, detail = 1, stage = null, spot = null, awaiting = false, deep = false, span = null; /* deep: flows solved in two dimensions are shown with their width; awaiting: ignore steps of the scene just left */
 
-  try { view = new Tunnel.View($('air'), $('wing')); } catch (error) { console.error(error); $('notice').hidden = false; $('notice').textContent = 'This page needs WebGL 2, which this browser has switched off or does not support.'; return; }
+  try { view = new Tunnel.View($('air'), $('outline')); } catch (error) { console.error(error); $('notice').hidden = false; $('notice').textContent = 'This page needs WebGL 2, which this browser has switched off or does not support.'; return; }
   tracers = new Tunnel.Tracers(view);
   const chart = new Tunnel.Chart($('chart')), controls = new Tunnel.Controls(change, go, deep), rhythm = new Tunnel.Rhythm($('rhythm')), send = Tunnel.connect(receive), equation = new Tunnel.Equation();
 
@@ -72,7 +72,6 @@
     if (on && wait.length > 1) { const before = clock; clock = Math.min(clock + air * STEPS_PER_SECOND, wait.length - 1); passed = clock - before; }
     while (clock >= 1 && wait.length > 1) { clock -= 1; view.release(wait.shift()); const { step, lift, drag, terms, thicker } = wait[0]; if (controls.layers.equation) equation.take(terms, thicker, scene.unit); if (step) { chart.add(lift, drag); if (scene.rhythm) rhythm.add(step, lift, wait[0].now); } }
     if (on || wait.length < 2) while (wait.length + asked < AHEAD) { asked++; send({ type: 'steps', count: 1 }); }
-    if (running && now > idle && wait.length > AHEAD - 2) { idle = now + 700; send({ type: 'ahead' }); }
 
     const a = wait[0], next = wait[1] || a, same = next.mesh === a.mesh, b = same ? next : a, f = same ? clock : 0;
     if (a.mesh !== shownMesh) {
@@ -98,7 +97,7 @@
 
   Tunnel.pace.begin(play, () => running); $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { (stage || span)?.look(); if (!stage || stage.receive) { send({ type: 'reset' }); asked = 0; rhythm.clear(); } play(true); });
   /* Drag to look around, wheel or pinch to zoom, double-click to go back. */
-  const surface = $('wing'), fingers = new Map(), STILL = 6; let spread = 0, press = null; /* a press that moves less than this many pixels is not a drag */
+  const surface = $('outline'), fingers = new Map(), STILL = 6; let spread = 0, press = null; /* a press that moves less than this many pixels is not a drag */
   const zoomAt = (px, py, factor) => { if (scene.solid || span) { (stage || span)?.zoom(factor); return; } const [x, y] = view.toAir(px, py); view.centre = { ...view.held }; view.moved = true; view.zoom = Math.min(12, view.zoom * factor); view.resize(); const [x2, y2] = view.toAir(px, py); view.centre = { x: view.held.x + x - x2, y: view.held.y + y - y2 }; view.resize(); };
   surface.addEventListener('pointerdown', (e) => { surface.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); surface.classList.add('dragging'); spread = 0; press = fingers.size === 1 ? [e.clientX, e.clientY] : null; });
   surface.addEventListener('pointermove', (e) => {
@@ -115,5 +114,5 @@
   /* What the Tools panel may look at, and the one thing it may ask for: other weather. */
   Tunnel.now = () => ({ name, scene, view, tracers, chart, stage, span, detail, controls, equation, a: wait[0], triangles: meshes.get(wait[0]?.mesh)?.triangles, locator: meshes.get(wait[0]?.mesh)?.locator, room: view.room, settled: stage?.settled ?? steadyFrom, average: stage?.mean, nodes: scene.tab === 'vehicles' ? stage?.peek().boxes : wait[0]?.x.length, air: (sky) => { send({ type: 'set', values: { sky } }); steadyFrom = Math.max(steadyFrom, chart.lift.length + SETTLING); stage?.weather?.(); stage?.show?.(); stage?.learn && scene.tab === 'aeroplane' && stage.learn(); if (!running) play(true); } });
   Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, scene: name, ...wait[0]?.now, plane: scene.tab === 'aeroplane' ? stage?.peek() : undefined, equation: equation.peek(), rhythm: rhythm.value, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => [p.id, p.x, p.y]), get lengths() { return tracers.lengths(); }, box: scene.solid ? null : tracers.bounds(), span: span?.peek(), room: view.room, seen: scene.solid ? null : [...view.toAir(0, view.height), ...view.toAir(view.width, 0)], running, ...(scene.tab === 'vehicles' ? stage?.peek() : {}) });
-  Tunnel.tools?.begin(); controls.running(running); go(Tunnel.SCENES[location.hash.slice(1)] ? location.hash.slice(1) : 'wing'); requestAnimationFrame(frame);
+  Tunnel.tools?.begin(); controls.running(running); go(Tunnel.SCENES[location.hash.slice(1)] ? location.hash.slice(1) : 'flapping'); requestAnimationFrame(frame);
 })();

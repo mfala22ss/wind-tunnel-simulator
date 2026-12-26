@@ -9,7 +9,7 @@ function restless(svg) {
 for (const f of shown) assert(fs.existsSync(path.join(root, f)), 'missing: ' + f); for (const f of files) assert(shown.includes(`${folder}/${f}`), 'not in the README: ' + f);
 for (const [, f] of readme.matchAll(/\]\((?!https?:|#)([^)]+)\)/g)) assert(fs.existsSync(path.join(root, f)), 'broken link: ' + f);
 for (const [tag] of readme.matchAll(/<img[^>]*>/g)) assert(/alt="[^"]{12,}"/.test(tag), 'needs words for people who cannot see it: ' + tag);
-const scenes = [...read('index_files/scenes-tabs.js').match(/Tunnel\.TABS = \[[\s\S]*?\n {2}\];/)[0].matchAll(/(\w+): '/g)].map((m) => m[1]); assert(scenes.length === 21, 'scenes: ' + scenes.length); for (const s of scenes) assert(files.includes(s + '.svg'), 'no picture of ' + s);
+const scenes = [...read('index_files/scenes-tabs.js').match(/Tunnel\.TABS = \[[\s\S]*?\n {2}\];/)[0].matchAll(/(\w+): '/g)].map((m) => m[1]); assert(scenes.length === 20, 'scenes: ' + scenes.length); for (const s of scenes) assert(files.includes(s + '.svg'), 'no picture of ' + s);
 for (const f of files.filter((n) => n.endsWith('.svg'))) {
   const svg = read(`${folder}/${f}`); assert(svg.length < MOST, `${f}: ${svg.length} bytes`); assert(!/<script|<image|<foreignObject|(href|src)="(?!#)|url\((?!#)|\son\w+=/.test(svg), f + ': must hold no script and load nothing'); assert(!/NaN|undefined|Infinity/.test(svg), f + ': a number is missing');
   assert(/<title id="t">[^<]{4,}/.test(svg) && /<desc id="d">[^<]{30,}/.test(svg), f + ': needs a title and a description'); assert(/<animate/.test(svg), f + ': does not move');

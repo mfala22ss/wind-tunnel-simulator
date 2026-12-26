@@ -1,5 +1,5 @@
 /* Checks the 3D solver against flows with exact answers and against measured drag. node tests/air3.cjs exact|speed|ball|block|egg [boxes across] */
-const Tunnel = require('./load.cjs')('wing', 'pressure3', 'air3'), [, , part = 'exact', extra] = process.argv, even = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+const Tunnel = require('./load.cjs')('base', 'pressure3', 'air3'), [, , part = 'exact', extra] = process.argv, even = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 let bad = 0; const check = (name, ok, text) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${text}`); };
 /* A mildly stretched list, mirrored about its middle. */
 const uneven = (L, n) => even(0, 1, n).map((t) => L * (t - (0.25 * Math.sin(4 * Math.PI * t)) / (4 * Math.PI)));

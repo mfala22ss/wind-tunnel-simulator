@@ -1,8 +1,8 @@
 /* Checks the solver against results it was not tuned to.
    1. Flow past a cylinder in a channel at Reynolds 100 (Schafer and Turek 1996, case 2D-2):
       Strouhal 0.295-0.305, peak lift 0.99-1.01, peak drag 3.22-3.24.
-   2. Two independent ways of measuring the force on the wing must agree. */
-const Tunnel = require('./load.cjs')('wing', 'mesher', 'linear', 'flow');
+   2. Two independent ways of measuring the force on a wing must agree. */
+const Tunnel = require('./load.cjs')('base', 'mesher', 'linear', 'flow', 'bodies');
 const assert = require('assert');
 const tests = {
   cylinder() {
@@ -17,12 +17,12 @@ const tests = {
     assert(Math.abs(strouhal / 0.3 - 1) < 0.03 && Math.abs(peakLift - 1) < 0.06 && Math.abs(peakDrag / 3.23 - 1) < 0.03);
   },
   force() {
-    for (const [angle, flap] of [[0, 0], [12, 0], [0, 20]]) {
-      const flow = new Tunnel.Flow(Tunnel.wingMesh(flap), { angle });
+    for (const angle of [0, 6, 12]) {
+      const flow = new Tunnel.Flow(Tunnel.finMesh(), { viscosity: 2e-6 }); flow.place(angle); flow.prepare();
       for (let i = 0; i < 400; i++) flow.step();
       const a = flow.surfaceForces(), b = flow.forces();
-      console.log(`force ${angle}/${flap}: surface lift ${a.lift.toFixed(3)} drag ${a.drag.toFixed(4)}; balance lift ${b.lift.toFixed(3)} drag ${b.drag.toFixed(4)}`);
-      assert(Math.abs(a.lift - b.lift) < 0.05 && Math.abs(a.drag - b.drag) < 0.02);
+      console.log(`force at ${angle} degrees: surface lift ${a.lift.toFixed(3)} drag ${a.drag.toFixed(4)}; balance lift ${b.lift.toFixed(3)} drag ${b.drag.toFixed(4)}`);
+      assert(Math.abs(a.lift - b.lift) < 0.05 && Math.abs(a.drag - b.drag) < 0.02); assert(angle ? b.lift > 0.2 : Math.abs(b.lift) < 0.05);
     }
   },
 };

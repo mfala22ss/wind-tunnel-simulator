@@ -1,5 +1,5 @@
 /* The shock solver against exact answers. node tests/gas.cjs <tube|wedge|nozzle>, or nose with Mach numbers, e.g. nose 1.5 2 3 4 */
-const assert = require('assert'), Tunnel = require('./load.cjs')('wing', 'gas-laws', 'gas', 'gas-shapes'), L = Tunnel.Laws, S = Tunnel.GAS_SHAPES, D = Math.PI / 180, part = process.argv[2], off = (a, b) => Math.abs(a / b - 1);
+const assert = require('assert'), Tunnel = require('./load.cjs')('base', 'gas-laws', 'gas', 'gas-shapes'), L = Tunnel.Laws, S = Tunnel.GAS_SHAPES, D = Math.PI / 180, part = process.argv[2], off = (a, b) => Math.abs(a / b - 1);
 const free = (M) => ({ rho: 1, u: 1, v: 0, p: 1 / (1.4 * M * M) });
 const settle = (gas, time) => { const t = performance.now(); let n = 0; for (let k = 0; k < time / 0.075; k++) n += gas.run(0.075); return { ms: ((performance.now() - t) * 0.075) / time, steps: (n * 0.075) / time }; };
 const parts = {

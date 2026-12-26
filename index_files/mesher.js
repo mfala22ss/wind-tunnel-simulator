@@ -162,25 +162,6 @@ Tunnel.part(function (Tunnel) {
 
   const BOX = { left: -10, right: 30, bottom: -10, top: 10 };
   Tunnel.BOX = BOX;
-  /* Fine near the noses, tails and slot, medium around the wing and in the wake, coarse far away. */
-  Tunnel.wingMesh = function (flapDegrees, detail = 1, noseSize = 0.012) {
-    const bodies = Tunnel.wing(flapDegrees), [main, flap] = bodies;
-    const nose = [-2.5, 0], flapNose = flap.points.reduce((a, b) => (b[0] < a[0] ? b : a)), tail = flap.corners[0];
-    const marks = [[nose, noseSize], [main.corners[0], 0.012], [main.corners[1], 0.012], [flapNose, 0.014], [tail, 0.014]];
-    const other = (list, x, y) => { let d = Infinity; for (let i = 0; i < list.length; i += 3) d = Math.min(d, (list[i][0] - x) ** 2 + (list[i][1] - y) ** 2); return Math.sqrt(d); };
-    const bodySize = (x, y) => {
-      let h = 0.045; for (const [p, s] of marks) h = Math.min(h, s + 0.1 * Math.hypot(p[0] - x, p[1] - y));
-      const a = other(main.points, x, y), b = other(flap.points, x, y);
-      return Math.max(0.01, Math.min(h, Math.max(a, b) / 4.5)) / detail;
-    };
-    const fieldSize = (x, y, near) => {
-      const wake = x > tail[0] - 1 ? 0.09 + 0.025 * Math.max(0, x - tail[0]) + 0.12 * Math.max(0, Math.abs(y - tail[1] * 0.7) - 0.7 - 0.08 * (x - tail[0])) : Infinity;
-      return Math.min(wake, 0.1 + 0.16 * Math.max(0, near - 0.8)) / detail;
-    };
-    const mesh = Tunnel.mesh(bodies, BOX, { bodySize, fieldSize, largest: 0.9 / detail });
-    mesh.outlines = bodies.map((b) => b.points); mesh.corners = bodies.map((b) => b.corners); mesh.flap = flapDegrees;
-    return mesh;
-  };
   /* A cylinder one unit across, fine at its skin and along its wake. */
   Tunnel.roundMesh = function (detail = 1) {
     const points = Array.from({ length: 720 }, (_, i) => [0.5 * Math.cos((i * Math.PI) / 360), 0.5 * Math.sin((i * Math.PI) / 360)]);

@@ -1,5 +1,5 @@
 /* What the weather does to a vehicle: node tests/weather-road.cjs */
-const assert = require('assert'), Tunnel = require('./load.cjs')('wing', 'mesher', 'linear', 'flow', 'bodies', 'exact', 'terms', 'shape3', 'road-styles', 'road-traced', 'road-faces', 'road-design', 'net3', 'pressure3', 'air3', 'weather', 'engine', 'road3', 'road-engine'), CALM = Tunnel.weather.STANDARD, STEPS = 110, FROM = 40;
+const assert = require('assert'), Tunnel = require('./load.cjs')('base', 'mesher', 'linear', 'flow', 'bodies', 'exact', 'terms', 'shape3', 'road-styles', 'road-traced', 'road-faces', 'road-design', 'net3', 'pressure3', 'air3', 'weather', 'engine', 'road3', 'road-engine'), CALM = Tunnel.weather.STANDARD, STEPS = 110, FROM = 40;
 const run = (sky) => { const list = [], e = new Tunnel.Engine((m) => { if (m.type === 'state' && m.step) list.push({ drag: m.drag, ...m.now }); }); e.handle({ type: 'set', values: { sky } }); e.handle({ type: 'start', scene: 'car', detail: 1, values: { speed: 100, thick: 0 } }); for (let i = 0; i < STEPS; i++) e.advance(); return list; };
 const calm = run(CALM), gusty = run({ ...CALM, gusts: 0.3 }), high = run({ ...CALM, high: 4000 }), winds = gusty.map((s) => s.wind), thin = Tunnel.weather({ ...CALM, high: 4000 }).times.density;
 assert(calm.every((s) => s.wind === 1), 'no gusts: the wind is as fast as the vehicle');

@@ -1,5 +1,5 @@
 /* The gas laws against values printed in NACA Report 1135 (air, ratio of specific heats 1.4), and against the equations themselves. */
-const assert = require('assert'), Tunnel = require('./load.cjs')('wing', 'gas-laws'), L = Tunnel.Laws, D = Math.PI / 180;
+const assert = require('assert'), Tunnel = require('./load.cjs')('base', 'gas-laws'), L = Tunnel.Laws, D = Math.PI / 180;
 const near = (name, got, want, slack) => { assert(Math.abs(got - want) <= slack, `${name}: ${got} not ${want}`); console.log('ok', name, got.toPrecision(6)); };
 const s = L.shock(2); near('shock at Mach 2, pressure', s.p, 4.5, 1e-9); near('density', s.rho, 2.6667, 1e-4); near('Mach after', s.M, 0.57735, 1e-5); near('total pressure kept', s.p0, 0.72087, 1e-5);
 near('area ratio at Mach 2', L.area(2), 1.6875, 1e-4); near('turn by fan at Mach 2', L.fan(2) / D, 26.38, 0.005); near('nose pressure at Mach 2', L.nose(2), 5.6404, 1e-3); near('shock angle, Mach 2 turned 10 degrees', L.slanted(2, 10 * D).beta / D, 39.31, 0.01); assert.equal(L.slanted(1.5, 20 * D), null); near('sharpest turn at Mach 2', L.sharpest(2) / D, 22.97, 0.01);

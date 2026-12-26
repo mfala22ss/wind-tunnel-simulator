@@ -31,7 +31,7 @@
       const choices = (list, on) => list.map(([key, label]) => `<button type="button" data-key="${key}" aria-pressed="${key === on}">${label}</button>`).join('');
       $('picker').hidden = false; $('picker').innerHTML = choices(Object.entries(Tunnel.TABS.find(([t]) => t === scene.group)[2]), name); this.reveal($('picker')); $('looks').hidden = !scene.views; $('views').innerHTML = choices((scene.views || []).map((v) => [v, v]), 'Angle'); $('title').textContent = scene.title;
       $('dials').className = scene.dials.length > 2 ? 'many' : '';
-      $('dials').innerHTML = scene.dials.map(({ key, label, min, max, step, ticked, says, ends = says }) => `<div class="dial"><label for="${key}">${label}</label><output id="${key}-now" for="${key}"></output><i class="track${ticked ? ' ticked' : ''}" aria-hidden="true"></i>
+      $('dials').innerHTML = scene.dials.map(({ key, label, min, max, step, says, ends = says }) => `<div class="dial"><label for="${key}">${label}</label><output id="${key}-now" for="${key}"></output><i class="track" aria-hidden="true"></i>
         <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${this.values[key]}"><span class="ends" aria-hidden="true"><span>${ends ? ends[0] : Tunnel.signed(min) + ' Min'}</span><span>${ends ? ends[1] : max + ' Max'}</span></span></div>`).join('');
       for (const { key } of scene.dials) this.paint(key);
       $('layers').innerHTML = scene.layers.map(([key, label, tip]) => `<button type="button" data-key="${key}" data-layer="${key}" aria-pressed="${this.layers[key]}" title="${tip}">${EYE}<span>${label}</span></button>`).join('');
