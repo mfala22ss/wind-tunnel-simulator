@@ -7,7 +7,7 @@ Tunnel.part(function (Tunnel) {
   const ease = (at, want, most) => (Math.abs(want - at) < 1e-3 ? want : at + Math.max(-most, Math.min(most, 0.2 * (want - at))));
 
   Tunnel.Engine = class {
-    constructor(post) { this.post = post; this.meshes = new Map(); this.scene = 'wing'; }
+    constructor(post) { this.post = post; this.meshes = new Map(); this.scene = 'wing'; this.sky = Tunnel.sky; }
     meshFor(flap) {
       const key = flap + '/' + this.detail;
       if (!this.meshes.has(key)) this.meshes.set(key, Tunnel.wingMesh(flap, this.detail));
@@ -15,7 +15,7 @@ Tunnel.part(function (Tunnel) {
     }
     handle(message) {
       if (message.type === 'start') { Object.assign(this, message.values, { scene: message.scene || 'wing', detail: message.detail }); this.begin(); }
-      if (message.type === 'set') Object.assign(this, message.values);
+      if (message.type === 'set') Object.assign(this, message.values); if (message.values?.sky) this.sky = Tunnel.weather(message.values.sky);
       if (message.type === 'steps') for (let i = 0; i < message.count; i++) this.advance();
       if (message.type === 'reset') this.begin();
       if (message.type === 'ahead') this.meshAhead();
@@ -35,17 +35,17 @@ Tunnel.part(function (Tunnel) {
       if (this.kind === 'exact') { this.flow.wanted = this.value; this.flow.step(); this.count++; const { fastest, spin } = this.flow.peaks(); this.report({ lift: fastest, pressureDrag: spin }); return; }
       if (this.kind === 'road') { this.advanceRoad(); return; } if (this.kind === 'flapping') { this.advanceFlapping(); return; }
       if (this.kind === 'cylinder') { this.advanceCylinder(); return; } if (this.kind === 'more') { this.advanceMore(); return; }
-      const { flow } = this; flow.target = this.angle; flow.flapTarget = this.flap;
+      const { flow, sky } = this; flow.viscosity = 1e-5 * sky.times.thin; flow.gusts = sky.gusts; flow.target = this.angle; flow.flapTarget = this.flap;
       const nearest = Math.round(flow.flap / FLAP_HOP) * FLAP_HOP, hopped = nearest !== flow.mesh.flap && Math.abs(flow.flap - flow.mesh.flap) > 0.6 * FLAP_HOP;
       if (hopped) { flow.changeMesh(this.meshFor(nearest)); this.announce(); }
       flow.step(); this.count++;
       /* On the step that swaps the mesh the pressure settles onto the new triangles; that jolt is not aerodynamics, so repeat the last force. */
       const measured = flow.forces(), force = hopped && this.force ? this.force : measured; this.force = measured;
       if (!Number.isFinite(measured.lift + measured.drag)) { this.post({ type: 'trouble' }); this.begin(); return; }
-      this.report(force);
+      this.report({ lift: force.lift * sky.times.density, pressureDrag: (force.pressureDrag ?? 0) * sky.times.density });
     }
     advanceCylinder() {
-      const { flow, now } = this; now.reynolds = ease(now.reynolds, this.reynolds, 4); now.spin = ease(now.spin, this.spin, 0.05); flow.viscosity = 1 / now.reynolds;
+      const { flow, now, sky } = this; flow.gusts = sky.gusts; now.reynolds = ease(now.reynolds, Math.max(20, Math.min(180, this.reynolds / sky.times.thin)), 4); /* thicker air lowers the Reynolds number of the same wind and cylinder */ now.spin = ease(now.spin, this.spin, 0.05); flow.viscosity = 1 / now.reynolds;
       flow.roll = 2 * (now.spin + Tunnel.nudge(Math.max(0, flow.time - flow.buildUp))); now.turned += flow.roll * Tunnel.STEP; flow.step(); this.count++;
       const { lift, drag } = flow.forces(); if (!Number.isFinite(lift + drag)) { this.post({ type: 'trouble' }); this.begin(); return; }
       this.report({ lift: 2 * lift, pressureDrag: 2 * drag }); // coefficients: the cylinder is 1 across

@@ -3,7 +3,7 @@ Tunnel.part(function (Tunnel) {
   const AT_ONCE = 2; /* steps of the solver between two pictures */
   Object.assign(Tunnel.Engine.prototype, {
     beginRoad() {
-      const { key } = Tunnel.SOLIDS[this.scene], setting = key ? this[key] : 0; this.road = new Tunnel.RoadAir(this.scene, setting, this.speed, 10 ** (this.thick || 0), this.detail > 1 ? 1.25 : 1); this.now = { speed: this.speed, thick: this.thick || 0, road: 0, ...(key && { [key]: setting }) };
+      const { key } = Tunnel.SOLIDS[this.scene], setting = key ? this[key] : 0; this.road = new Tunnel.RoadAir(this.scene, setting, this.speed, 10 ** (this.thick || 0) * this.sky.times.thin, this.detail > 1 ? 1.25 : 1); this.now = { speed: this.speed, thick: this.thick || 0, road: 0, ...(key && { [key]: setting }) };
       const { ax } = this.road.air, cut = (list, n) => Float32Array.from(list.subarray(2, 2 + n)); this.meshId = (this.meshId || 0) + 1; this.post({ type: 'grid', id: this.meshId, scene: this.scene, faces: ax.map((a) => cut(a.face, a.n + 1)), mids: ax.map((a) => cut(a.mid, a.n)), pace: AT_ONCE * this.road.air.dt }); this.sendSkins(); this.reportRoad({ lift: 0, drag: 0 });
     },
     sendSkins() {
@@ -13,9 +13,9 @@ Tunnel.part(function (Tunnel) {
     },
     advanceRoad() {
       const { road, now, scene } = this, { key } = Tunnel.SOLIDS[scene], near = (at, want, most) => (Math.abs(want - at) < 1e-3 ? want : at + Math.max(-most, Math.min(most, 0.15 * (want - at))));
-      now.speed = near(now.speed, this.speed, 6); now.thick = near(now.thick, this.thick || 0, 0.1); road.set(now.speed, 10 ** now.thick); if (key && now[key] !== this[key]) { now[key] = this[key]; road.shape(now[key]); this.sendSkins(); }
+      now.speed = near(now.speed, this.speed, 6); now.thick = near(now.thick, this.thick || 0, 0.1); road.set(now.speed, 10 ** now.thick * this.sky.times.thin); if (key && now[key] !== this[key]) { now[key] = this[key]; road.shape(now[key]); this.sendSkins(); }
       const { air } = road, from = air.time; let push = [0, 0], terms = null; for (let i = 0; i < AT_ONCE; i++) { if (i === AT_ONCE - 1 && this.spot) terms = air.stepWithTerms(this.spot); else air.step(); const two = scene === 'convoy' ? [air.shares[0][0], air.shares[1][0]] : [scene === 'racer' ? air.shares[1][2] + air.shares[2][2] : air.force[2], air.force[0]]; push = push.map((v, n) => v + two[n] / AT_ONCE); }
-      now.road += air.time - from; this.count++; if (air.broken) { this.post({ type: 'trouble' }); this.begin(); return; } const newtons = Tunnel.AIR_DENSITY * (now.speed / 3.6) ** 2; this.reportRoad({ lift: push[0] * newtons, drag: push[1] * newtons }, terms);
+      now.road += air.time - from; this.count++; if (air.broken) { this.post({ type: 'trouble' }); this.begin(); return; } const newtons = Tunnel.AIR_DENSITY * this.sky.times.density * (now.speed / 3.6) ** 2; this.reportRoad({ lift: push[0] * newtons, drag: push[1] * newtons }, terms);
     },
     reportRoad({ lift, drag }, terms = null) {
       const { air } = this.road, { ax: [X, Y, Z], stride: [, sy, sz], vel: [u, v, w], p } = air, size = X.n * Y.n * Z.n, [a, b, c, q] = [0, 1, 2, 3].map(() => new Float32Array(size)), flow = new Float32Array(4 * size); let o = 0;

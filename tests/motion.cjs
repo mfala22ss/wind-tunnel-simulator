@@ -1,6 +1,6 @@
 /* The way the original starts, turns and moves its flap, against ours. Values read from its chart and sliders, see reference.json. */
 const assert = require('assert'), { motion: want } = require('./reference.json');
-const Tunnel = require('./load.cjs')('wing', 'mesher', 'linear', 'flow', 'bodies', 'locate', 'exact', 'terms', 'shape3', 'engine', 'movers');
+const Tunnel = require('./load.cjs')('wing', 'mesher', 'linear', 'flow', 'bodies', 'locate', 'exact', 'terms', 'shape3', 'weather', 'engine', 'movers');
 const near = (name, got, [low, high]) => { const ok = got >= low && got <= high; console.log(`${ok ? 'pass' : 'FAIL'} ${name}: ${+got.toFixed(3)} (${low} to ${high})`); if (!ok) process.exitCode = 1; };
 const parts = {
   start() { const s = run(130); near('fastest air at first step', s[1].fastest, [0, 0.1]); const drag = s.map((q) => q.drag), peak = Math.max(...drag); near('drag peak while the wind builds', peak, want.start.dragPeak); near('step of that peak', drag.indexOf(peak), want.start.dragPeakStep); near('drag at step 100', drag[100], want.start.dragAfter); },

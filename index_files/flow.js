@@ -122,7 +122,7 @@ Tunnel.part(function (Tunnel) {
     /* roll: how fast a round body at the origin spins, anticlockwise. */
     given(i) { return this.still[i] ? -this.roll * this.y[i] : this.wind * this.inflow(this.mesh.y[i]); }
     /* The wind rises smoothly from still air over the first buildUp units of time. */
-    get wind() { return this.time < this.buildUp ? (1 - Math.cos((Math.PI * this.time) / this.buildUp)) / 2 : 1; }
+    get wind() { return this.time < this.buildUp ? (1 - Math.cos((Math.PI * this.time) / this.buildUp)) / 2 : 1 + (this.gusts ? Tunnel.gust(this.time - this.buildUp, this.gusts) * Math.min(1, (this.time - this.buildUp) / 4) : 0); }
 
     /* Speed up and slow down gently, and arrive without overshooting. */
     ease(at, target, spin) {

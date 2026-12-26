@@ -65,7 +65,7 @@
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    const seconds = Math.min(0.05, (now - last) / 1000); last = now; if (scene.solid) { if (!stage) return; stage.frame(seconds, running); equation.frame(seconds, controls.layers.equation, now); chart.draw(); say(stage.told); if (now - spokenAt > 6000) { spokenAt = now; $('spoken').textContent = stage.words(); } return; }
+    const seconds = Math.min(0.05, (now - last) / 1000); last = now; if (scene.solid) { if (!stage) return; stage.frame(seconds, running); equation.frame(seconds, controls.layers.equation, now); chart.draw(); say(stage.told); if (now - spokenAt > 6000) { spokenAt = now; $('spoken').textContent = stage.words(); } Tunnel.tools?.frame(now); return; }
     view.resize();
     if (!wait.length) return;
     let passed = 0;
@@ -93,6 +93,7 @@
     for (const { key } of scene.dials) controls.paint(key, values[key]);
     equation.frame(seconds, controls.layers.equation, now); chart.draw(); if (scene.facts && now > factsAt) { factsAt = now + 400; say(chart.lift.length > steadyFrom + LEAST ? scene.facts(values, { lift: recent(chart.lift), drag: recent(chart.drag) }) : ''); }
     if (now - spokenAt > 6000 && a.step) { spokenAt = now; $('spoken').textContent = `${scene.lines[0]} ${Tunnel.format(a.lift)}, ${scene.lines[1].toLowerCase()} ${Tunnel.format(a.drag)}`; }
+    Tunnel.tools?.frame(now);
   }
 
   $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { (stage || span)?.look(); if (!stage || stage.receive) { send({ type: 'reset' }); asked = 0; rhythm.clear(); } play(true); });
@@ -106,11 +107,13 @@
     if (fingers.size === 1) { view.centre = { x: view.held.x - (e.clientX - was[0]) / view.scale, y: view.held.y + (e.clientY - was[1]) / view.scale }; view.moved = true; return; }
     const [p, q] = [...fingers.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (spread) zoomAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, d / spread); spread = d;
   });
-  for (const type of ['pointerup', 'pointercancel']) surface.addEventListener(type, (e) => { press = null; fingers.delete(e.pointerId); spread = 0; if (!fingers.size) surface.classList.remove('dragging'); });
+  for (const type of ['pointerup', 'pointercancel']) surface.addEventListener(type, (e) => { if (press && type === 'pointerup' && Tunnel.tools?.picking && !scene.solid && !span) Tunnel.tools.pick(view.toAir(e.clientX, e.clientY)); press = null; fingers.delete(e.pointerId); spread = 0; if (!fingers.size) surface.classList.remove('dragging'); });
   surface.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   surface.addEventListener('dblclick', () => { if (scene.solid || span) (stage || span)?.look(); else look(); });
   addEventListener('hashchange', () => go(location.hash.slice(1)));
 
+  /* What the Tools panel may look at, and the one thing it may ask for: other weather. */
+  Tunnel.now = () => ({ name, scene, view, tracers, chart, stage, span, detail, controls, equation, a: wait[0], triangles: meshes.get(wait[0]?.mesh)?.triangles, locator: meshes.get(wait[0]?.mesh)?.locator, room: view.room, settled: stage?.steadyFrom ?? steadyFrom, nodes: scene.tab === 'vehicles' ? stage?.peek().boxes : wait[0]?.x.length, air: (sky) => { send({ type: 'set', values: { sky } }); steadyFrom = Math.max(steadyFrom, chart.lift.length + SETTLING); stage?.settle?.(); stage?.show?.(); stage?.learn && scene.tab === 'aeroplane' && stage.learn(); } });
   Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, scene: name, ...wait[0]?.now, plane: scene.tab === 'aeroplane' ? stage?.peek() : undefined, equation: equation.peek(), rhythm: rhythm.value, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => [p.id, p.x, p.y]), get lengths() { return tracers.lengths(); }, box: scene.solid ? null : tracers.bounds(), span: span?.peek(), room: view.room, seen: scene.solid ? null : [...view.toAir(0, view.height), ...view.toAir(view.width, 0)], running, ...(scene.tab === 'vehicles' ? stage?.peek() : {}) });
-  controls.running(running); go(Tunnel.SCENES[location.hash.slice(1)] ? location.hash.slice(1) : 'wing'); requestAnimationFrame(frame);
+  Tunnel.tools?.begin(); controls.running(running); go(Tunnel.SCENES[location.hash.slice(1)] ? location.hash.slice(1) : 'wing'); requestAnimationFrame(frame);
 })();

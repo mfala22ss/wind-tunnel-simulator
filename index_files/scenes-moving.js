@@ -3,7 +3,7 @@
   const { SCENES, TABS, SHARED: { AIR, RIVALS, ON, COLOURS, N } } = Tunnel, whole = (v) => Tunnel.signed(Math.round(v).toLocaleString('en-AU'));
   const SPEED = { key: 'speed', label: 'Speed (km/h)', min: 20, max: 200, step: 5, value: 100 };
   const thicker = (v) => (v ? `${Math.round(10 ** v).toLocaleString('en-AU')}\u00d7` : 'Air'), THICK = { key: 'thick', label: 'Viscosity (times air)', min: 0, max: 4, step: 0.5, value: 0, says: thicker, ends: ['Air', '10,000\u00d7'] };
-  const kilowatts = (force, speed) => ((force * speed) / 3600).toFixed(1), coefficient = (force, { speed, area }) => (force / (0.5 * Tunnel.AIR_DENSITY * (speed / 3.6) ** 2 * area)).toFixed(2);
+  const kilowatts = (force, speed) => ((force * speed) / 3600).toFixed(1), coefficient = (force, { speed, area }) => (force / (0.5 * Tunnel.AIR_DENSITY * Tunnel.sky.times.density * (speed / 3.6) ** 2 * area)).toFixed(2);
   const cost = (v, mean) => `Average drag ${whole(mean.drag)} N, or ${kilowatts(mean.drag, v.speed)} kW. Drag coefficient ${coefficient(mean.drag, v)}`;
   const lessonsFor = [
     [{ scene: 'car' }, 'Car', 'A low nose and a sloping back. Most of the drag comes from the low pressure left behind the tail. Turn on Pressure to see it on the body.'],

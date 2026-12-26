@@ -37,7 +37,7 @@
     speed(p) { return pushed(this.lattice.air(p, 0.14), p); }
     /* The terms of the equation, each worked out separately from the speeds around one spot behind the wing. The flow is steady, so nothing changes at a fixed spot; pressure comes from Bernoulli's law. */
     learn() {
-      const { spot } = this, H = 0.02, at = (p) => this.speed(p), v = at(spot), carried = [0, 0, 0], pressure = [0, 0, 0], friction = [0, 0, 0], nu = AIR / Plane.SPEED, half = (q) => (q[0] ** 2 + q[1] ** 2 + q[2] ** 2) / 2;
+      const { spot } = this, H = 0.02, at = (p) => this.speed(p), v = at(spot), carried = [0, 0, 0], pressure = [0, 0, 0], friction = [0, 0, 0], nu = (AIR * Tunnel.sky.times.thin) / Plane.SPEED, half = (q) => (q[0] ** 2 + q[1] ** 2 + q[2] ** 2) / 2;
       for (let d = 0; d < 3; d++) { const a = at(spot.map((q, i) => q + (i === d ? H : 0))), b = at(spot.map((q, i) => q - (i === d ? H : 0))); pressure[d] = (half(a) - half(b)) / (2 * H); for (let i = 0; i < 3; i++) { carried[i] += (v[d] * (a[i] - b[i])) / (2 * H); friction[i] += (nu * (a[i] - 2 * v[i] + b[i])) / (H * H); } }
       this.equation.take(Tunnel.balance({ change: [0, 0, 0], carried, pressure, friction, speed: v }), 1, Plane.SPEED ** 2);
     }
@@ -74,7 +74,7 @@
       for (let d = 0; d < DARTS; d++) { const s = ((((phase + d) * each + (still ? 0 : this.travelled / dt)) % (points - 5)) + points - 5) % (points - 5), e = s + reach / dt, fade = Math.min(1, s / 12, (points - 5 - s) / 12); this.view.add(along(s, 0), along(s, 1), along(s, 2), along(e, 0), along(e, 1), along(e, 2), r, g, b, 0.9 * fade); }
     }
     show() {
-      const f = this.forces, push = 0.5 * Plane.DENSITY * Plane.SPEED ** 2 * Plane.AREA, round = (v, n) => Tunnel.signed((Math.round(v / n) * n).toLocaleString('en-AU')), turns = []; this.said = {};
+      const f = this.forces, push = 0.5 * Plane.DENSITY * Tunnel.sky.times.density * Plane.SPEED ** 2 * Plane.AREA, round = (v, n) => Tunnel.signed((Math.round(v / n) * n).toLocaleString('en-AU')), turns = []; this.said = {};
       for (const [key, arm, most, yes, no] of [['roll', Plane.SPAN, 0.12, 'rolls right', 'rolls left'], ['pitch', Plane.CHORD, 0.5, 'nose rises', 'nose drops'], ['yaw', Plane.SPAN, 0.045, 'nose swings right', 'nose swings left']]) {
         const word = f[key] > 0 ? yes : no; this.said[key] = Math.abs(f[key]) < 1e-4 ? 'balanced' : `${round(Math.abs(f[key] * push * arm), 10)} N m, ${word}`; if (Math.abs(f[key]) > STEADY * most) turns.push(word);
       }
