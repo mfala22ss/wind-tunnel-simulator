@@ -1,11 +1,13 @@
 # Smoke Tunnel
 
-A live wind tunnel in the browser, with four tabs:
+A live wind tunnel in the browser, with six tabs that share one layout:
 
 | Tab | What it shows | How the air is found |
 | --- | --- | --- |
 | Wing | A wing with a slotted flap | Flow equations solved on a mesh while you watch |
 | Cylinder | Vortices peeling off a round body; Reynolds number and spin | The same solver, with no turbulence model |
+| Vehicles | A car, a lorry with a roof fairing, a race car, and two vans in a slipstream | The same solver, on a slice along the centre line |
+| Flapping | A wing that beats and twists, and pushes itself along | The same solver, on a moving mesh |
 | Basic flows | Shear, channel, head-on, one vortex, an array of vortices | Exact formulas, proved in Lean |
 | Aeroplane | A light aeroplane in 3D with ailerons, elevator and rudder | Vortex lattice method |
 
@@ -21,7 +23,8 @@ Open `index.html`. It needs no install, build step or internet, only a browser w
 | `flow.js` | The flow equations: linear finite elements, second-order time steps, pressure projection, moving mesh, mixing-length turbulence, log-law friction for a rough wall, forces |
 | `exact.js` | The five basic flows, straight from their formulas |
 | `engine.js` | Runs the solver in a background worker, turns the wing gradually and changes mesh as the flap moves |
-| `scenes.js` | What each tab holds: sliders, layers, shapes, lessons and words |
+| `bodies.js`, `movers.js` | Vehicle and flapping-wing shapes and meshes; how the engine runs them |
+| `scenes.js`, `scenes-moving.js` | What each tab holds: sliders, layers, shapes, lessons and words |
 | `plane.js`, `lattice.js` | The aeroplane's surfaces; the vortex lattice solver, its forces and the air around it |
 | `plane-shape.js`, `plane-view.js`, `plane-app.js` | The 3D model, its drawing, and the aeroplane tab |
 | `locate.js`, `tracers.js` | Finds the triangle under a point; drifting arrows, streaklines, velocity arrows |
@@ -62,6 +65,23 @@ Vortex rhythm (Strouhal number) against Williamson's published formula, not tune
 
 It runs 2.5 to 4.3% fast. The tunnel walls probably explain part of that; this was not tested separately. At 30 nothing sheds, as expected.
 
+### Vehicles and Flapping tabs
+
+| Check | Here | Expected |
+| --- | --- | --- |
+| Square bar, drag coefficient | 1.90 | about 2.1, measured |
+| Square bar, vortex rhythm | 0.147 | about 0.13, measured |
+| Small up and down beat, swing in lift | 0.217 | 0.232, Theodorsen's thin-wing theory |
+
+| Vehicle | Drag coefficient on height |
+| --- | --- |
+| Car | 0.22 |
+| Lorry, without and with fairing | 2.08, 1.63 |
+| Vans 1.5 m apart, front and rear | 2.23, -0.57 (pulled along) |
+| Vans 8 m apart, front and rear | 2.69, 0.49 |
+
+Limits: a flat slice, so air cannot escape round the sides and boxy vehicles show far more drag than real ones. The wheels are drawn but do not touch the air, and the road is frictionless, which is the same as a road moving with the air. The vehicle shapes and the big wing beats are not compared with experiment. The expected square-bar values come from secondary sources.
+
 ### Aeroplane tab
 
 | Check | Here | Expected |
@@ -84,18 +104,19 @@ The proofs cover the formulas. The JavaScript that types them in, the mesh solve
 
 `PW` must point to a `playwright-core` folder, and Google Chrome must be installed. Run the `ui.cjs` parts one at a time, because they share the graphics card.
 
-Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.cjs steady` fails if one appears or vanishes in view. More of them are let in on the stream that meets the wing, so arrow crowding shows nothing about the air. Zooming out thins them. Slow arrows are stretched to about 8 pixels so they can be read; they shrink away only where the air is almost still.
+Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.cjs steady` fails if one appears or vanishes in view. More of them are let in on the stream that meets the wing, so arrow crowding shows nothing about the air. Zooming out thins them. Slow arrows are stretched to about 10 pixels so they can be read; they shrink away only where the air is almost still.
 
     node tests/mesh.cjs
     node tests/engine.cjs
     node tests/exact.cjs
     node tests/plane.cjs
     node tests/round.cjs 100            # Reynolds number, then an optional spin
+    node tests/bodies.cjs car           # also: square, heave, flap, lorry, racer, convoy
     node tests/benchmark.cjs cylinder
     node tests/benchmark.cjs force
     node tests/compare.cjs
     node tests/motion.cjs turn          # also: start, flap
-    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, tabs, plane, use, small, blocked
+    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked
 
 ## Credits
 
