@@ -1,5 +1,5 @@
 /* Opens the real page from disk, offline, and uses it. node tests/ui.cjs <part> [screenshot folder]
-   Parts: gases, waves, fluids, motion, steady, steady-flows, full, layout, layout-small, road, tabs, hide, plane, use, small, blocked, equation, air, pace, span, span-flows, span-use, tools, tools-save, tools-all, tools-more, garage, garage-road, garage-small, slow, slow-3d. Two at a time is fine, but motion, air, pace, slow, slow-3d and span-use measure time: run those alone. */
+   Parts: gases, waves, fluids, motion, steady, steady-flows, full, layout, layout-small, road, tabs, hide, plane, use, small, blocked, equation, air, pace, span, span-flows, span-use, tools, tools-save, tools-days, tools-all, tools-more, garage, garage-road, garage-small, slow, slow-3d. Two at a time is fine, but motion, air, pace, slow, slow-3d and span-use measure time: run those alone. */
 const { chromium } = require(process.env.PW), path = require('path'), assert = require('assert');
 const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
 const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);

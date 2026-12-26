@@ -140,7 +140,9 @@ The catalogues hold published figures. What the page works out from them is a se
 
 ## Weather
 
-Temperature, height, humidity and gusts set the density, viscosity and speed of sound of the air, and those feed the flow. On the road and on the aeroplane a gust is treated as a steady wind of that moment's strength: the pattern stays and the push follows the square of the wind. Up and down gusts are not worked out. `tests/weather-road.cjs` checks both rules on the car. Rain is not worked out: the page only points to NASA's tests of lift lost on a wet wing.
+Temperature, height, humidity and gusts set the density, viscosity and speed of sound of the air, and those feed the flow. On the wing, on the road and on the aeroplane a gust is treated as a steady wind of that moment's strength: the pattern stays and the push follows the square of the wind. Up and down gusts are not worked out. `tests/weather-road.cjs` checks both rules on the car, and `tests/weather.cjs` checks the wing. The slotted wing needs this rule: when the whole tunnel sped up, its two ways of measuring lift disagreed (3.46 against 1.69, where steady wind gives 2.07 and 2.08), so the solver is not to be trusted there in a fast-changing wind. The cylinder passes: in a surge of 0.1 its drag rises by 0.28 to 0.30 at once, against 0.314 from the exact law.
+
+The weather panel averages a flow that beats over whole beats only. While gusts blow, the flat tabs show the lowest and highest value instead of an average. Rain is not worked out: the page only points to NASA's tests of lift lost on a wet wing.
 
 ## Aeroplane tab
 
@@ -154,4 +156,4 @@ Forces cover the wing, tail and fin. No friction, stall or lift from the body, a
 
 Engines follow Froude's actuator disc law. `tests/plane-solid.cjs` checks on one aeroplane in nine that the air thrown back carries exactly the thrust asked for, and that the stream neither makes nor loses air. Thrust is set as a multiple of the drag, and that drag includes a typical allowance for skin and body (3% of the wing area for propellers, 2% for jets) that is not solved. Swirl is left out.
 
-Arrows are kept outside every vehicle and aeroplane by a map of the distance to its skin. Before that, 260 of the 873 arrows near the car were inside it. `ui.cjs solid` and `solid-planes` now count under 1%, measured against the true shape.
+Arrows are kept outside every vehicle and aeroplane by a map of the distance to its skin. Before that, 260 of the 873 arrows near the car were inside it. Now `ui.cjs solid` looks at each vehicle 15 times and allows 1 in 2,000 more than 3 cm under the true skin, and `solid-planes` allows 1% on aeroplanes.

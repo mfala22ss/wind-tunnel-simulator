@@ -29,6 +29,8 @@
     /* Heavier or lighter air changes the push at once and leaves the flow as it was, so the average carries on; only the raw numbers on the chart start a new count. */
     weather() { this.sameAir = this.chart.lift.length + AHEAD; this.toldAt = 0; }
     get settled() { return Math.max(this.steadyFrom, this.sameAir); }
+    /* How much of the wait for a fair average is over, in per cent. */
+    get progress() { const { crossing } = this, end = this.steadyFrom + crossing; return Math.max(0, Math.min(99, Math.round(100 * (1 - (end - this.chart.lift.length) / (crossing + Math.max(crossing, START_UP)))))); }
     get crossing() { return (SETTLING * (this.space.right - this.space.left)) / (this.grid?.pace || 0.1); }
 
     receive(m) {
@@ -105,7 +107,7 @@
       }
       this.view.drawStreaks(1.6, false);
     }
-    average() { const now = performance.now(); if (now < (this.toldAt || 0)) return; this.toldAt = now + 400; const { chart, steadyFrom, scene, heavy } = this, { times: { density }, gusts } = Tunnel.sky, mean = (l) => { const from = Math.ceil(Math.max(steadyFrom, l.length - RECENT)); let sum = 0; for (let i = from; i < l.length; i++) sum += l[i] / heavy[i]; return (density * sum) / (l.length - from); }; this.told = chart.lift.length > steadyFrom + this.crossing ? scene.facts({ ...this.shownNow, area: this.wait[0].area, winged: IN(this.name).winged }, (this.mean = { lift: mean(chart.lift), drag: mean(chart.drag) })) : ((this.mean = null), 'Averaging, once the new air has gone past'); if (gusts) this.told += `. Wind now ${Math.round(this.shownNow.speed * this.shownNow.wind)} km/h`; Tunnel.garage?.figures(this); }
+    average() { const now = performance.now(); if (now < (this.toldAt || 0)) return; this.toldAt = now + 400; const { chart, steadyFrom, scene, heavy } = this, { times: { density }, gusts } = Tunnel.sky, mean = (l) => { const from = Math.ceil(Math.max(steadyFrom, l.length - RECENT)); let sum = 0; for (let i = from; i < l.length; i++) sum += l[i] / heavy[i]; return (density * sum) / (l.length - from); }; this.told = chart.lift.length > steadyFrom + this.crossing ? scene.facts({ ...this.shownNow, area: this.wait[0].area, winged: IN(this.name).winged }, (this.mean = { lift: mean(chart.lift), drag: mean(chart.drag) })) : ((this.mean = null), `Averaging, once the new air has gone past: ${this.progress}%`); if (gusts) this.told += `. Wind now ${Math.round(this.shownNow.speed * this.shownNow.wind)} km/h`; Tunnel.garage?.figures(this); }
     /* For the panel of real models: what the solver finds, beside what the published drag figure would give. */
     figure(row) {
       const s = this.wait[0]; if (!s) return []; const { speed } = s.now, push = 0.5 * Tunnel.AIR_DENSITY * Tunnel.sky.times.density * (speed / 3.6) ** 2 * s.area, whole = (v) => Tunnel.signed(Math.round(v).toLocaleString('en-AU')), power = (f) => `${((f * speed) / 3600).toFixed(1)} kW`, { mean } = this, wait = 'averaging', list = [['Speed', `${Math.round(speed)} km/h`], ['Area facing the wind', `${s.area.toFixed(2)} m²`]];

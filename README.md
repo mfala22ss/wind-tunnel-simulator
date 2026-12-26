@@ -82,7 +82,7 @@ Mathlib has no fluid mechanics of its own, so the equations are stated here with
     node tests/models-road.cjs outline          # the solids follow the photo outlines
     PW=... node tests/ui.cjs layout     # the page in a real browser
 
-`PW` must point to a `playwright-core` folder, and Google Chrome must be installed. The parts of `ui.cjs` are: motion, steady, steady-flows, full, layout, layout-small, small, hide, road, tabs, plane, use, garage, garage-road, garage-small, blocked, equation, air, pace, slow, slow-3d, span, span-flows, span-use, tools, tools-save, tools-all, tools-more, gases, waves, fluids. Two can run side by side, except motion, air, pace, slow, slow-3d and span-use, which measure time and must run alone.
+`PW` must point to a `playwright-core` folder, and Google Chrome must be installed. The parts of `ui.cjs` are: motion, steady, steady-flows, full, layout, layout-small, small, hide, road, tabs, plane, use, garage, garage-road, garage-small, blocked, equation, air, pace, slow, slow-3d, span, span-flows, span-use, tools, tools-save, tools-days, tools-all, tools-more, gases, waves, fluids. Two can run side by side, except motion, air, pace, slow, slow-3d and span-use, which measure time and must run alone.
 
 ## Credits
 
