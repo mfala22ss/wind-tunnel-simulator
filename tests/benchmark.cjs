@@ -1,7 +1,8 @@
 /* Checks the solver against results it was not tuned to.
    1. Flow past a cylinder in a channel at Reynolds 100 (Schafer and Turek 1996, case 2D-2):
       Strouhal 0.295-0.305, peak lift 0.99-1.01, peak drag 3.22-3.24.
-   2. Two independent ways of measuring the force on a wing must agree. */
+   2. Air rubbing on a still, thin wing at Reynolds 1,000,000 against the turbulent flat plate of Prandtl and Schlichting.
+   3. Two independent ways of measuring the force on a wing must agree. */
 const Tunnel = require('./load.cjs')('base', 'mesher', 'linear', 'flow', 'bodies');
 const assert = require('assert');
 const tests = {
@@ -15,6 +16,12 @@ const tests = {
     const strouhal = (0.1 * (ups.length - 1)) / ((ups.at(-1) - ups[0]) * 0.005), peakLift = Math.max(...lift), peakDrag = Math.max(...drag);
     console.log(`cylinder: Strouhal ${strouhal.toFixed(4)} (0.295-0.305), peak lift ${peakLift.toFixed(3)} (0.99-1.01), peak drag ${peakDrag.toFixed(3)} (3.22-3.24), ${mesh.nodeCount} nodes`);
     assert(Math.abs(strouhal / 0.3 - 1) < 0.03 && Math.abs(peakLift - 1) < 0.06 && Math.abs(peakDrag / 3.23 - 1) < 0.03);
+  },
+  plate() {
+    const flow = new Tunnel.Flow(Tunnel.finMesh(), { viscosity: 2e-6 }); flow.place(0); flow.prepare(); let rub = 0; const warm = 400, kept = 100;
+    for (let i = 0; i < warm + kept; i++) { flow.step(); if (i >= warm) rub += flow.surfaceForces().friction / kept; }
+    const long = 2, reynolds = long / flow.viscosity, published = (0.455 / Math.log10(reynolds) ** 2.58) * long; /* two sides, each half of density times speed squared */
+    console.log(`plate at Reynolds ${reynolds}: friction ${rub.toFixed(5)}, published ${published.toFixed(5)} (${((100 * rub) / published - 100).toFixed(0)}%)`); assert(Math.abs(rub / published - 1) < 0.2);
   },
   force() {
     for (const angle of [0, 6, 12]) {

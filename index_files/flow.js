@@ -8,8 +8,11 @@ Tunnel.part(function (Tunnel) {
   const TOP_SPEED = 10; // safety limit, in wind speeds; ordinary flow here stays below about 5
   const KARMAN = 0.41, WALL_CONSTANT = 9.8;
   const SPIN_FROM = 2.95, SPIN_TO = 9.5; // the mesh turns rigidly inside, not at all outside
+  /* Published values, not fitted here. Eddies smaller than the mesh: Smagorinsky's constant is about 0.1 in sheared flow (Deardorff) and 0.17 in open flow (Lilly).
+     The layer on a wall mixes over 0.09 of its thickness (Escudier); a turbulent layer 2 long is about 0.047 thick at this Reynolds number. */
+  const EDDY_NEAR = 0.1, EDDY_FAR = 0.17, LAYER = 0.09 * 0.047;
   const GLIDE = 1.5; // how quickly the beat follows its sliders
-  Tunnel.STEP = 0.075;
+  Tunnel.STEP = 0.08;
   /* Smooth air that sticks to a cylinder: no turbulence model, nothing tuned. */
   Tunnel.roundOptions = (reynolds) => ({ slip: false, turbulent: false, viscosity: 1 / reynolds });
   /* A brief twitch of the cylinder, so the vortices need not wait for chance to start. */
@@ -17,7 +20,7 @@ Tunnel.part(function (Tunnel) {
 
   Tunnel.Flow = class {
     constructor(mesh, options = {}) {
-      Object.assign(this, { substeps: 2, viscosity: 1e-5, turbulent: true, slip: true, eddy: 0.12, eddyFar: 0.15, layer: 0.02, crosswind: 0, friction: 4, inflow: () => 1, sides: 'slip', buildUp: 0, roll: 0 }, options);
+      Object.assign(this, { substeps: 2, viscosity: 2e-6, turbulent: true, slip: true, crosswind: 0, inflow: () => 1, sides: 'slip', buildUp: 0, roll: 0 }, options);
       this.dt = (options.stepSize || Tunnel.STEP) / this.substeps; this.time = 0;
       const n = mesh.nodeCount;
       this.setMesh(mesh);
@@ -143,7 +146,7 @@ Tunnel.part(function (Tunnel) {
         const a0 = cu[n0] - wu[n0], a1 = cu[n1] - wu[n1], a2 = cu[n2] - wu[n2], b0 = cv[n0] - wv[n0], b1 = cv[n1] - wv[n1], b2 = cv[n2] - wv[n2];
         const sa = a0 + a1 + a2, sb = b0 + b1 + b2, a = sa / 3, b = sb / 3, speed = Math.sqrt(a * a + b * b) + 1e-9;
         let nu = this.viscosity;
-        if (this.turbulent) { const far = Math.min(1, Math.max(0, (gap[e] - 0.2) / 0.4)), l = Math.min(KARMAN * gap[e], Math.max(this.layer, (this.eddy + (this.eddyFar - this.eddy) * far) * length[e])); nut[e] = l * l * Math.sqrt(2 * ux * ux + 2 * vy * vy + (uy + vx) ** 2); nu += nut[e]; }
+        if (this.turbulent) { const far = Math.min(1, Math.max(0, (gap[e] - 0.2) / 0.4)), l = Math.min(KARMAN * gap[e], Math.max(LAYER, (EDDY_NEAR + (EDDY_FAR - EDDY_NEAR) * far) * length[e])); nut[e] = l * l * Math.sqrt(2 * ux * ux + 2 * vy * vy + (uy + vx) ** 2); nu += nut[e]; }
         const g0 = a * x0 + b * y0, g1 = a * x1 + b * y1, g2 = a * x2 + b * y2, h = (2 * speed) / (Math.abs(g0) + Math.abs(g1) + Math.abs(g2) + 1e-9);
         const tau = 1 / Math.sqrt((2 / dt) ** 2 + ((2 * speed) / h) ** 2 + ((4 * nu) / (h * h)) ** 2), skew = Math.max((ux + vy) / 2, -rate / 2) * (A / 12), m = (rate * A) / 12;
         const pm = (p[n0] + p[n1] + p[n2]) / 3, dpx = p[n0] * x0 + p[n1] * x1 + p[n2] * x2, dpy = p[n0] * y0 + p[n1] * y1 + p[n2] * y2;
@@ -188,7 +191,7 @@ Tunnel.part(function (Tunnel) {
       for (const i of this.wallNodes) {
         const span = Math.sqrt(nx[i] ** 2 + ny[i] ** 2), away = mass[i] / span, speed = Math.sqrt((cu[i] - su[i]) ** 2 + (cv[i] - sv[i]) ** 2) + 1e-6;
         let shear = 0.05 * speed; for (let k = 0; k < 3; k++) shear = (KARMAN * speed) / Math.log(WALL_CONSTANT * Math.max(3, (away * shear) / viscosity));
-        drag[i] = (this.friction * span * shear * shear) / speed;
+        drag[i] = (span * shear * shear) / speed;
       }
     }
     /* Pressure that makes the velocity divergence-free, then the matching velocity correction. */

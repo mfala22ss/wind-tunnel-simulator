@@ -12,9 +12,19 @@ Cylinder benchmark 2D-2 of Schafer and Turek, not used for tuning:
 | Peak lift coefficient | 0.978 | 0.99 to 1.01 |
 | Peak drag coefficient | 3.206 | 3.22 to 3.24 |
 
-The force on a wing is measured in two independent ways, from the momentum of the air and from pressure and friction on the skin. `benchmark.cjs force` holds the flapping wing still at 0, 6 and 12 degrees: lift agrees to 0.001 and drag to 0.008.
+The force on a wing is measured in two independent ways, from the momentum of the air and from pressure and friction on the skin. `benchmark.cjs force` holds the flapping wing still at 0, 6 and 12 degrees: lift agrees to 0.010 and drag to 0.005.
 
-An earlier version had a wing with a slotted flap, whose shape and numbers were fitted to another simulator. It was removed. The settings for turbulence and wall grip were chosen with that wing, and the flapping wing still uses them. Its own check is Theodorsen's theory, below.
+An earlier version had a wing with a slotted flap, whose shape and numbers were fitted to another simulator. It was removed, and the settings chosen with it were replaced by published ones:
+
+| Setting for the flapping wing | Value | Where it comes from |
+| --- | --- | --- |
+| Eddies smaller than a triangle, in sheared air near the wing | 0.10 of its size | Deardorff's value for sheared flow, rounded, as quoted in [arXiv 2202.05502](https://arxiv.org/pdf/2202.05502) |
+| The same, in open air | 0.17 of its size | Lilly's theory for even turbulence, as described by [Germano and others](http://web.stanford.edu/group/ctr/Summer/SP90/06_GERMANO.pdf) |
+| Mixing in the layer on the skin | 0.09 of its thickness | Escudier, as quoted by the [TMAP8 manual](https://tmap8.inl.gov/modules/navier_stokes/rans_theory.html); the original was not read |
+| Grip of the skin | the plain law of the wall | it used to be multiplied by 4, which gave about three times too much friction |
+| Reynolds number | 1,000,000 | chosen, inside the range of the plate formula below |
+
+`benchmark.cjs plate` checks the friction: 0.0079 on the still wing, against 0.0089 for a flat plate from [0.455 / (log10 Re)^2.58](https://www.sciencedirect.com/topics/engineering/skin-friction-drag). That is 12% low. The plate formula is for a layer that is turbulent from the front edge, and a wing is not a plate, so closer agreement would be luck.
 
 Limits: two dimensional; turbulence and wall friction are modelled on the flapping wing; air speed is capped at 10 times the wind for safety. Stall is not compared with experiment.
 
@@ -34,7 +44,7 @@ It runs 2.5 to 4.3% fast. The tunnel walls probably explain part of that; this w
 
 | Check | Here | Expected |
 | --- | --- | --- |
-| Small up and down beat, swing in lift | 0.217 | 0.232, Theodorsen's thin-wing theory |
+| Small up and down beat, swing in lift | 0.222 | 0.232, Theodorsen's thin-wing theory |
 
 The vehicles have their own three-dimensional solver (`air3.js`, `pressure3.js`).
 
@@ -46,7 +56,7 @@ The vehicles have their own three-dimensional solver (`air3.js`, `pressure3.js`)
 | Cube, 8, 9, 10, 11, 12 and 13 boxes across | 1.00, 1.14, 0.98, 1.09, 1.01, 1.10 | about 1.05, measured |
 | Smooth egg twice as long as wide, 8, 9 and 10 boxes | 0.26, 0.10, 0.35 | about 0.13 [UNVERIFIED] |
 
-| Vehicle, drag coefficient on frontal area | Normal | High resolution |
+| Vehicle, drag coefficient on frontal area | Normal | Finer mesh |
 | --- | --- | --- |
 | Car | 0.47 | 0.37 |
 | Lorry, without and with fairing | 0.81, 0.79 | 0.84, 0.79 |
@@ -110,7 +120,7 @@ This touches the picture only, never the solver, the forces or the equation's nu
 | Normal shock at Mach 2: pressure, density, Mach number after it | 4.500, 2.667, 0.5774 | the same, NACA Report 1135 |
 | Shock from a 10 degree wedge at Mach 2 | 39.31 degrees | 39.31, NACA Report 1135 |
 | Diamond wing in the solver at Mach 2, drag coefficient | 0.071 | 0.073, shock and fan theory |
-| Round nose, pressure at its tip | 5.70 (5.64 at high resolution) | 5.64 |
+| Round nose, pressure at its tip | 5.70 (5.64 on the finer mesh) | 5.64 |
 | Gap between the nose and its shock | within about 10% of a published fit | Billig |
 | Warm layer starts to turn over between | Rayleigh 640 and 680 | 657.5, smooth plates |
 | How fast it grows at 1,500 | 0.03016 | 0.03027 |
