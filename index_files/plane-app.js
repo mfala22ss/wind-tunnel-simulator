@@ -6,6 +6,8 @@
   const PACE = 2.2; /* metres of air per second on screen: the wind is slowed about 23 times so the eye can follow it */
   const VIEWS = { Angle: [-0.62, 0.36, 17], Side: [0, 0.03, 18], Front: [-Math.PI / 2 + 0.001, 0.05, 23], Top: [0, 1.5, 25] }, G = 9.81;
   const AIR = 1.48e-5; /* friction of air, m2/s */
+  /* Three boxes of air around the aeroplane, one inside the other; the widest reaches past the edges of the picture. */
+  const ARROWS = 9000, ZONES = { low: [[-3.6, -7.2, -1.5], [-9, -12, -5], [-24, -25, -17]], high: [[11, 7.2, 3.2], [18, 12, 6.5], [27, 25, 17]], reach: 1.5, life: [150, 400] };
   const TEAL = [0, 0.4, 0.41], RED = [0.78, 0.05, 0.05], BLUE = [0, 0.25, 0.8];
   /* The body only pushes the drawn air aside: sources along its length, as strong as its section grows (slender body rule). It adds no lift. */
   const SOURCES = Array.from({ length: 42 }, (_, i) => { const at = -2.35 + ((i + 0.5) * 8.35) / 42, area = (x) => { const b = Plane.bodyAt(x); return b ? Math.PI * b[1] * b[3] : 0; }, h = 8.35 / 84; return [at, (area(at + h) - area(at - h)) / (4 * Math.PI), Plane.bodyAt(at)[2]]; });
@@ -14,7 +16,7 @@
   Tunnel.PlaneApp = class {
     constructor(canvas, controls, chart, equation) {
       this.equation = equation; this.spot = [0.9, 2.6, 1.35];
-      this.controls = controls; this.chart = chart; this.owed = 0; this.facing = 'Angle'; this.view = new Tunnel.PlaneView(canvas); this.view.shape('body', Plane.bodyShape()); this.refine(false); this.travelled = 0; this.solves = 0;
+      this.controls = controls; this.chart = chart; this.owed = 0; this.facing = 'Angle'; this.view = new Tunnel.PlaneView(canvas); this.air = new Tunnel.VortexAir(this.view.gl, SOURCES); this.ribbons = new Tunnel.Ribbons(this.view.gl, Math.round(ARROWS * Math.max(0.4, Math.min(1, innerWidth / 1300))), this.air); this.ribbons.fill(ZONES); this.view.shape('body', Plane.bodyShape()); this.refine(false); this.travelled = 0; this.solves = 0;
       const seeds = Array.from({ length: LINES }, (_, i) => { const a = (i + 0.5) / LINES, b = (i * 0.618034) % 1; return i % 3 ? [START, -6.6 + 13.2 * a, 0.75 + 1.5 * (b - 0.5) ** 3 * 8] : [START, -6.6 + 13.2 * a, -1.6 + 4.6 * b]; }), line = (seed, points, swirl, dt = swirl ? 0.16 : DT) => ({ seed, points, swirl, goal: new Float32Array(3 * points), now: null, phase: Math.random(), dt });
       this.lines = seeds.map((s) => line(s, POINTS, 0)); for (const side of [-1, 1]) for (let i = 0; i < SWIRLS; i++) { const t = i * 2.399963, r = 0.05 + 0.45 * Math.sqrt((i + 0.5) / SWIRLS); this.lines.push(line([1.5, side * 5.45 + r * Math.cos(t), 0.93 + r * Math.sin(t)], SWIRL_POINTS, side)); }
       /* The rest of the air, so that no part of the view is bare. Spread by a rule that never clumps, leaving out the block already filled. */
@@ -30,16 +32,18 @@
     look(name = 'Angle') { const [around, above, off] = VIEWS[name]; this.controls.viewing((this.facing = name)); this.going = { around, above, off }; this.zoomed = 1; if (matchMedia('(prefers-reduced-motion: reduce)').matches) { Object.assign(this.eye, this.going); this.going = null; } }
     orbit(dx, dy) { this.controls.viewing((this.facing = null)); this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(-1.5, Math.min(1.5, this.eye.above + dy * 0.006)); }
     zoom(factor) { this.zoomed = Math.min(6, this.zoomed * factor); }
-    solve() { this.forces = this.lattice.solve(this.at); this.solves++; this.view.shape('wings', Plane.wingShape(this.lattice, this.at)); this.left = [...this.order]; this.show(); this.learn(); }
+    solve() { this.forces = this.lattice.solve(this.at); this.solves++; this.air.take(this.lattice, this.at.angle * RADIANS); this.view.shape('wings', Plane.wingShape(this.lattice, this.at)); this.left = [...this.order]; this.show(); this.learn(); }
+    /* Speed of the air at a place in the aeroplane's own axes. */
+    speed(p) { return pushed(this.lattice.air(p, 0.14), p); }
     /* The terms of the equation, each worked out separately from the speeds around one spot behind the wing. The flow is steady, so nothing changes at a fixed spot; pressure comes from Bernoulli's law. */
     learn() {
-      const { spot, lattice } = this, H = 0.02, at = (p) => pushed(lattice.air(p, 0.14), p), v = at(spot), carried = [0, 0, 0], pressure = [0, 0, 0], friction = [0, 0, 0], nu = AIR / Plane.SPEED, half = (q) => (q[0] ** 2 + q[1] ** 2 + q[2] ** 2) / 2;
+      const { spot } = this, H = 0.02, at = (p) => this.speed(p), v = at(spot), carried = [0, 0, 0], pressure = [0, 0, 0], friction = [0, 0, 0], nu = AIR / Plane.SPEED, half = (q) => (q[0] ** 2 + q[1] ** 2 + q[2] ** 2) / 2;
       for (let d = 0; d < 3; d++) { const a = at(spot.map((q, i) => q + (i === d ? H : 0))), b = at(spot.map((q, i) => q - (i === d ? H : 0))); pressure[d] = (half(a) - half(b)) / (2 * H); for (let i = 0; i < 3; i++) { carried[i] += (v[d] * (a[i] - b[i])) / (2 * H); friction[i] += (nu * (a[i] - 2 * v[i] + b[i])) / (H * H); } }
       this.equation.take(Tunnel.balance({ change: [0, 0, 0], carried, pressure, friction, speed: v }), 1, Plane.SPEED ** 2);
     }
     /* Retraces lines until the time is up; the rest wait for the next frame. */
     trace(budget) {
-      const end = performance.now() + budget, { lattice } = this, speed = (p) => pushed(lattice.air(p, 0.14), p);
+      const end = performance.now() + budget, speed = (p) => this.speed(p);
       while (this.left.length && performance.now() < end) {
         const line = this.lines[this.left.shift()], { goal, seed, points, dt } = line, tilt = Math.tan(this.at.angle * RADIANS), p = line.swirl ? [...seed] : [seed[0], seed[1], seed[2] + seed[0] * tilt];
         for (let i = 0; i < points; i++) { goal.set(p, 3 * i); const v = speed(p), m = speed([p[0] + 0.5 * dt * v[0], p[1] + 0.5 * dt * v[1], p[2] + 0.5 * dt * v[2]]); for (let k = 0; k < 3; k++) p[k] += dt * m[k]; }
@@ -48,7 +52,7 @@
     frame(seconds, running) {
       const { eye, view, controls: { layers, values }, at } = this; let moved = false;
       for (const key of KEYS) { const gap = values[key] - at[key]; if (gap) { at[key] = Math.abs(gap) < 0.05 ? values[key] : at[key] + gap * (1 - Math.exp(-9 * seconds)); moved = true; } this.controls.paint(key, at[key]); }
-      if (moved) this.solve(); this.trace(BUDGET); if (running) this.travelled += seconds * PACE;
+      if (moved) this.solve(); this.trace(BUDGET); const flow = running ? seconds * PACE : 0; this.travelled += flow;
       const settle = 1 - Math.exp(-7 * seconds); for (const { now, goal } of this.lines) for (let i = 0; i < now.length; i++) now[i] += settle * (goal[i] - now[i]);
       if (this.going) { const f = 1 - Math.exp(-6 * seconds); let gap = 0; for (const k of ['around', 'above', 'off']) { eye[k] += f * (this.going[k] - eye[k]); gap += Math.abs(this.going[k] - eye[k]); } if (gap < 1e-3) this.going = null; }
       const aspect = view.canvas.clientWidth / view.canvas.clientHeight; this.share = Math.max(0.3, (view.canvas.clientWidth * view.canvas.clientHeight) / 9e5); /* fewer arrows on small screens */ const near = Math.max(eye.off, (1.35 * eye.off) / aspect); this.zoomed = Math.max(this.zoomed, Math.min(1, near / WIDEST)); eye.far = near / this.zoomed;
@@ -58,7 +62,7 @@
       if (layers.smoke) { for (const l of this.lines) if (!l.swirl) this.thread(l, TEAL, l.wide ? 0.24 : 0.34); view.drawStreaks(1, false); }
       if (layers.vorticity) { for (const l of this.lines) if (l.swirl) this.thread(l, this.swirlColour(l), 0.62); view.drawStreaks(1.2, false); }
       if (layers.velocity) { for (const l of this.lines) if (!l.swirl) this.darts(l, true); view.drawStreaks(2.2, true); }
-      if (layers.arrows) { for (const l of this.lines) if (!l.swirl || layers.vorticity) this.darts(l); view.drawStreaks(2.2, true); }
+      if (layers.arrows) { this.ribbons.drift(flow); const tinted = this.controls.colour === 'speed'; this.ribbons.draw({ camera: view.level, canvas: view.canvas, ratio: view.ratio }, { wide: 0.022, off: eye.far, share: tinted ? 1 : 0.5, scale: tinted ? Tunnel.SCALES.speed : null, colours: view.speeds }); if (layers.vorticity) { for (const l of this.lines) if (l.swirl) this.darts(l); view.drawStreaks(2.2, true); } }
     }
     /* Seen from behind, looking forward, the vortex off the right wingtip turns anticlockwise while the wing lifts; red and blue mark the two directions. */
     swirlColour(line) { const tip = this.lattice.strips.filter((s) => (line.swirl > 0 ? s.right[1] > 5.4 : s.left[1] < -5.4))[0]; return (tip ? tip.g : 1) * line.swirl > 0 ? RED : BLUE; }

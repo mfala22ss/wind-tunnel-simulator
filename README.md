@@ -27,6 +27,7 @@ Open `index.html`. It needs no install, build step or internet, only a browser w
 | `shape3.js`, `net3.js` | The vehicles as solid shapes in metres, and the skin drawn from them |
 | `air3.js`, `pressure3.js` | The three-dimensional flow equations on boxes; the pressure that keeps air from being made or lost |
 | `road3.js`, `road-engine.js` | The grid round each vehicle, turning wheels, forces; how the engine runs it |
+| `ribbons.js`, `box-air.js`, `vortex-air.js`, `haze.js` | Arrows through the whole space, where their wind comes from, and see-through colour |
 | `road-paint.js`, `road-view.js`, `road-app.js` | Paint, glass, light and road; the vehicles tab |
 | `terms.js`, `equation.js` | The terms of the Navier-Stokes equation at a point; the strip that shows them |
 | `scenes.js`, `scenes-moving.js` | What each tab holds: sliders, layers, shapes, lessons and words |
@@ -100,9 +101,26 @@ Two rules for the skin. Air sticks to the square bodies (cube, lorry, vans). It 
 
 Limits: the egg shows that smooth shapes still depend on the grid. The car's drag is too high and still falling with smaller boxes. The roof fairing saves 3 to 6% here against 12 to 30% reported for real lorries. The race car's wings push far less than real ones. The bump at 4 m between the vans may be the coarse grid; it was not checked on a finer one. The vehicle shapes themselves are not compared with experiment. In very thick, slow air the time step shortens to stay sound, so the motion slows.
 
+### How the air is drawn in the vehicles and aeroplane tabs
+
+Both tabs are three-dimensional, and the air is drawn through the whole space, not on one sheet.
+
+- **Arrows** (`ribbons.js`): 6,500 bits of air for the vehicles and 9,000 for the aeroplane, moved by the graphics card, fewer on small screens. Each arrow is bent along the last stretch of its real path. For the vehicles the wind is read from the solved boxes (`box-air.js`). For the aeroplane every vortex and body source is added up afresh at each arrow (`vortex-air.js`), with no grid in between.
+- **Clouds** (`haze.js`): pressure, spin and friction, added up along each line of sight through the solved air. Spin is worked out in all three directions, and the part about the line of sight is shown.
+- Three boxes, one inside the other, hold the arrows, packed closer near the body. Crowding is a choice of drawing, not denser air. Beyond the solved block the wind at its edge is used.
+
+| Check (`ui.cjs air`, `spin.cjs`) | Result |
+| --- | --- |
+| Arrow moved by the graphics card against the same step in ordinary numbers, vehicles | 0.02% of the wind on average, 0.2% at worst |
+| The same, aeroplane | below 0.001% on average |
+| Spread of the widest arrows after a long run | 0.87 to 1.10 of even |
+| Spin of a flow with known slopes, on uneven boxes | off by 2e-6 |
+
+The wing, cylinder, flapping and basic-flow tabs are solved in two dimensions and drawn that way.
+
 ### How the colours are smoothed
 
-This touches the picture only, never the solver, the forces or the equation's numbers. On the vehicles a cubic spline runs through the boxes and the sheet fades out at its borders. In the flat scenes colour is blended across each triangle, and the viscosity layer is first averaged twice with its neighbours: `terms.cjs exact` shows speckle falling to 22% while a broad shape changes by 2.6%.
+This touches the picture only, never the solver, the forces or the equation's numbers. On the vehicles colour is blended between boxes in all three directions and fades out at the borders of the solved air. In the flat scenes colour is blended across each triangle, and the viscosity layer is first averaged twice with its neighbours: `terms.cjs exact` shows speckle falling to 22% while a broad shape changes by 2.6%.
 
 ### The equation strip
 
@@ -136,6 +154,7 @@ Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.c
     node tests/engine.cjs
     node tests/exact.cjs
     node tests/plane.cjs
+    node tests/spin.cjs
     node tests/round.cjs 100            # Reynolds number, then an optional spin
     node tests/bodies.cjs heave         # also: flap
     node tests/air3.cjs exact           # also: ball, block 9, egg 9 (boxes across)
@@ -146,7 +165,7 @@ Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.c
     node tests/benchmark.cjs force
     node tests/compare.cjs
     node tests/motion.cjs turn          # also: start, flap
-    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation
+    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air
 
 ## Credits
 

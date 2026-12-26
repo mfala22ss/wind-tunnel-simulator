@@ -18,9 +18,18 @@ Tunnel.part(function (Tunnel) {
       now.road += air.time - from; this.count++; if (air.broken) { this.post({ type: 'trouble' }); this.begin(); return; } const newtons = Tunnel.AIR_DENSITY * (now.speed / 3.6) ** 2; this.reportRoad({ lift: push[0] * newtons, drag: push[1] * newtons }, terms);
     },
     reportRoad({ lift, drag }, terms = null) {
-      const { air } = this.road, { ax: [X, Y, Z], stride: [, sy, sz], vel: [u, v, w], p } = air, size = X.n * Y.n * Z.n, [a, b, c, q] = [0, 1, 2, 3].map(() => new Float32Array(size)); let o = 0;
-      for (let k = 2; k < 2 + Z.n; k++) for (let j = 2; j < 2 + Y.n; j++) for (let i = 2, m = 2 + j * sy + k * sz; i < 2 + X.n; i++, m++, o++) { a[o] = 0.5 * (u[m] + u[m + 1]); b[o] = 0.5 * (v[m] + v[m + sy]); c[o] = 0.5 * (w[m] + w[m + sz]); q[o] = p[m]; }
-      const f = this.wantFriction ? air.friction() : null, state = { type: 'state', grid: this.meshId, step: this.count, scene: this.scene, now: { ...this.now }, lift, drag, u: a, v: b, w: c, p: q, f, terms: terms && Tunnel.balance(terms), thicker: terms?.thicker, area: this.road.area }; this.post(state, [a.buffer, b.buffer, c.buffer, q.buffer, ...(f ? [f.buffer] : [])]);
+      const { air } = this.road, { ax: [X, Y, Z], stride: [, sy, sz], vel: [u, v, w], p } = air, size = X.n * Y.n * Z.n, [a, b, c, q] = [0, 1, 2, 3].map(() => new Float32Array(size)), flow = new Float32Array(4 * size); let o = 0;
+      for (let k = 2; k < 2 + Z.n; k++) for (let j = 2; j < 2 + Y.n; j++) for (let i = 2, m = 2 + j * sy + k * sz; i < 2 + X.n; i++, m++, o++) { a[o] = 0.5 * (u[m] + u[m + 1]); b[o] = 0.5 * (v[m] + v[m + sy]); c[o] = 0.5 * (w[m] + w[m + sz]); q[o] = p[m]; flow[4 * o] = a[o]; flow[4 * o + 1] = b[o]; flow[4 * o + 2] = c[o]; flow[4 * o + 3] = p[m]; }
+      const f = this.wantFriction ? air.friction() : null, swirl = f || this.wantSwirl ? this.curl([a, b, c], f) : null, state = { type: 'state', grid: this.meshId, step: this.count, scene: this.scene, now: { ...this.now }, lift, drag, u: a, v: b, w: c, p: q, flow, swirl, rubbed: !!f, terms: terms && Tunnel.balance(terms), thicker: terms?.thicker, area: this.road.area }; this.post(state, [a.buffer, b.buffer, c.buffer, q.buffer, flow.buffer, ...(swirl ? [swirl.buffer] : [])]);
+    },
+    /* How fast the air turns about each of the three directions, from the speeds in the boxes on either side; friction rides along as a fourth number. */
+    curl([u, v, w], friction) {
+      const { ax } = this.road.air, [X, Y, Z] = ax.map((a) => a.n), out = new Float32Array(4 * X * Y * Z), step = [1, X, X * Y], span = ax.map((a) => Float64Array.from({ length: a.n }, (_, i) => 1 / (a.mid[2 + Math.min(i + 1, a.n - 1)] - a.mid[2 + Math.max(i - 1, 0)])));
+      for (let k = 0, o = 0; k < Z; k++) for (let j = 0; j < Y; j++) for (let i = 0; i < X; i++, o++) {
+        const l = i ? o - 1 : o, r = i < X - 1 ? o + 1 : o, n = j ? o - step[1] : o, f = j < Y - 1 ? o + step[1] : o, d = k ? o - step[2] : o, t = k < Z - 1 ? o + step[2] : o, x = span[0][i], y = span[1][j], z = span[2][k];
+        out[4 * o] = (w[f] - w[n]) * y - (v[t] - v[d]) * z; out[4 * o + 1] = (u[t] - u[d]) * z - (w[r] - w[l]) * x; out[4 * o + 2] = (v[r] - v[l]) * x - (u[f] - u[n]) * y; if (friction) out[4 * o + 3] = friction[o];
+      }
+      return out;
     },
   });
 });

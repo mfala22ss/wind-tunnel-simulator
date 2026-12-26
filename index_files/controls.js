@@ -53,7 +53,7 @@
       const icon = $('layers').querySelector(`[data-layer=${key}] svg`); if (!still.matches && window.Motion) Motion.animate(icon, { scale: [0.7, 1] }, { type: 'spring', stiffness: 520, damping: 14 });
       this.scale(); this.tell({ layers: this.layers });
     }
-    get colour() { const { layers, scene } = this; return layers.viscosity ? 'friction' : layers.pressure ? (scene.frictionless ? 'load' : 'pressure') : layers.vorticity && !scene.frictionless ? 'vorticity' : null; }
+    get colour() { const { layers, scene } = this; return layers.viscosity ? 'friction' : layers.pressure ? (scene.frictionless ? 'load' : 'pressure') : layers.vorticity && !scene.frictionless ? 'vorticity' : scene.solid && layers.arrows && !layers.vorticity ? 'speed' : null; }
     scale() {
       document.querySelector('main').classList.toggle('sums', !!this.layers.equation); /* on phones the equation takes the chart's place */
       const scale = Tunnel.SCALES[this.colour], by = this.scene[this.colour] || 1; document.querySelector('main').classList.toggle('busy', !this.scene.solid && !!(this.layers.pressure || (this.scene.full && (this.layers.vorticity || this.layers.viscosity)))); $('scale').hidden = !scale; if (!scale) return;

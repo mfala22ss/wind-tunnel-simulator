@@ -24,7 +24,7 @@
   }
   function restart() { send({ type: 'start', scene: name, values: { ...controls.values, ...wants() }, detail }); asked = 0; }
   /* What the solver has to work out besides the flow itself. */
-  const wants = () => ({ wantFriction: !!controls.layers.viscosity, spot: controls.layers.equation ? spot : null });
+  const wants = () => ({ wantFriction: !!controls.layers.viscosity, wantSwirl: !!controls.layers.vorticity, spot: controls.layers.equation ? spot : null });
   /* Opens a scene: the page is laid out at once and the solver starts from still air. */
   function go(next) {
     if (!Tunnel.SCENES[next] || next === name) return;
@@ -43,7 +43,7 @@
   function change(what) {
     if (what.view) { stage?.look(what.view); return; }
     if (what.fine !== undefined) { detail = what.fine ? FINE : 1; if (stage?.refine) stage.refine(what.fine); else restart(); return; }
-    if (what.layers) { const { wantFriction } = wants(); if (!stage) send({ type: 'set', values: wants() }); else if (stage.receive) { send({ type: 'set', values: { wantFriction } }); if (what.layers.equation) stage.probe(stage.spot); else send({ type: 'set', values: { spot: null } }); } return; }
+    if (what.layers) { const { wantFriction, wantSwirl } = wants(); if (!stage) send({ type: 'set', values: wants() }); else if (stage.receive) { send({ type: 'set', values: { wantFriction, wantSwirl } }); if (what.layers.equation) stage.probe(stage.spot); else send({ type: 'set', values: { spot: null } }); } return; }
     if (what.values) { rhythm.clear(); steadyFrom = Math.max(steadyFrom, chart.lift.length + SETTLING); stage?.settle?.(); if (!stage || stage.receive) send({ type: 'set', values: what.values }); }
     if (!running) play(true);
   }

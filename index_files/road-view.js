@@ -1,4 +1,4 @@
-/* Draws a vehicle, its wheels, the road and a see-through sheet of coloured air with WebGL 2. Arrows and lines come from PlaneView, which it shares a canvas with. */
+/* Draws a vehicle, its wheels, the road and a slice of the solver's boxes with WebGL 2. Arrows and lines come from PlaneView, which it shares a canvas with. */
 (function () {
   const { VERTEX, BODY, WHEEL, ROAD_VERTEX, ROAD, SHEET_VERTEX, SHEET } = Tunnel.ROAD_PAINT, LOOKS = { car: 0, lorry: 1, racer: 2, van: 3 }, ARCH_ROOM = { car: 0.045, van: 0.045, lorry: 0.09, racer: 0 };
   /* A wheel spun from its profile: across the tyre from the inside to the face, then in over the rim. Radius 1, half width 1. */
@@ -10,11 +10,11 @@
   Tunnel.RoadView = class extends Tunnel.PlaneView {
     constructor(canvas) {
       super(canvas); const { gl } = this, program = Tunnel.View.prototype.program.bind(this); this.body = program(VERTEX, BODY); this.wheel = program(VERTEX, WHEEL); this.road = program(ROAD_VERTEX, ROAD); this.sheet = program(SHEET_VERTEX, SHEET); this.skins = new Map(); this.wheels = {}; this.flat = gl.createBuffer();
-      this.textures = Object.fromEntries(['vorticity', 'pressure', 'friction'].map((k) => [k, Tunnel.View.prototype.texture.call(this, Tunnel.SCALES[k])])); gl.bindBuffer(gl.ARRAY_BUFFER, this.flat); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); this.shade = gl.createTexture(); this.sheets = [0, 1, 2, 3].map(() => gl.createBuffer());
+      this.textures = Object.fromEntries(['vorticity', 'pressure', 'friction', 'speed'].map((k) => [k, Tunnel.View.prototype.texture.call(this, Tunnel.SCALES[k])])); gl.bindBuffer(gl.ARRAY_BUFFER, this.flat); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); this.shade = gl.createTexture(); this.sheets = [0, 1, 2].map(() => gl.createBuffer());
     }
     skin(key, data, triangles) { const { gl } = this, buffer = gl.createBuffer(), index = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, triangles, gl.STATIC_DRAW); this.skins.set(key, { data, buffer, index, count: triangles.length, loads: [] }); }
     dress(dress) { this.wearing = dress; const { gl } = this, { data, wide, deep } = dress.shade; gl.bindTexture(gl.TEXTURE_2D, this.shade); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, wide, deep, 0, gl.RED, gl.UNSIGNED_BYTE, data); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
-    look(eye) { this.begin(eye, 0); const { around, above, far, target } = eye, back = [Math.sin(around) * Math.cos(above), -Math.cos(around) * Math.cos(above), Math.sin(above)]; this.eye = target.map((v, i) => v + far * back[i]); }
+    look(eye) { this.begin(eye, 0); const { around, above, far, target } = eye, back = [Math.sin(around) * Math.cos(above), -Math.cos(around) * Math.cos(above), Math.sin(above)]; this.eye = target.map((v, i) => v + far * back[i]); this.back = back; this.right = [Math.cos(around), Math.sin(around), 0]; this.up = [-Math.sin(around) * Math.sin(above), Math.cos(around) * Math.sin(above), Math.cos(above)]; }
     attach({ at }, buffer, list, stride) { const { gl } = this; gl.bindBuffer(gl.ARRAY_BUFFER, buffer); for (const [name, size, offset] of list) if (at[name] >= 0) { gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, stride, offset); gl.vertexAttribDivisor(at[name], 0); } }
     detach({ at }) { for (const i of Object.values(at)) if (i >= 0) this.gl.disableVertexAttribArray(i); }
     use(program) { const { gl } = this; gl.useProgram(program.p); gl.uniformMatrix4fv(program.set.camera, false, this.camera); }
@@ -31,17 +31,10 @@
       /* The road runs towards the back, so the wheels turn with their tops going forward. */
       for (const w of wheels) for (const side of [-1, 1]) { const a = moved / w.r; gl.uniform4f(wheel.set.roll, Math.cos(a) * w.r, Math.sin(a) * w.r, side * w.half, w.r); gl.uniform3f(wheel.set.shift, w.x, side * w.y, w.r); gl.drawArrays(gl.TRIANGLES, 0, shape.count); } this.detach(wheel); gl.enable(gl.BLEND);
     }
-    /* A sheet's numbers as a picture, sent again only when they change. */
-    numbers(slot, { A, B }, data, name, program) {
-      const { gl } = this, sent = (this.sent ||= []); gl.activeTexture(gl.TEXTURE1 + slot); if (!sent[slot]) sent[slot] = { picture: gl.createTexture() }; gl.bindTexture(gl.TEXTURE_2D, sent[slot].picture); gl.uniform1i(program.set[name], 1 + slot);
-      if (sent[slot].data !== data) { sent[slot].data = data; gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, A, B, 0, gl.RED, gl.FLOAT, data); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); } gl.activeTexture(gl.TEXTURE0);
-    }
-    /* sheet: { id, place, index, lines, low, high, soft }, values of two moments, and how far between them we are. */
-    drawSheet(sheet, before, after, blend, { colour, strength = 1, mesh, clear = 0.86 }) {
-      const { gl } = this, program = this.sheet, { set } = program, [P, I, L, D] = this.sheets, send = (type, buffer, data) => { gl.bindBuffer(type, buffer); gl.bufferData(type, data, gl.STATIC_DRAW); }; if (this.laid !== sheet.id) { this.laid = sheet.id; send(gl.ARRAY_BUFFER, P, sheet.place); send(gl.ARRAY_BUFFER, D, sheet.away); send(gl.ELEMENT_ARRAY_BUFFER, I, sheet.index); send(gl.ELEMENT_ARRAY_BUFFER, L, sheet.lines); }
-      this.use(program); gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(set.blend, blend); gl.uniform1i(set.across, sheet.A); for (const k of ['low', 'high', 'soft']) gl.uniform3fv(set[k], sheet[k]); this.attach(program, P, [['place', 3, 0]], 12); this.attach(program, D, [['away', 1, 0]], 4); this.numbers(0, sheet, before, 'before', program); this.numbers(1, sheet, after, 'after', program);
-      if (colour) { const { low, high } = Tunnel.SCALES[colour]; gl.uniform1f(set.ink, 0); gl.uniform1f(set.clear, clear); gl.uniform1f(set.calm, colour === 'pressure' ? 0.16 : 0); /* undisturbed air stays clear */ gl.uniform2f(set.range, low * strength, high * strength); gl.bindTexture(gl.TEXTURE_2D, this.textures[colour]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, I); gl.drawElements(gl.TRIANGLES, sheet.index.length, gl.UNSIGNED_INT, 0); }
-      if (mesh) { gl.uniform1f(set.ink, 0.34); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, L); gl.drawElements(gl.LINES, sheet.lines.length, gl.UNSIGNED_INT, 0); } this.detach(program); gl.depthMask(true);
+    /* The solver's boxes cut by one plane. sheet: { id, place, away, lines, low, high, soft }. */
+    drawSheet(sheet, share) {
+      const { gl } = this, program = this.sheet, { set } = program, [P, L, D] = this.sheets, send = (type, buffer, data) => { gl.bindBuffer(type, buffer); gl.bufferData(type, data, gl.STATIC_DRAW); }; if (this.laid !== sheet.id) { this.laid = sheet.id; send(gl.ARRAY_BUFFER, P, sheet.place); send(gl.ARRAY_BUFFER, D, sheet.away); send(gl.ELEMENT_ARRAY_BUFFER, L, sheet.lines); }
+      this.use(program); gl.enable(gl.BLEND); gl.depthMask(false); gl.uniform1f(set.ink, 0.34 * share); for (const k of ['low', 'high', 'soft']) gl.uniform3fv(set[k], sheet[k]); this.attach(program, P, [['place', 3, 0]], 12); this.attach(program, D, [['away', 1, 0]], 4); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, L); gl.drawElements(gl.LINES, sheet.lines.length, gl.UNSIGNED_INT, 0); this.detach(program); gl.depthMask(true);
     }
   };
 })();

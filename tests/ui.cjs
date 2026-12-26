@@ -1,5 +1,5 @@
 /* Opens the real page from disk, offline, and uses it. node tests/ui.cjs <part> [screenshot folder]
-   Parts: motion, steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation. Run one at a time: they share one graphics card. */
+   Parts: motion, steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air. Run one at a time: they share one graphics card. */
 const { chromium } = require(process.env.PW), path = require('path'), assert = require('assert');
 const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
 const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);
@@ -99,6 +99,29 @@ const parts = {
       await p.evaluate((h) => { location.hash = h; }, hash); await until(p, (s) => (hash === 'aeroplane' ? s.plane?.left === 0 : s.scene === hash && s.step > 30), 20000, hash); const shown = () => p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.checkVisibility()).length), before = await shown(), where = await p.locator('#equation-unit').textContent();
       await p.mouse.click(1000, 420); await p.mouse.move(800, 300); await p.mouse.down(); await p.mouse.move(700, 330, { steps: 6 }); await p.waitForTimeout(200); const during = await shown(); await p.mouse.up(); await p.waitForTimeout(200); assert(during <= before && (await shown()) <= before, hash + ' left something behind'); assert.equal(await p.locator('#ring').count(), 0); assert.equal(await p.locator('#equation-unit').textContent(), where);
     } say('click and drag', 'leave no marker on the air');
+  },
+  /* The arrows that fill the air: moved by the graphics card, checked against the same sums done here in ordinary numbers. */
+  async air(open) {
+    const p = await open({}, null, false, '#car'); await until(p, (s) => s.step > 40, 15000, 'car'); const hold = () => p.evaluate(() => { for (const kind of ['RoadApp', 'PlaneApp']) { const { prototype } = Tunnel[kind]; if (prototype.held) continue; prototype.held = prototype.frame; prototype.frame = function (...a) { window.stage = this; return this.stopped ? null : this.held(...a); }; } }); await hold();
+    for (const scene of ['car', 'aeroplane']) {
+      if (scene !== 'car') { await p.click('#tabs [data-key=aeroplane]'); await p.waitForTimeout(1500); } await p.waitForTimeout(500);
+      const moved = await p.evaluate(() => {
+        const { stage } = window, { ribbons } = stage; stage.stopped = true; const tilt = stage.at ? (stage.at.angle * Math.PI) / 180 : 0, c = Math.cos(tilt), s = Math.sin(tilt); let wind = (q) => stage.air(...q, []);
+        if (stage.lattice) wind = (q) => { const b = [q[0] * c - q[2] * s, q[1], q[0] * s + q[2] * c], v = stage.speed(b); return [v[0] * c + v[2] * s, v[1], v[2] * c - v[0] * s]; };
+        ribbons.owed = 0; const FLOW = 0.6 * ribbons.gap, { floats: F, list: a } = ribbons.read(); ribbons.pass(FLOW, true); const { list: b } = ribbons.read(); let worst = 0, sum = 0, count = 0, tail = 0, speed = 0;
+        for (let i = 0; i < ribbons.count; i += stage.lattice ? 5 : 1) { const o = i * F; if (a[o + 5] !== b[o + 5]) continue; const q = [a[o], a[o + 1], a[o + 2]], v = wind(q), w = wind(q.map((x, d) => x + 0.5 * FLOW * v[d])), end = q.map((x, d) => x + FLOW * w[d]); end[2] = Math.max(end[2], ribbons.ground); const off = Math.hypot(...end.map((x, d) => x - b[o + d])) / FLOW; worst = Math.max(worst, off); sum += off; count++; for (let d = 0; d < 3; d++) { tail = Math.max(tail, Math.abs(b[o + 8 + d] - b[o + d]), Math.abs(b[o + 11 + d] - a[o + 8 + d])); } speed = Math.max(speed, Math.hypot(...w)); }
+        return { worst, mean: sum / count, count, tail, speed, all: ribbons.count };
+      });
+      assert(moved.count > 1000 && moved.mean < 0.002 && moved.worst < 0.05, `${scene} ${JSON.stringify(moved)}`); assert.equal(moved.tail, 0); say(`${scene}: arrows move as the air does`, `${moved.count} checked, off by ${(100 * moved.mean).toFixed(3)}% of the wind on average, ${(100 * moved.worst).toFixed(1)}% at worst; tails are the places passed`);
+      /* Left alone for a long time they must stay evenly spread, and only leave or arrive while too faint to see. */
+      const kept = await p.evaluate(() => { const { stage } = window, { ribbons } = stage, F = 32, STEP = 0.03 * ribbons.reach, out = { reborn: 0, seen: 0, worst: 0, slices: [] }, r = (n, k) => (n * k) % 1; let { list: a } = ribbons.read();
+        const block = (i) => { const z = i % 10 < 4 ? 0 : i % 10 < 7 ? 1 : 2, l = ribbons.low.slice(3 * z, 3 * z + 3), h = ribbons.high.slice(3 * z, 3 * z + 3), n = Math.floor(i / 10), span = h[0] - l[0]; return z === 2 ? [l[0], h[0]] : [l[0] + 0.25 * r(n, 0.8191725) * span, h[0] - 0.38 * r(n, 0.6710436) * span]; };
+        for (let k = 0; k < 400; k++) ribbons.drift(10 * STEP); ({ list: a } = ribbons.read());
+        for (let k = 0; k < 120; k++) { ribbons.drift(STEP); const { list: b } = ribbons.read(); for (let i = 0; i < ribbons.count; i++) { const o = i * F; if (a[o + 5] === b[o + 5]) continue; const [l, h] = block(i), clamp = (v) => Math.max(0, Math.min(1, v)), slow = clamp((a[o + 6] - 0.02) / 0.1), shown = clamp(Math.min((h - a[o]) / (0.12 * (h - l)), (a[o + 4] - a[o + 3]) / (1.2 * ribbons.reach))) * slow * slow * (3 - 2 * slow); out.reborn++; if (shown > 0.12) out.seen++; out.worst = Math.max(out.worst, shown); } a = b; }
+        const share = new Array(10).fill(0); let n = 0; for (let i = 0; i < ribbons.count; i++) if (i % 10 > 6) { const o = i * F, x = (a[o] - ribbons.low[6]) / (ribbons.high[6] - ribbons.low[6]); share[Math.max(0, Math.min(9, Math.floor(10 * x)))]++; n++; } out.slices = share.map((c) => (10 * c) / n); stage.stopped = false; return out; });
+      assert(kept.reborn > 50 && kept.seen === 0, `${scene} pops ${JSON.stringify(kept)}`); assert(Math.min(...kept.slices) > 0.7 && Math.max(...kept.slices) < 1.3, `${scene} uneven ${kept.slices}`); say(`${scene}: none pop`, `${kept.reborn} left and came back, the most visible at ${(100 * kept.worst).toFixed(0)}%; crowding stays within ${kept.slices.map((v) => v.toFixed(2)).sort().filter((_, i) => i % 9 === 0).join(' to ')} of even`);
+    }
+    for (const layer of [null, 'pressure', 'vorticity', 'viscosity']) { if (layer === null) await p.click('#tabs [data-key=vehicles]'); else await p.click(`[data-layer=${layer}]`); await p.waitForTimeout(1500); const times = await p.evaluate(() => new Promise((done) => { const t = []; let last = performance.now(); requestAnimationFrame(function tick() { const now = performance.now(); t.push(now - last); last = now; if (t.length < 200) requestAnimationFrame(tick); else done(t.sort((a, b) => a - b)); }); })); assert(times[100] < 20 && times[190] < 40, `${layer} slow frames ${times[100]} ${times[190]}`); say(`frame time, ${layer || 'air speed'}`, `median ${times[100].toFixed(1)} ms, 95% under ${times[190].toFixed(1)}`); }
   },
   async tabs(open) {
     const p = await open(); await until(p, (s) => s.step > 20, 9000, 'wing'); const names = await p.$$eval('#tabs a', (a) => a.map((x) => x.textContent)); assert.deepEqual(names, ['Wing', 'Cylinder', 'Vehicles', 'Flapping', 'Basic flows', 'Aeroplane']);

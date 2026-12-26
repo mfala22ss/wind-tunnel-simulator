@@ -108,17 +108,12 @@
       vec2 s = (at - shadeBox.xy) / (shadeBox.zw - shadeBox.xy); if (all(greaterThan(s, vec2(0))) && all(lessThan(s, vec2(1)))) c *= 1.0 - 0.86 * texture(shade, s).r;
       float far = smoothstep(2.4, 6.5, length(at * vec2(0.8, 1.25)) / scale); colour = vec4(mix(c, vec3(218.0 / 255.0), far), 1);
     }`;
-  /* The sheet's numbers sit in a small picture, one per box. A cubic spline runs through its neighbours, so the colour bends smoothly instead of showing the boxes. */
+  /* Lines of the solver's boxes on one slice. They stop at the body and fade towards the borders. */
   const SHEET_VERTEX = `#version 300 es
-    in vec3 place; in float away; uniform mat4 camera; uniform int across; out vec3 at; out vec2 cell; out float off; void main() { off = away; at = place; cell = vec2(gl_VertexID % across, gl_VertexID / across); gl_Position = camera * vec4(place, 1); }`;
+    in vec3 place; in float away; uniform mat4 camera; out vec3 at; out float off; void main() { off = away; at = place; gl_Position = camera * vec4(place, 1); }`;
   const SHEET = `#version 300 es
-    precision highp float; precision highp sampler2D; in vec3 at; in vec2 cell; in float off; uniform vec3 low, high, soft; uniform vec2 range; uniform float clear, ink, calm, blend; uniform sampler2D colours, before, after; out vec4 colour;
-    vec4 pull(float f) { float g = 1.0 - f, f2 = f * f, g2 = g * g; return vec4(g2 * g, 4.0 - 6.0 * f2 + 3.0 * f2 * f, 4.0 - 6.0 * g2 + 3.0 * g2 * g, f2 * f) / 6.0; }
-    float spline() { ivec2 most = textureSize(before, 0) - 1, from = ivec2(floor(cell)); vec2 f = cell - vec2(from); vec4 X = pull(f.x), Y = pull(f.y); float sum = 0.0; for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) { ivec2 c = clamp(from + ivec2(i - 1, j - 1), ivec2(0), most); sum += X[i] * Y[j] * mix(texelFetch(before, c, 0).r, texelFetch(after, c, 0).r, blend); } return sum; }
-    void main() {
-      if (off < 0.0) discard; vec3 edge = smoothstep(vec3(0), soft, min(at - low, high - at)); float rim = edge.x * edge.y * edge.z; if (ink > 0.0) { colour = vec4(0.05, 0.12, 0.14, 1) * ink * rim; return; }
-      float value = spline(); vec4 c = texture(colours, vec2(clamp((value - range.x) / (range.y - range.x), 0.002, 0.998), 0.5)); float a = c.a * clear * rim * smoothstep(0.0, 0.03, off); if (calm > 0.0) a *= 0.08 + 0.92 * smoothstep(0.1 * calm, calm, abs(value)); colour = vec4(c.rgb * a, a);
-    }`;
+    precision highp float; in vec3 at; in float off; uniform vec3 low, high, soft; uniform float ink; out vec4 colour;
+    void main() { if (off < 0.0) discard; vec3 edge = smoothstep(vec3(0), soft, min(at - low, high - at)); colour = vec4(0.05, 0.12, 0.14, 1) * ink * edge.x * edge.y * edge.z; }`;
   Tunnel.ROAD_PAINT = { VERTEX, BODY, WHEEL, ROAD_VERTEX, ROAD, SHEET_VERTEX, SHEET };
   Tunnel.COATS = { car: [[0.006, 0.105, 0.125]], lorry: [[0.008, 0.13, 0.15]], racer: [[0.86, 0.5, 0.012]], van: [[0.74, 0.75, 0.74], [0.6, 0.27, 0.03]] };
 })();

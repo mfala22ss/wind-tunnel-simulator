@@ -8,6 +8,8 @@
   };
   /* Friction inside the air, measured along the way it moves. */
   SCALES.friction = { name: 'Viscosity', low: -1, high: 1, ticks: [1, 0.5, 0, -0.5, -1], stops: [[-1, 74, 16, 122], [-0.45, 134, 66, 198], [-0.18, 164, 112, 216], [-0.01, 218, 218, 218, 0], [0.01, 218, 218, 218, 0], [0.18, 88, 184, 114], [0.45, 24, 144, 74], [1, 0, 84, 44]] };
+  /* Speed of the air over the speed of the open wind. */
+  SCALES.speed = { name: 'Air speed', low: 0, high: 1.6, ticks: [1.6, 1.4, 1.2, 1, 0.8, 0.6, 0.4, 0.2, 0], stops: [[0, 36, 22, 110], [0.4, 28, 56, 190], [0.75, 14, 116, 214], [0.92, 30, 160, 200], [0.985, 88, 122, 124], [1.015, 96, 122, 116], [1.07, 226, 158, 20], [1.18, 236, 96, 16], [1.36, 212, 28, 28], [1.6, 140, 0, 52]] };
   /* On the aeroplane: pressure difference between the two sides, over the pressure of the wind. */
   SCALES.load = { name: 'Pressure', low: -1, high: 2, ticks: [2, 1.5, 1, 0.5, 0, -0.5, -1], stops: [[-1, 0, 70, 204], [-0.45, 96, 158, 236], [0, 246, 246, 244], [0.6, 255, 196, 92], [1.2, 240, 96, 40], [2, 176, 0, 24]] };
   Tunnel.SCALES = SCALES;

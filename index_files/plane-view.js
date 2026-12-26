@@ -42,7 +42,7 @@
   Tunnel.PlaneView = class {
     constructor(canvas) {
       const gl = (this.gl = canvas.getContext('webgl2', { alpha: false, antialias: true })); if (!gl) throw new Error('WebGL 2 is not available'); this.canvas = canvas;
-      const program = Tunnel.View.prototype.program.bind(this); this.solid = program(SOLID_VERTEX, SOLID_FRAGMENT); this.streak = program(STREAK_VERTEX, STREAK_FRAGMENT); this.colours = Tunnel.View.prototype.texture.call(this, Tunnel.SCALES.load);
+      const program = Tunnel.View.prototype.program.bind(this); this.solid = program(SOLID_VERTEX, SOLID_FRAGMENT); this.streak = program(STREAK_VERTEX, STREAK_FRAGMENT); this.colours = Tunnel.View.prototype.texture.call(this, Tunnel.SCALES.load); this.speeds = Tunnel.View.prototype.texture.call(this, Tunnel.SCALES.speed);
       this.parts = {}; this.corner = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.corner); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
       this.streaks = gl.createBuffer(); this.list = new Float32Array(FLOATS * MOST); this.count = 0; gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
@@ -55,7 +55,7 @@
       const right = [ca, sa, 0], back = [sa * cb, -ca * cb, sb], up = [-sa * sb, ca * sb, cb], turn = ([x, y, z]) => [x * ct - z * st, y, x * st + z * ct]; /* level to aeroplane axes */
       const rows = [right, up, back].map(turn), mid = target, view = new Float32Array(16); rows.forEach((r, i) => { for (let c = 0; c < 3; c++) view[4 * c + i] = r[c]; view[12 + i] = -(r[0] * mid[0] + r[1] * mid[1] + r[2] * mid[2]) - (i === 2 ? far : 0); }); view[15] = 1;
       const lens = 1 / Math.tan(0.28), near = 0.5, end = 200, aspect = w / h, project = new Float32Array(16); project[0] = lens / aspect; project[5] = lens; project[10] = (end + near) / (near - end); project[11] = -1; project[14] = (2 * end * near) / (near - end);
-      this.camera = times(project, view); this.light = turn([-0.45 * ca + 0.35 * sa, -0.45 * sa - 0.35 * ca, 0.8]).map((v) => v / Math.hypot(0.45, 0.35, 0.8)); this.count = 0;
+      this.camera = times(project, view); this.level = times(this.camera, new Float32Array([ct, 0, st, 0, 0, 1, 0, 0, -st, 0, ct, 0, 0, 0, 0, 1])); /* the same view for places level with the wind */ this.light = turn([-0.45 * ca + 0.35 * sa, -0.45 * sa - 0.35 * ca, 0.8]).map((v) => v / Math.hypot(0.45, 0.35, 0.8)); this.count = 0;
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(218 / 255, 218 / 255, 218 / 255, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     }
     /* First the shape, then again slightly swollen and inside out in black, which leaves an ink outline. */
