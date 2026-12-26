@@ -13,7 +13,7 @@
     constructor(canvas, controls, chart, equation, send) { Object.assign(this, { controls, chart, send, equation, wait: [], asked: 0, clock: 0, rate: 12, view: new Tunnel.RoadView(canvas), puffs: [], travelled: 0, eye: { around: VIEWS.Angle[0], above: VIEWS.Angle[1], off: 13, far: 1, target: [0, 0, 0.6] }, kept: new Map(), told: '' }); this.boxes = new Tunnel.BoxAir(this.view.gl); this.haze = new Tunnel.Haze(this.view, this.boxes); }
     enter(name, scene) { Object.assign(this, { name, scene, wait: [], asked: 0, clock: 0, grid: null, travelled: 0, steadyFrom: START_UP, told: '', made: [], puffs: [], pressed: null }); this.view.wearing = null; this.suit(); this.home(true); }
     /* Another vehicle: a row of the catalogue, or null for the page's own. The air starts again around it. */
-    fit(row) { Tunnel.fitRoad(this.name, row); this.enter(this.name, this.scene); this.equation.begin(this.scene); this.controls.notice('Building the vehicle and the air around it'); this.controls.scale(); this.restart(); }
+    fit(row) { Tunnel.fitRoad(this.name, row && Tunnel.traced(row)); this.enter(this.name, this.scene); this.equation.begin(this.scene); this.controls.notice('Building the vehicle and the air around it'); this.controls.scale(); this.restart(); }
     /* Words, colour strengths and sliders that depend on which vehicle it is. */
     suit() {
       const { scene, name } = this, it = IN(name), own = (scene.own ||= { vorticity: scene.vorticity, spot: scene.spot, where: scene.where }), real = it.model; Object.assign(scene, own, real && { vorticity: 0.7 / real.high, spot: it.spot, where: 'just behind it' });

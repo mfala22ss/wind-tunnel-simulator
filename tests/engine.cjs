@@ -1,6 +1,6 @@
 /* The engine that runs in the background worker: smooth angle changes, flap changes in mid-run, reset, no blow-ups. */
 const assert = require('assert');
-const Tunnel = require('./load.cjs')('wing', 'mesher', 'linear', 'flow', 'bodies', 'locate', 'exact', 'terms', 'shape3', 'road-styles', 'road-design', 'net3', 'pressure3', 'air3', 'weather', 'engine', 'movers', 'road3', 'road-engine');
+const Tunnel = require('./load.cjs')('wing', 'mesher', 'linear', 'flow', 'bodies', 'locate', 'exact', 'terms', 'shape3', 'road-styles', 'road-traced', 'road-faces', 'road-design', 'net3', 'pressure3', 'air3', 'weather', 'engine', 'movers', 'road3', 'road-engine');
 const posts = []; const engine = new Tunnel.Engine((m) => posts.push(m));
 const states = () => posts.filter((m) => m.type === 'state');
 engine.handle({ type: 'start', scene: 'wing', values: { angle: 0, flap: 0 }, detail: 1 });

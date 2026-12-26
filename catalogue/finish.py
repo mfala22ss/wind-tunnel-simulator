@@ -33,7 +33,7 @@ def rows(path):
     out, seen = [], set()
     for row in json.loads(path.read_text()):
         short = tidy(row[0])
-        row[0] = short if short.lower() not in seen else row[0]
+        row[0] = (short if short.lower() not in seen else row[0]).split('|')[0].strip()
         seen.add(row[0].lower())
         row[1] = re.split(r'\|', row[1])[0].strip() or 'Unknown'
         row[-1] = '' if row[-1] == row[0] else row[-1]

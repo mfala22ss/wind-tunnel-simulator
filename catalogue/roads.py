@@ -1,7 +1,7 @@
 """Makes the lists of cars, lorries and buses, and racing cars from Wikipedia article source.
 python3 roads.py cars|trucks|racers text.jsonl... [--drag drag.txt] > list.json
 Every row is one information box: usually one generation of a model. Sizes are read from the box; a box without length, width and height is left out,
-except racing cars, whose missing width or height is taken from cars of the same years and marked e."""
+except that a missing width or height is taken from similar cars and marked e when the rest is there."""
 import json, re, statistics, sys
 import drag as stated
 from wikitext import KILOGRAMS, METRES, clean, measures, templates, years
@@ -68,7 +68,7 @@ def rows_of(article, group, makers):
         base = first_measure(f.get('wheelbase'), METRES, 1.2, 9)
         if group == 'racers' and not long_ and base and base > 1.9:
             long_ = 0
-        if long_ is None or group != 'racers' and not (wide and high):
+        if long_ is None or group == 'trucks' and not (wide and high) or group == 'cars' and not (wide and high or base):
             continue
         if base and long_ and not 0.35 * long_ < base < 0.88 * long_:
             base = None
@@ -157,6 +157,18 @@ def fill_racers(rows):
                 r[spot], r[FLAGS] = round(statistics.median(o[spot] for o in near), 2), 'e'
 
 
+def fill_cars(rows):
+    """A missing width or height is the usual one for cars of the same body, about the same years and length; such rows are marked e."""
+    whole = [r for r in rows if r[WIDE] and r[HIGH]]
+    for r in rows:
+        if r[WIDE] and r[HIGH]:
+            continue
+        near = sorted((o for o in whole if o[STYLE] == r[STYLE]), key=lambda o: abs(o[FIRST] - r[FIRST]) / 6 + abs(o[LONG] - r[LONG]) * 4 - (o[MAKER] == r[MAKER]))[:9]
+        for spot in (WIDE, HIGH):
+            if not r[spot]:
+                r[spot], r[FLAGS] = round(statistics.median(o[spot] for o in near), 2), 'e'
+
+
 if __name__ == '__main__':
     group, paths, table = sys.argv[1], [], None
     rest = sys.argv[2:]
@@ -184,6 +196,8 @@ if __name__ == '__main__':
     rows = sorted(rows.values(), key=lambda r: (r[NAME].lower(), r[FIRST]))
     if group == 'racers':
         fill_racers(rows)
+    if group == 'cars':
+        fill_cars(rows)
     if table:
         add_drag(rows, drag_table(table))
     tidy(rows, group)

@@ -21,13 +21,14 @@ Tunnel.part(function (Tunnel) {
   const arch = (x, y, z, w, room) => max(hypot(x - w.x, z - w.r) - w.r - room, w.y - w.half - 0.06 - abs(y));
 
   /* A saloon car drawn as a designer would: a side view, a plan view, and how the flanks curve in between. */
-  function saloon({ top, bottom, plan, roof, cabin, belt, lean, front, back, wheels, tuck = 0.05, crown = 0.05, room = 0.045, soft = 0.055, mirrors, tall = 1 }) {
-    const T = curve(top), B = curve(bottom), P = curve(plan), R = roof && curve(roof), C = roof && curve(cabin);
+  function saloon({ top, bottom, plan, roof, cabin, belt, lean, front, back, wheels, tuck = 0.05, crown = 0.05, room = 0.045, soft = 0.055, mirrors, tall = 1, edge = 0.11, ends = 0.12, dome = 0.13, flare = 0.022, fins }) {
+    const T = curve(top), B = curve(bottom), P = curve(plan), F = fins && curve(fins), R = roof && curve(roof), C = roof && curve(cabin);
     return (x, y, z) => {
       const Y = abs(y), t = T(x), b = B(x), up = (z - b) / max(0.1, t - b), side = P(x) - tuck * (1 - min(1, up * 2.2)) ** 2 - 0.07 * max(0, up - 0.55) ** 2 * 4;
-      let flank = side - 0.02 * bump(z, 0.4 * tall, 0.13) * bump(x, 0, 0.75); for (const w of wheels) flank += 0.022 * bump(x, w.x, 0.42) * bump(z, 0.68 * tall, 0.22);
-      let f = meet(meet(Y - flank, (z - t + crown * y * y) / T.steep(x), 0.11), (b - z) / B.steep(x), 0.09); f = meet(f, max(front - x, x - back), 0.12);
-      if (R) { const r = R(x), wide = C(x) - lean * max(0, z - belt); let c = meet((z - r + 0.09 * y * y) / R.steep(x), (Y - wide) / sqrt(1 + lean * lean), 0.13); c = max(c, belt - 0.2 - z, roof[0][0] - x, x - roof[roof.length - 1][0]); f = join(f, c, soft); }
+      let flank = side - 0.02 * bump(z, 0.4 * tall, 0.13) * bump(x, 0, 0.75); for (const w of wheels) flank += flare * bump(x, w.x, 0.42) * bump(z, 0.68 * tall, 0.22);
+      let f = meet(meet(Y - flank, (z - t + crown * y * y) / T.steep(x), edge), (b - z) / B.steep(x), 0.09); f = meet(f, max(front - x, x - back), ends);
+      if (F && x > fins[0][0] - 0.1) f = join(f, max(meet((z - F(x)) / F.steep(x), abs(Y - flank + 0.075) - 0.055, 0.03), t - 0.2 - z, fins[0][0] - x, x - back), 0.05); // tail fins stand on the flanks, the deck between them is lower
+      if (R) { const r = R(x), wide = C(x) - lean * max(0, z - belt); let c = meet((z - r + 0.09 * y * y) / R.steep(x), (Y - wide) / sqrt(1 + lean * lean), dome); c = max(c, belt - 0.2 - z, roof[0][0] - x, x - roof[roof.length - 1][0]); f = join(f, c, soft); }
       if (mirrors) f = join(f, min(egg(x, Y, z, mirrors, [0.075, 0.1, 0.07]), block(x, Y, z, [mirrors[0] - 0.02, mirrors[1] - 0.2, mirrors[2] - 0.07], [mirrors[0] + 0.05, mirrors[1], mirrors[2] - 0.045], 0.01)), 0.02);
       for (const w of wheels) f = meet(f, -arch(x, y, z, w, room), 0.03); return f;
     };
