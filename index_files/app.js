@@ -65,13 +65,13 @@
   }
   function frame(now) {
     requestAnimationFrame(frame);
-    const seconds = Math.min(0.05, (now - last) / 1000); last = now; if (scene.solid) { if (!stage) return; stage.frame(seconds, running); equation.frame(seconds, controls.layers.equation, now); chart.draw(); say(stage.told); if (now - spokenAt > 6000) { spokenAt = now; $('spoken').textContent = stage.words(); } Tunnel.tools?.frame(now); return; }
+    const seconds = Math.min(0.05, (now - last) / 1000); last = now; if (scene.solid) { if (!stage) return; stage.frame(seconds, Tunnel.pace.take(seconds, running)); equation.frame(seconds, controls.layers.equation, now); chart.draw(); say(stage.told); if (now - spokenAt > 6000) { spokenAt = now; $('spoken').textContent = stage.words(); } Tunnel.tools?.frame(now); return; }
     view.resize();
     if (!wait.length) return;
-    let passed = 0;
-    if (running && wait.length > 1) { const before = clock; clock = Math.min(clock + seconds * STEPS_PER_SECOND, wait.length - 1); passed = clock - before; }
+    const { air, on } = Tunnel.pace.take(seconds, running); let passed = 0;
+    if (on && wait.length > 1) { const before = clock; clock = Math.min(clock + air * STEPS_PER_SECOND, wait.length - 1); passed = clock - before; }
     while (clock >= 1 && wait.length > 1) { clock -= 1; view.release(wait.shift()); const { step, lift, drag, terms, thicker } = wait[0]; if (controls.layers.equation) equation.take(terms, thicker, scene.unit); if (step) { chart.add(lift, drag); if (scene.rhythm) rhythm.add(step, lift, wait[0].now); } }
-    if (running || wait.length < 2) while (wait.length + asked < AHEAD) { asked++; send({ type: 'steps', count: 1 }); }
+    if (on || wait.length < 2) while (wait.length + asked < AHEAD) { asked++; send({ type: 'steps', count: 1 }); }
     if (running && now > idle && wait.length > AHEAD - 2) { idle = now + 700; send({ type: 'ahead' }); }
 
     const a = wait[0], next = wait[1] || a, same = next.mesh === a.mesh, b = same ? next : a, f = same ? clock : 0;
@@ -96,7 +96,7 @@
     Tunnel.tools?.frame(now);
   }
 
-  $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { (stage || span)?.look(); if (!stage || stage.receive) { send({ type: 'reset' }); asked = 0; rhythm.clear(); } play(true); });
+  Tunnel.pace.begin(play, () => running); $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { (stage || span)?.look(); if (!stage || stage.receive) { send({ type: 'reset' }); asked = 0; rhythm.clear(); } play(true); });
   /* Drag to look around, wheel or pinch to zoom, double-click to go back. */
   const surface = $('wing'), fingers = new Map(), STILL = 6; let spread = 0, press = null; /* a press that moves less than this many pixels is not a drag */
   const zoomAt = (px, py, factor) => { if (scene.solid || span) { (stage || span)?.zoom(factor); return; } const [x, y] = view.toAir(px, py); view.centre = { ...view.held }; view.moved = true; view.zoom = Math.min(12, view.zoom * factor); view.resize(); const [x2, y2] = view.toAir(px, py); view.centre = { x: view.held.x + x - x2, y: view.held.y + y - y2 }; view.resize(); };

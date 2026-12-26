@@ -65,6 +65,10 @@
   <div class="run">
     <button type="button" id="reset" aria-label="Start the flow again" title="Start the flow again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.2-5.1M5 4.5V8.5H9"/></svg></button>
     <button type="button" id="run" aria-label="Pause" title="Pause"><span aria-hidden="true"></span></button>
+    <div class="slowly">
+      <button type="button" id="step" aria-label="Move on a little, then stop" title="Move on a little, then stop (.)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5l9 6.5-9 6.5zM19 5.5v13"/></svg></button>
+      <button type="button" id="pace"><span>Speed</span><b id="pace-now">1×</b></button>
+    </div>
   </div>
 
   <figure class="card chart" id="side-chart">
@@ -127,6 +131,7 @@
 <script src="index_files/chart.js"></script>
 <script src="index_files/controls.js"></script>
 <script src="index_files/ribbons.js"></script>
+<script src="index_files/soft-air.js"></script>
 <script src="index_files/box-air.js"></script>
 <script src="index_files/plane.js"></script>
 <script src="index_files/lattice.js"></script>
@@ -145,6 +150,7 @@
 <script src="index_files/tools-save.js"></script>
 <script src="index_files/tools-calc.js"></script>
 <script src="index_files/tools-teach.js"></script>
+<script src="index_files/pace.js"></script>
 <script src="index_files/app.js"></script>
 <script src="index_files/hide.js"></script>
 </body>

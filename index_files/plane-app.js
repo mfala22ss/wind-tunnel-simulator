@@ -49,14 +49,14 @@
         for (let i = 0; i < points; i++) { goal.set(p, 3 * i); const v = speed(p), m = speed([p[0] + 0.5 * dt * v[0], p[1] + 0.5 * dt * v[1], p[2] + 0.5 * dt * v[2]]); for (let k = 0; k < 3; k++) p[k] += dt * m[k]; }
       }
     }
-    frame(seconds, running) {
+    frame(seconds, { air, on }) {
       const { eye, view, controls: { layers, values }, at } = this; let moved = false;
       for (const key of KEYS) { const gap = values[key] - at[key]; if (gap) { at[key] = Math.abs(gap) < 0.05 ? values[key] : at[key] + gap * (1 - Math.exp(-9 * seconds)); moved = true; } this.controls.paint(key, at[key]); }
-      if (moved) this.solve(); this.trace(BUDGET); const flow = running ? seconds * PACE : 0; this.travelled += flow;
+      if (moved) this.solve(); this.trace(BUDGET); const flow = air * PACE; this.travelled += flow;
       const settle = 1 - Math.exp(-7 * seconds); for (const { now, goal } of this.lines) for (let i = 0; i < now.length; i++) now[i] += settle * (goal[i] - now[i]);
       if (this.going) { const f = 1 - Math.exp(-6 * seconds); let gap = 0; for (const k of ['around', 'above', 'off']) { eye[k] += f * (this.going[k] - eye[k]); gap += Math.abs(this.going[k] - eye[k]); } if (gap < 1e-3) this.going = null; }
       const aspect = view.canvas.clientWidth / view.canvas.clientHeight; this.share = Math.max(0.3, (view.canvas.clientWidth * view.canvas.clientHeight) / 9e5); /* fewer arrows on small screens */ const near = Math.max(eye.off, (1.35 * eye.off) / aspect); this.zoomed = Math.max(this.zoomed, Math.min(1, near / WIDEST)); eye.far = near / this.zoomed;
-      if (running) { this.owed += seconds * CHART_RATE; for (; this.owed >= 1; this.owed--) this.chart.add(this.forces.lift, this.forces.drag); }
+      if (on) { this.owed += air * CHART_RATE; for (; this.owed >= 1; this.owed--) this.chart.add(this.forces.lift, this.forces.drag); }
       view.begin(eye, at.angle * RADIANS); view.drawSolid(layers.pressure);
       if (layers.mesh) { const m = this.mesh; for (let i = 0; i < m.length; i += 6) view.add(m[i], m[i + 1], m[i + 2], m[i + 3], m[i + 4], m[i + 5], 0.05, 0.12, 0.14, 0.6); view.drawStreaks(0.8, false); }
       if (layers.smoke) { for (const l of this.lines) if (!l.swirl) this.thread(l, TEAL, l.wide ? 0.24 : 0.34); view.drawStreaks(1, false); }

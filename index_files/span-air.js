@@ -7,6 +7,7 @@
     /* Speeds, then pressure. Beyond the solved air its edge counts, except round the single vortex, where the formula goes on for ever. */
     vec4 airAt(vec3 c) { vec4 q = textureLod(spanFlow, c.xy, 0.0); if (whirl.z > 0.0 && any(greaterThan(abs(c.xy - 0.5), vec2(0.5)))) { vec2 r = spanBox.xy + c.xy * (spanBox.zw - spanBox.xy) - whirl.xy; float k = 1.0 / dot(r, r); q = vec4(-r.y * k, r.x * k, -0.5 * k, 0); } return vec4(q.x, 0.0, q.y, q.z); }
     vec4 swirlAt(vec3 c) { vec4 q = textureLod(spanSwirl, c.xy, 0.0); return vec4(0.0, -q.x, 0.0, q.y); }
+    vec4 cloudAt(vec3 c, int what) { return what == 0 ? airAt(c) : swirlAt(c); }
     float spinOf(vec4 q, vec3 to) { return -q.y; } /* the whole spin: it only ever turns about the width, so its size does not depend on where you stand */
     vec3 wind(vec3 p) { return airAt(cell(p)).xyz; }`;
   const VERTEX = `#version 300 es

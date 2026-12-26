@@ -40,14 +40,14 @@
       const { grid: { finders, size: [X, Y] }, wait: [s, t = s], clock: f } = this, [i, a] = finders[0](x), [j, b] = finders[1](y), [k, c] = finders[2](z), o = i + X * (j + Y * k); let u = 0, v = 0, w = 0;
       for (let q = 0; q < 8; q++) { const m = o + (q & 1) + (q & 2 ? X : 0) + (q & 4 ? X * Y : 0), g = (q & 1 ? a : 1 - a) * (q & 2 ? b : 1 - b) * (q & 4 ? c : 1 - c); u += g * (s.u[m] + f * (t.u[m] - s.u[m])); v += g * (s.v[m] + f * (t.v[m] - s.v[m])); w += g * (s.w[m] + f * (t.w[m] - s.w[m])); } out[0] = u; out[1] = v; out[2] = w; return out;
     }
-    frame(seconds, running) {
+    frame(seconds, { air, on }) {
       const { view, wait, eye, controls, grid } = this, { layers } = controls; this.camera(seconds); if (!grid || !view.wearing || !wait.length) { if (this.view.wearing === null) { view.look(eye); } return; }
       /* The road, the wheels and everything the wind carries move with the Speed slider. The eddies themselves change as fast as this computer can solve them, but never faster than the wind on screen. */
-      const going = wait[0].now.speed / 3.6 / SLOWED, flow = running ? seconds * going : 0; this.travelled += flow; view.passing = running ? going / 60 : 0;
-      const { made } = this; if (made.length > 5) { const solved = ((made.length - 1) * 1000) / (made.at(-1) - made[0]), full = wait.length >= AHEAD - 1; this.rate += 0.02 * (Math.max(LEAST_RATE, Math.min(MOST_RATE, going / grid.pace, solved * (full ? 1.25 : wait.length < 3 ? 0.8 : 0.97))) - this.rate); }
-      if (running) this.clock = Math.min(this.clock + seconds * this.rate, wait.length - 1);
+      const going = wait[0].now.speed / 3.6 / SLOWED, flow = air * going, pace = seconds > 0 && on ? air / seconds : 1; this.travelled += flow; view.passing = on ? (pace * going) / 60 : 0;
+      const { made } = this; if (made.length > 5) { const solved = ((made.length - 1) * 1000) / (made.at(-1) - made[0]), full = wait.length >= AHEAD - 1; this.rate += 0.02 * (Math.max(LEAST_RATE, Math.min(MOST_RATE, going / grid.pace, (solved / pace) * (full ? 1.25 : wait.length < 3 ? 0.8 : 0.97))) - this.rate); }
+      if (on) this.clock = Math.min(this.clock + air * this.rate, wait.length - 1);
       while (this.clock >= 1 && wait.length > 1) { this.clock--; wait.shift(); const s = wait[0]; if (s.dress) this.wear(s.dress); if (s.step > JOLT) this.chart.add(s.lift, s.drag); this.freshLoads = true; this.learn(s); }
-      if (running || wait.length < 2) while (wait.length + this.asked < AHEAD) { this.asked++; this.send({ type: 'steps', count: 1 }); }
+      if (on || wait.length < 2) while (wait.length + this.asked < AHEAD) { this.asked++; this.send({ type: 'steps', count: 1 }); }
       const [s, t = s] = wait, f = this.clock; this.boxes.show(s, t, f); const moved = this.travelled; this.shownNow = Object.fromEntries(Object.keys(s.now).map((k) => [k, s.now[k] + f * (t.now[k] - s.now[k])])); for (const { key } of this.scene.dials) controls.paint(key, this.shownNow[key]);
       const shown = controls.colour, colour = shown === 'speed' || (shown !== 'pressure' && !(s.swirl && t.swirl)) || (shown === 'friction' && !(s.rubbed && t.rubbed)) ? null : shown, sheet = this.choose(), scale = HOME[this.name].off / 2.6;
       /* When a drag turns the sheet to face another way, its lines come in gently. */
