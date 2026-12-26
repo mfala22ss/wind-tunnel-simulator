@@ -14,7 +14,7 @@ Tunnel.part(function (Tunnel) {
       return this.meshes.get(key);
     }
     handle(message) {
-      if (message.type === 'start') { Object.assign(this, message.values, { scene: message.scene || 'wing', detail: message.detail }); this.begin(); }
+      if (message.type === 'start') { Object.assign(this, message.values, { scene: message.scene || 'wing', detail: message.detail, model: message.model }); this.begin(); }
       if (message.type === 'set') Object.assign(this, message.values); if (message.values?.sky) this.sky = Tunnel.weather(message.values.sky);
       if (message.type === 'steps') for (let i = 0; i < message.count; i++) this.advance();
       if (message.type === 'reset') this.begin();

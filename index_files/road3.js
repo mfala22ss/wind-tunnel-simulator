@@ -13,12 +13,12 @@ Tunnel.part(function (Tunnel) {
   const SQUARE = ['lorry', 'convoy']; /* air sticks to these; it slides along the rounded ones, which need shorter steps */
   const LAYOUT = { car: { h: 0.09, gap: [0.5, 0.2], wake: 1.6, room: [-7, 14, 4.6, 4.4] }, racer: { h: 0.08, gap: [0.35, 0.12], wake: 1.0, room: [-7, 13, 4.2, 3.8] }, lorry: { h: 0.2, gap: [0.8, 0.5], wake: 3.5, room: [-14, 27, 9.5, 9.5] }, convoy: { h: 0.14, gap: [0.6, 0.25], wake: 2, room: [-13, 23, 6.6, 6.6] } };
   Tunnel.roadGrid = function (name, detail = 1) {
-    const { h: size, wake, room: [front, back, side, high] } = LAYOUT[name], it = Tunnel.SOLIDS[name], h = size / detail, [low, top] = it.box(name === 'convoy' ? 4 : it.start), half = h * Math.ceil((top[1] + 0.12) / h);
-    const y = spread(-side, -half, half, side, h, 1.24), z = grounded(LAYOUT[name].gap, h, top[2] + 0.1, high), x = spread(front, low[0] - 0.35, top[0] + wake, back, h, 1.2, 1.07); return { x, y, z, h };
+    const it = Tunnel.SOLIDS[name], { h: size, gap, wake, room: [front, back, side, high] } = it.layout || LAYOUT[name], h = size / detail, [low, top] = it.box(name === 'convoy' ? 4 : it.start), half = h * Math.ceil((top[1] + 0.12) / h);
+    const y = spread(-side, -half, half, side, h, 1.24), z = grounded(gap, h, top[2] + 0.1, high), x = spread(front, low[0] - 0.35, top[0] + wake, back, h, 1.2, 1.07); return { x, y, z, h };
   };
   Tunnel.RoadAir = class {
     constructor(name, setting, speed, thick = 1, detail = 1) {
-      const { x, y, z, h } = Tunnel.roadGrid(name, detail); this.name = name; this.air = new Tunnel.Air3({ x, y, z, dt: (SQUARE.includes(name) ? 0.42 : 0.33) * h, small: true, slide: !SQUARE.includes(name), viscosity: this.friction(speed, thick) }); this.shape(setting);
+      const { x, y, z, h } = Tunnel.roadGrid(name, detail), { model, sticks: held } = Tunnel.SOLIDS[name], sticks = model ? !!held : SQUARE.includes(name); this.name = name; this.air = new Tunnel.Air3({ x, y, z, dt: (sticks ? 0.42 : 0.33) * h, small: true, slide: !sticks, viscosity: this.friction(speed, thick) }); this.shape(setting);
       const { air } = this; air.project(); air.p.fill(0); let seed = 7; const v = air.vel[1]; /* a little unevenness, as in any real wind, so the wake can start to swing */ for (let c = 0; c < air.size; c++) { seed = (seed * 16807) % 2147483647; v[c] += 0.02 * (seed / 2147483647 - 0.5); } air.project(); air.p.fill(0);
     }
     friction(speed, thick) { return (AIR * thick) / (speed / 3.6); }

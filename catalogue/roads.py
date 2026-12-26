@@ -3,6 +3,7 @@ python3 roads.py cars|trucks|racers text.jsonl... [--drag drag.txt] > list.json
 Every row is one information box: usually one generation of a model. Sizes are read from the box; a box without length, width and height is left out,
 except racing cars, whose missing width or height is taken from cars of the same years and marked e."""
 import json, re, statistics, sys
+import drag as stated
 from wikitext import KILOGRAMS, METRES, clean, measures, templates, years
 
 NAME, MAKER, FIRST, LAST, STYLE, LONG, WIDE, HIGH, BASE, WEIGHT, DRAG, FLAGS, ARTICLE = range(13)
@@ -87,6 +88,7 @@ def rows_of(article, group, makers):
             kind = plain(f.get('category', ''))
             style = 'Formula' if re.search(r'formula|indy|champ ?car|grand prix|\bf1\b|cart\b', kind + ' ' + ' '.join(re.findall(r'\[\[Category:([^\]|]+)', text)), re.I) and not re.search(r'sports.?car|prototype|\bgt|le mans|group [a-c5-7]|can-am|touring', kind, re.I) else 'Sports racer'
         style = style or style_of(cats, group) or ('Saloon' if group == 'cars' else 'Lorry')
+        when = [y for y in when if y > 1885] or when
         out.append([name, maker_of(article['title'], f.get('manufacturer') or f.get('constructor') or '', makers), min(when), last, style, *(round(v, 2) if v is not None else None for v in (long_, wide, high, base)), round(weight) if weight else None, None, '', article['title']])
     return out
 
@@ -104,6 +106,20 @@ def drag_table(path):
     return out
 
 
+TALL, LONG_CAR = 1.58, 5.0
+
+
+def tidy(rows, group):
+    """Infoboxes call many tall one-box cars saloons or hatchbacks; the height says otherwise."""
+    for r in rows:
+        if group == 'cars' and r[FIRST] >= 1955 and r[HIGH] and r[HIGH] >= TALL and r[LONG] < LONG_CAR:
+            r[STYLE] = {'Saloon': 'Van', 'Hatchback': 'Van', 'Sports': 'SUV'}.get(r[STYLE], r[STYLE])
+        if group == 'trucks' and r[STYLE] == 'Lorry' and r[LONG] < 5.8 and r[HIGH] < 2.1:
+            r[STYLE] = 'Pickup'
+        if r[STYLE] == 'Van':
+            r[STYLE] = 'Van or people carrier'
+
+
 def add_drag(rows, table):
     """A published coefficient is used only where every word of the shorter name is in the longer one and the year fits, with the model code deciding between generations."""
     for value, words, first, last, model in table:
@@ -119,7 +135,15 @@ def add_drag(rows, table):
             best[DRAG] = best[DRAG] or value
 
 
+RALLY = re.compile(r'WRC|Rally|DTM|Kit Car|RS 3|Quattro|Lancer|WRX|S2000|6R4|Xsara', re.I)
+
+
 def fill_racers(rows):
+    for r in rows:
+        if RALLY.search(r[NAME]) or r[STYLE] != 'Formula' and (r[HIGH] or 0) > 1.24:
+            r[STYLE] = 'Rally or road-based'
+        elif r[STYLE] == 'Formula' and r[FIRST] >= 1960 and (r[HIGH] or 0) > 1.2:  # no single-seater is that tall: a slip in the infobox
+            r[HIGH] = None
     whole = [r for r in rows if r[WIDE] and r[HIGH] and r[LONG]]
     ratios = [r for r in rows if r[LONG] and r[BASE]]
     for r in rows:
@@ -134,10 +158,10 @@ def fill_racers(rows):
 
 
 if __name__ == '__main__':
-    group, paths, drag = sys.argv[1], [], None
+    group, paths, table = sys.argv[1], [], None
     rest = sys.argv[2:]
     if '--drag' in rest:
-        drag = rest[rest.index('--drag') + 1]
+        table = rest[rest.index('--drag') + 1]
         rest = rest[:rest.index('--drag')]
     articles = [json.loads(line) for path in rest for line in open(path)]
     heads = {}
@@ -148,7 +172,10 @@ if __name__ == '__main__':
     makers = {m for m, n in heads.items() if n > 1}
     rows = {}
     for a in articles:
-        for r in rows_of(a, group, makers):
+        mine = rows_of(a, group, makers)
+        if group == 'cars':
+            stated.add(mine, a['text'])
+        for r in mine:
             key = (r[NAME].lower())
             if key in rows and rows[key][FIRST] != r[FIRST]:
                 r[NAME] += f' ({r[FIRST]})'
@@ -157,6 +184,7 @@ if __name__ == '__main__':
     rows = sorted(rows.values(), key=lambda r: (r[NAME].lower(), r[FIRST]))
     if group == 'racers':
         fill_racers(rows)
-    if drag:
-        add_drag(rows, drag_table(drag))
+    if table:
+        add_drag(rows, drag_table(table))
+    tidy(rows, group)
     print(json.dumps(rows, ensure_ascii=False, separators=(',', ':')).replace('],[', '],\n['))

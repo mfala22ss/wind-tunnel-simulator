@@ -1,5 +1,6 @@
 /* How the vehicles look: paint, glass, lamps, wheels and road, as small programs for the graphics card. Colours only; shapes come from shape3.js. */
 (function () {
+  const { MODEL } = Tunnel.ROAD_MODELS;
   /* The studio: a pale room with long soft lamps overhead. Paint and glass mirror it. */
   const STUDIO = `
     float slab(vec2 p, vec2 c, vec2 h, float r) { vec2 q = abs(p - c) - h + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
@@ -16,6 +17,7 @@
   /* Panels, windows and lamps are drawn by where a point lies on the body, so their edges stay sharp at any zoom. */
   const BODY = `#version 300 es
     precision highp float; precision highp int; in vec3 at, n, world; in float load; uniform int look; uniform vec3 coat, eye; uniform float showLoad; uniform vec2 range; uniform sampler2D colours; uniform vec4 arches[4]; out vec4 colour;
+    uniform vec4 real, drawn, glass, windows, about, size; uniform vec2 squeeze; uniform float roofs[24]; /* for real models: how the drawing was stretched, where its windows are, and its age */
     ${STUDIO}
     float PX; /* size of one pixel on the body, in metres */
     struct Skin { vec3 base; float shine; float rough; vec3 glow; };
@@ -72,8 +74,9 @@
       if (p.z > 0.76 && p.x < 0.2) return CARBON; if (abs(p.x + 0.28) < 0.42 && Y < 0.21 && p.z < 0.66 && f.z > 0.0 && length(vec3((p.x + 0.28) / 0.42, Y / 0.21, (p.z - 0.72) / 0.24)) < 1.03) return Skin(vec3(0.02), 0.1, 0.9, vec3(0));
       if (Y > 0.4) cover(s, CARBON, 0.05 + 0.25 * (p.x + 0.7) - (p.z - 0.18)); else cover(s, CARBON, p.z - 0.37 - 0.05 * p.x); if (p.x < -0.5) cover(s, Skin(vec3(0.03, 0.05, 0.06), 1.0, 0.0, vec3(0)), abs(Y - 0.07) - 0.012); if (p.x > -0.78 && p.x < -0.6 && Y > 0.42) s = CARBON; return s;
     }
+${MODEL}
     void main() {
-      PX = 0.55 * length(fwidth(at)) + 0.0003; vec3 f = normalize(n), v = normalize(eye - world); if (dot(f, v) < 0.0) f = -f; vec3 g = normalize(n); Skin s; if (look == 0) s = car(at, g); else if (look == 1) s = lorry(at, g); else if (look == 2) s = racer(at, g); else s = van(at, g);
+      PX = 0.55 * length(fwidth(at)) + 0.0003; float X = at.x < real.y ? drawn.x + (at.x - real.x) * (drawn.y - drawn.x) / (real.y - real.x) : at.x < real.z ? drawn.y + (at.x - real.y) * (drawn.z - drawn.y) / (real.z - real.y) : drawn.z + (at.x - real.z) * (drawn.w - drawn.z) / (real.w - real.z); vec3 p = vec3(X, at.yz / squeeze); vec3 f = normalize(n), v = normalize(eye - world); if (dot(f, v) < 0.0) f = -f; vec3 g = normalize(n); Skin s; if (look == 0) s = car(p, g); else if (look == 1) s = lorry(p, g); else if (look == 2) s = racer(p, g); else if (look == 3) s = van(p, g); else if (look == 4) s = model(p, g); else s = bus(at, g);
       float hollow = 0.0; for (int i = 0; i < 4; i++) if (arches[i].w > 0.0 && abs(at.y) > arches[i].y) hollow = max(hollow, 1.0 - smoothstep(0.012, 0.03, length(at.xz - vec2(arches[i].x, arches[i].z)) - arches[i].w)); if (look != 2) { s.base = mix(s.base, vec3(0.012), hollow); s.shine *= 1.0 - 0.9 * hollow; }
       vec3 r = reflect(-v, f); float face = max(dot(f, v), 0.0), rim = pow(1.0 - face, 5.0), open = smoothstep(0.0, 0.5, at.z), lit = 0.34 + 0.5 * smoothstep(-0.6, 1.0, f.z) + 0.32 * max(dot(f, normalize(vec3(-0.35, sign(eye.y) * 0.45, 0.8))), 0.0);
       if (showLoad > 0.0 && (look == 2 || max(s.base.r, max(s.base.g, s.base.b)) > 0.03)) { vec3 c = texture(colours, vec2(clamp((load - range.x) / (range.y - range.x), 0.002, 0.998), 0.5)).rgb; s.base = pow(c, vec3(2.2)); s.shine *= 0.25; s.glow = vec3(0); }
@@ -121,5 +124,5 @@
     precision highp float; in vec3 at; in float off; uniform vec3 low, high, soft; uniform float ink; out vec4 colour;
     void main() { if (off < 0.0) discard; vec3 edge = smoothstep(vec3(0), soft, min(at - low, high - at)); colour = vec4(0.05, 0.12, 0.14, 1) * ink * edge.x * edge.y * edge.z; }`;
   Tunnel.ROAD_PAINT = { VERTEX, BODY, WHEEL, ROAD_VERTEX, ROAD, SHEET_VERTEX, SHEET };
-  Tunnel.COATS = { car: [[0.006, 0.105, 0.125]], lorry: [[0.008, 0.13, 0.15]], racer: [[0.86, 0.5, 0.012]], van: [[0.74, 0.75, 0.74], [0.6, 0.27, 0.03]] };
+  Tunnel.COATS = { car: [[0.006, 0.105, 0.125]], lorry: [[0.008, 0.13, 0.15]], racer: [[0.86, 0.5, 0.012]], van: [[0.74, 0.75, 0.74], [0.6, 0.27, 0.03]], model: [[0.006, 0.105, 0.125]], bus: [[0.52, 0.03, 0.02]] };
 })();

@@ -22,7 +22,7 @@
     else asked--;
     view.upload(message); wait.push(message);
   }
-  function restart() { send({ type: 'start', scene: name, values: { ...controls.values, ...wants() }, detail }); asked = 0; }
+  function restart() { send({ type: 'start', scene: name, model: Tunnel.garage.model(name), values: { ...controls.values, ...wants() }, detail }); asked = 0; }
   /* What the solver has to work out besides the flow itself. */
   const wants = () => ({ wantFriction: !!controls.layers.viscosity, wantSwirl: !!controls.layers.vorticity, spot: controls.layers.equation ? spot : null });
   /* Opens a scene: the page is laid out at once and the solver starts from still air. */
@@ -35,7 +35,7 @@
     equation.begin(scene); stage = null; spot = scene.spot; Tunnel.garage.use(name);
     if (scene.solid) {
       awaiting = true; try { stage = stages[scene.tab] ||= new Tunnel[SOLID[scene.tab]]($('solid'), controls, chart, equation, send); Tunnel.garage.use(name, stage); stage.refine?.(detail > 1); stage.enter(name, scene); } catch (error) { console.error(error); controls.notice('This tab could not be drawn in this browser.'); return; }
-      if (stage.receive) { spot = null; controls.notice('Building the vehicle and the air around it'); restart(); } return;
+      if (stage.receive) { stage.restart = restart; spot = null; controls.notice('Building the vehicle and the air around it'); restart(); } return;
     }
     view.strength = Object.fromEntries(Object.keys(Tunnel.SCALES).map((k) => [k, scene[k] || 1])); tracers.clear(); tracers.limits = scene.limits || null; Object.assign(tracers, { smokeAt: scene.smokeAt, smokeFrom: scene.smokeFrom, smokeDown: scene.smokeDown, nose: null }); awaiting = true; restart();
   }
