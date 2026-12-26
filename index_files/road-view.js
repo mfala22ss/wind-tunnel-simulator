@@ -1,6 +1,9 @@
 /* Draws a vehicle, its wheels, the road and a slice of the solver's boxes with WebGL 2. Arrows and lines come from PlaneView, which it shares a canvas with. */
 (function () {
   const { VERTEX, BODY, WHEEL, ROAD_VERTEX, ROAD, SHEET_VERTEX, SHEET } = Tunnel.ROAD_PAINT, LOOKS = { car: 0, lorry: 1, racer: 2, van: 3 }, ARCH_ROOM = { car: 0.045, van: 0.045, lorry: 0.09, racer: 0 };
+  const SPOKES = { car: 2 * Math.PI / 5, lorry: Math.PI / 5, van: Math.PI / 5, racer: Math.PI / 6 }; /* angle from one spoke or hole to the next */
+  /* How far a wheel of this radius has turned when the road has slid this far towards the back: it rolls, so its top goes forward. */
+  Tunnel.rolled = (moved, radius) => [Math.cos(moved / radius) * radius, -Math.sin(moved / radius) * radius];
   /* A wheel spun from its profile: across the tyre from the inside to the face, then in over the rim. Radius 1, half width 1. */
   function wheelShape(kind) {
     const deep = kind === 'lorry' ? 0.35 : kind === 'racer' ? 0.86 : 0.8, rim = kind === 'racer' ? 0.66 : kind === 'lorry' ? 0.6 : 0.735, line = [[0.3, -0.9], [0.82, -1], [0.95, -0.94], [1, -0.72], [1, 0.72], [0.985, 0.86], [0.95, 0.95], [0.86, 1], [rim + 0.02, 0.97], [rim, 0.93], [rim - 0.045, deep], [0.3, deep - (kind === 'lorry' ? 0.3 : -0.04)], [0.12, deep + 0.03], [0.1, deep + 0.09], [0.0, deep + 0.09]], data = [], ROUND = 72;
@@ -28,8 +31,8 @@
       copies.forEach((x, c) => { gl.uniform3f(body.set.shift, x, 0, 0); gl.uniform3fv(body.set.coat, coats[c % coats.length]); keys.forEach((key, k) => { const skin = this.skins.get(key); if (!skin) return; this.attach(body, skin.buffer, [['place', 3, 0], ['facing', 3, 12]], 24); const slot = `${c}/${k}`; if (loads) { const buffer = (skin.loads[slot] ||= gl.createBuffer()); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); if (loads.fresh) gl.bufferData(gl.ARRAY_BUFFER, loads[slot], gl.DYNAMIC_DRAW); this.attach(body, buffer, [['press', 1, 0]], 4); } else if (body.at.press >= 0) { gl.disableVertexAttribArray(body.at.press); gl.vertexAttrib1f(body.at.press, 0); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, skin.index); gl.drawElements(gl.TRIANGLES, skin.count, gl.UNSIGNED_INT, 0); }); }); this.detach(body);
       const shape = (this.wheels[look] ||= (() => { const data = wheelShape(look), buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); return { buffer, count: data.length / 6 }; })());
       this.use(wheel); gl.uniform1i(wheel.set.look, LOOKS[look]); gl.uniform3fv(wheel.set.eye, this.eye); gl.uniform3fv(wheel.set.coat, coats[0]); gl.uniform3f(wheel.set.size, 1, 1, 1); this.attach(wheel, shape.buffer, [['place', 3, 0], ['facing', 3, 12]], 24);
-      /* The road runs towards the back, so the wheels turn with their tops going forward. */
-      for (const w of wheels) for (const side of [-1, 1]) { const a = moved / w.r; gl.uniform4f(wheel.set.roll, Math.cos(a) * w.r, Math.sin(a) * w.r, side * w.half, w.r); gl.uniform3f(wheel.set.shift, w.x, side * w.y, w.r); gl.drawArrays(gl.TRIANGLES, 0, shape.count); } this.detach(wheel); gl.enable(gl.BLEND);
+      /* A turning wheel is blurred over the time of one picture, as a camera sees it. Without that, spokes that pass faster than pictures seem to stand still or run backwards. */
+      for (const w of wheels) for (const side of [-1, 1]) { const [c, s] = Tunnel.rolled(moved, w.r), turn = (this.passing || 0) / w.r, share = Math.min(1, Math.max(0, (turn / SPOKES[look] - 0.3) / 0.2)); gl.uniform4f(wheel.set.roll, c, s, side * w.half, w.r); gl.uniform1f(wheel.set.swept, turn * (1 + share)); gl.uniform3f(wheel.set.shift, w.x, side * w.y, w.r); gl.drawArrays(gl.TRIANGLES, 0, shape.count); } this.detach(wheel); gl.enable(gl.BLEND);
     }
     /* The solver's boxes cut by one plane. sheet: { id, place, away, lines, low, high, soft }. */
     drawSheet(sheet, share) {

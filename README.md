@@ -107,6 +107,8 @@ Both tabs are three-dimensional, and the air is drawn through the whole space, n
 
 - **Arrows** (`ribbons.js`): 6,500 bits of air for the vehicles and 9,000 for the aeroplane, moved by the graphics card, fewer on small screens. Each arrow is bent along the last stretch of its real path. For the vehicles the wind is read from the solved boxes (`box-air.js`). For the aeroplane every vortex and body source is added up afresh at each arrow (`vortex-air.js`), with no grid in between.
 - **Clouds** (`haze.js`): pressure, spin and friction, added up along each line of sight through the solved air. Spin is worked out in all three directions, and the part about the line of sight is shown.
+- **Wisps**: the clouds are thinned and thickened by a grain that the solved wind carries along, so they visibly blow. The grain is drawn, like smoke in a tunnel; the colour is the measured value and is never changed by it. The friction picture is averaged over neighbouring boxes to hide grid ripples; the solver and the equation strip use the raw numbers.
+- **Pace** (vehicles): road, wheels, arrows and wisps move at a quarter of the real speed, set by the Speed slider. The eddies change as fast as the computer can solve them (16 to 19 pictures a second on the machine used here). For the car at 100 km/h the wind on screen therefore runs about six times faster than the eddies change, so the wake looks steadier than a real one.
 - Three boxes, one inside the other, hold the arrows, packed closer near the body. Crowding is a choice of drawing, not denser air. Beyond the solved block the wind at its edge is used.
 
 | Check (`ui.cjs air`, `spin.cjs`) | Result |
@@ -114,6 +116,8 @@ Both tabs are three-dimensional, and the air is drawn through the whole space, n
 | Arrow moved by the graphics card against the same step in ordinary numbers, vehicles | 0.02% of the wind on average, 0.2% at worst |
 | The same, aeroplane | below 0.001% on average |
 | Spread of the widest arrows after a long run | 0.87 to 1.10 of even |
+| Speed on screen at 20, 100 and 200 km/h (`ui.cjs pace`) | 1.4, 6.9 and 13.9 m/s, a quarter of the real speed |
+| Wisps in the car's wake when the open wind blows 0.16 m | move back 0.12 m; with no wind they do not change |
 | Spin of a flow with known slopes, on uneven boxes | off by 2e-6 |
 
 The wing, cylinder, flapping and basic-flow tabs are solved in two dimensions and drawn that way.

@@ -1,7 +1,7 @@
 /* The vehicles tab: plays back the 3D air, carries arrows and smoke along in it, and turns the sheet of mesh lines towards the person. */
 (function () {
   const still = matchMedia('(prefers-reduced-motion: reduce)'), AHEAD = 5, LEAST_RATE = 3, MOST_RATE = 24;
-  const ARROWS = 6500, LIFE = 60, REACH = 1.15, RAKE = 34, PUFFS = 150, JOLT = 12, START_UP = 60, RECENT = 400, SETTLING = 0.45;
+  const ARROWS = 6500, LIFE = 60, REACH = 1.15, RAKE = 34, PUFFS = 150, JOLT = 12, START_UP = 60, RECENT = 400, SETTLING = 0.45, WISP_LIFE = 0.45, SLOWED = 4; /* the picture runs at a quarter of the real speed, so the eye can follow it */
   const CLOUDS = { pressure: { what: 0, thick: 1.5, calm: 0.03 }, vorticity: { what: 1, thick: 8, calm: 0.03 }, friction: { what: 2, thick: 7, calm: 0.03 } }; /* how dense each colour hangs in the air, and the share of full scale below which it stays clear */
   /* Where the eye starts: angles in radians, then how far off and what it looks at, in metres. */
   const HOME = { car: { off: 13.2, target: [0.75, 0, 0.62] }, racer: { off: 12.8, target: [0.65, 0, 0.45] }, lorry: { off: 30, target: [1.6, 0, 1.7] }, convoy: { off: 30, target: [1.2, 0, 1.1] } }, AROUND = -0.6, ABOVE = 0.2;
@@ -9,7 +9,7 @@
 
   Tunnel.RoadApp = class {
     constructor(canvas, controls, chart, equation, send) { Object.assign(this, { controls, chart, send, equation, wait: [], asked: 0, clock: 0, rate: 12, view: new Tunnel.RoadView(canvas), puffs: [], travelled: 0, eye: { around: AROUND, above: ABOVE, off: 13, far: 1, target: [0, 0, 0.6] }, kept: new Map(), told: '' }); this.boxes = new Tunnel.BoxAir(this.view.gl); this.haze = new Tunnel.Haze(this.view, this.boxes); }
-    enter(name, scene) { Object.assign(this, { name, scene, wait: [], asked: 0, clock: 0, grid: null, steadyFrom: START_UP, told: '', made: [], puffs: [], pressed: null }); this.view.wearing = null; this.home(true); }
+    enter(name, scene) { Object.assign(this, { name, scene, wait: [], asked: 0, clock: 0, grid: null, travelled: 0, steadyFrom: START_UP, told: '', made: [], puffs: [], pressed: null }); this.view.wearing = null; this.home(true); }
     home(now) { const { off, target } = HOME[this.name], phone = innerWidth < 760 ? 0.86 : 1; this.zoomed = 1; this.going = { around: AROUND, above: ABOVE, off: off * phone, target: [...target] }; if (now || still.matches) { Object.assign(this.eye, this.going, { target: [...target] }); this.going = null; } }
     orbit(dx, dy) { this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(0.03, Math.min(1.52, this.eye.above + dy * 0.006)); }
     zoom(factor) { this.zoomed = Math.max(0.6, Math.min(7, this.zoomed * factor)); }
@@ -42,16 +42,18 @@
     }
     frame(seconds, running) {
       const { view, wait, eye, controls, grid } = this, { layers } = controls; this.camera(seconds); if (!grid || !view.wearing || !wait.length) { if (this.view.wearing === null) { view.look(eye); } return; }
-      /* Pace: as fast as this computer solves the air, up to a comfortable speed. */
-      const { made } = this; if (made.length > 5) { const solved = ((made.length - 1) * 1000) / (made.at(-1) - made[0]), full = wait.length >= AHEAD - 1; this.rate += 0.02 * (Math.max(LEAST_RATE, Math.min(MOST_RATE, solved * (full ? 1.25 : wait.length < 3 ? 0.8 : 0.97))) - this.rate); }
-      let passed = 0; if (running) { const before = this.clock; this.clock = Math.min(this.clock + seconds * this.rate, wait.length - 1); passed = this.clock - before; if (wait.length < 2) passed = seconds * this.rate * 0.6; }
+      /* The road, the wheels and everything the wind carries move with the Speed slider. The eddies themselves change as fast as this computer can solve them, but never faster than the wind on screen. */
+      const going = wait[0].now.speed / 3.6 / SLOWED, flow = running ? seconds * going : 0; this.travelled += flow; view.passing = running ? going / 60 : 0;
+      const { made } = this; if (made.length > 5) { const solved = ((made.length - 1) * 1000) / (made.at(-1) - made[0]), full = wait.length >= AHEAD - 1; this.rate += 0.02 * (Math.max(LEAST_RATE, Math.min(MOST_RATE, going / grid.pace, solved * (full ? 1.25 : wait.length < 3 ? 0.8 : 0.97))) - this.rate); }
+      if (running) this.clock = Math.min(this.clock + seconds * this.rate, wait.length - 1);
       while (this.clock >= 1 && wait.length > 1) { this.clock--; wait.shift(); const s = wait[0]; if (s.dress) this.wear(s.dress); if (s.step > JOLT) this.chart.add(s.lift, s.drag); this.freshLoads = true; this.learn(s); }
       if (running || wait.length < 2) while (wait.length + this.asked < AHEAD) { this.asked++; this.send({ type: 'steps', count: 1 }); }
-      const [s, t = s] = wait, f = this.clock; this.boxes.show(s, t, f); const moved = s.now.road + f * (t.now.road - s.now.road), flow = passed * (t.now.road - s.now.road || grid.pace); this.shownNow = Object.fromEntries(Object.keys(s.now).map((k) => [k, s.now[k] + f * (t.now[k] - s.now[k])])); for (const { key } of this.scene.dials) controls.paint(key, this.shownNow[key]);
+      const [s, t = s] = wait, f = this.clock; this.boxes.show(s, t, f); const moved = this.travelled; this.shownNow = Object.fromEntries(Object.keys(s.now).map((k) => [k, s.now[k] + f * (t.now[k] - s.now[k])])); for (const { key } of this.scene.dials) controls.paint(key, this.shownNow[key]);
       const shown = controls.colour, colour = shown === 'speed' || (shown !== 'pressure' && !(s.swirl && t.swirl)) || (shown === 'friction' && !(s.rubbed && t.rubbed)) ? null : shown, sheet = this.choose(), scale = HOME[this.name].off / 2.6;
       /* When a drag turns the sheet to face another way, its lines come in gently. */
       if (this.axis !== sheet.axis) { this.fresh = this.axis === undefined || still.matches ? 1 : 0; this.axis = sheet.axis; } this.fresh = Math.min(1, this.fresh + 3 * seconds);
       view.look(eye); view.drawRoad(moved, scale); view.drawVehicle(moved, layers.pressure ? this.loads(s) : null, [-0.8 * this.scene.pressure, 0.5 * this.scene.pressure]);
+      this.haze.blow(flow, Math.sqrt(this.space.k), Math.max(0.9 * this.space.k, Math.min(2.4 * this.space.k, WISP_LIFE * going)));
       if (colour) this.haze.draw(() => view.drawVehicle(moved, null, [0, 1]), { ...CLOUDS[colour], thick: CLOUDS[colour].thick / this.space.k, scale: Tunnel.SCALES[colour], strength: this.scene[colour] || 1, colours: view.textures[colour] });
       if (layers.mesh) view.drawSheet(sheet, this.fresh);
       if (layers.smoke) this.smoke(flow); else this.puffs = []; if (layers.velocity) this.pins(); if (layers.arrows) this.drift(flow, shown);
@@ -71,7 +73,7 @@
     zones() { const { space: { left, right, side, high, k } } = this; return { low: [[left, -0.6 * side, 0], [left - 2.5 * k, -1.5 * side, 0], [left - 7 * k, -3.6 * side, 0]], high: [[right + 1.5 * k, 0.6 * side, 0.8 * high], [right + 5 * k, 1.5 * side, 1.5 * high], [right + 7 * k, 3.6 * side, 3.3 * high]], reach: REACH * k, life: [LIFE * k, 2.4 * LIFE * k], ground: 0.015 * k }; }
     drift(flow, colour) {
       const { view, space: { k } } = this; if (!this.ribbons) this.ribbons = new Tunnel.Ribbons(view.gl, Math.round(ARROWS * Math.max(0.4, Math.min(1, innerWidth / 1300))), this.boxes); const { ribbons } = this;
-      if (this.filled !== this.grid) { this.filled = this.grid; ribbons.fill(this.zones()); } ribbons.drift(Math.min(flow, 0.5 * k)); ribbons.draw(view, { wide: 0.0135 * k, off: this.eye.far, share: colour && colour !== 'speed' ? 0.42 : 1, scale: colour === 'speed' ? Tunnel.SCALES.speed : null, colours: view.textures.speed });
+      if (this.filled !== this.grid) { this.filled = this.grid; ribbons.fill(this.zones()); } ribbons.drift(Math.min(flow, k)); ribbons.draw(view, { wide: 0.0135 * k, off: this.eye.far, share: colour && colour !== 'speed' ? 0.42 : 1, scale: colour === 'speed' ? Tunnel.SCALES.speed : null, colours: view.textures.speed });
     }
     /* Arrows at fixed points on the sheet. */
     pins() {
@@ -81,9 +83,12 @@
     smoke(flow) {
       const { puffs, space: S } = this, wide = { car: 1, racer: 0.95, lorry: 1.35, convoy: 1.05 }[this.name], high = { car: 1.75, racer: 1.35, lorry: 4.3, convoy: 2.9 }[this.name], every = (S.right - S.left) / PUFFS, v = [0, 0, 0];
       if (!puffs.length) for (let i = 0; i < RAKE; i++) { const row = i % 3, seed = [S.left, (row - 1) * 0.62 * wide + (row === 1 ? 0.02 : 0), 0.1 + (high * (i - row + row / 3)) / RAKE]; puffs.push({ seed, points: [[...seed]], owed: 0 }); }
-      const push = Math.min(flow, 0.4); if (!still.matches && puffs[0].points.length < 2) for (const l of puffs) { const p = [...l.seed]; l.points = []; for (let n = 0; n < PUFFS; n++) { l.points.unshift([...p]); this.air(...p, v); for (let d = 0; d < 3; d++) p[d] += every * v[d]; if (p[0] > S.right) break; } }
-      for (const l of puffs) {
+      if (!still.matches && puffs[0].points.length < 2) for (const l of puffs) { const p = [...l.seed]; l.points = []; for (let n = 0; n < PUFFS; n++) { l.points.unshift([...p]); this.air(...p, v); for (let d = 0; d < 3; d++) p[d] += every * v[d]; if (p[0] > S.right) break; } }
+      /* Small steps, so that fast air neither cuts corners nor leaves gaps between puffs. */
+      for (let left = flow; left > 1e-7; left -= every) { const push = Math.min(left, every); for (const l of puffs) {
         for (const p of l.points) { this.air(...p, v); for (let d = 0; d < 3; d++) p[d] += push * v[d]; p[2] = Math.max(0.01, p[2]); } l.owed += push; if (l.owed >= every) { l.owed %= every; l.points.push([...l.seed]); } while (l.points.length > PUFFS * 1.3 || l.points[0]?.[0] > S.right) l.points.shift();
+      } }
+      for (const l of puffs) {
         const list = [...l.points, l.seed]; for (let n = 1; n < list.length; n++) { const [a, b] = [list[n - 1], list[n]], d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (d > 6 * every) continue; const fade = Math.min(1, (S.right - a[0]) / (1.5 * S.k), (b[0] - S.left) / (0.6 * S.k) + 0.15, 2.4 * every / Math.max(d, every), 4 * (1.15 - (list.length - n) / PUFFS)); this.view.add(...b, ...a, 0.02, 0.2, 0.23, 0.7 * Math.max(0, fade)); }
       }
       this.view.drawStreaks(1.6, false);
@@ -94,7 +99,7 @@
     probe(point) { if (!point || !this.grid) return; const { box, point: at } = this.pick(point); this.spot = at; this.send({ type: 'set', values: { spot: box } }); }
     learn(s) { if (s.terms && this.view.wearing.solid(...this.spot) < 0) this.equation.take(null); else if (s.terms) this.equation.take(s.terms, s.thicker, (s.now.speed / 3.6) ** 2); }
     pick(point) { const box = point.map((v, d) => { const [i, f] = this.grid.finders[d](v); return Math.max(1, Math.min(this.grid.size[d] - 2, i + (f > 0.5 ? 1 : 0))); }); return { box, point: box.map((i, d) => this.grid.mids[d][i]) }; }
-    peek() { const s = this.wait[0]; return { waiting: this.wait.length, step: s?.step, lift: s?.lift, drag: s?.drag, ...s?.now, rate: this.rate, eye: { ...this.eye }, sheet: this.sheet?.axis, darts: this.ribbons?.count, boxes: this.grid?.size.reduce((a, b) => a * b, 1), told: this.told }; }
+    peek() { const s = this.wait[0]; return { waiting: this.wait.length, step: s?.step, lift: s?.lift, drag: s?.drag, ...s?.now, rate: this.rate, travelled: this.travelled, eye: { ...this.eye }, sheet: this.sheet?.axis, darts: this.ribbons?.count, boxes: this.grid?.size.reduce((a, b) => a * b, 1), told: this.told }; }
   };
   /* Quick lookup from a coordinate to the box before it and the share of the way to the next. */
   function finder(list) {

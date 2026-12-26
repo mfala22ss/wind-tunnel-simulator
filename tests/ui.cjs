@@ -1,5 +1,5 @@
 /* Opens the real page from disk, offline, and uses it. node tests/ui.cjs <part> [screenshot folder]
-   Parts: motion, steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air. Run one at a time: they share one graphics card. */
+   Parts: motion, steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air, pace. Run one at a time: they share one graphics card. */
 const { chromium } = require(process.env.PW), path = require('path'), assert = require('assert');
 const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
 const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);
@@ -122,6 +122,31 @@ const parts = {
       assert(kept.reborn > 50 && kept.seen === 0, `${scene} pops ${JSON.stringify(kept)}`); assert(Math.min(...kept.slices) > 0.7 && Math.max(...kept.slices) < 1.3, `${scene} uneven ${kept.slices}`); say(`${scene}: none pop`, `${kept.reborn} left and came back, the most visible at ${(100 * kept.worst).toFixed(0)}%; crowding stays within ${kept.slices.map((v) => v.toFixed(2)).sort().filter((_, i) => i % 9 === 0).join(' to ')} of even`);
     }
     for (const layer of [null, 'pressure', 'vorticity', 'viscosity']) { if (layer === null) await p.click('#tabs [data-key=vehicles]'); else await p.click(`[data-layer=${layer}]`); await p.waitForTimeout(1500); const times = await p.evaluate(() => new Promise((done) => { const t = []; let last = performance.now(); requestAnimationFrame(function tick() { const now = performance.now(); t.push(now - last); last = now; if (t.length < 200) requestAnimationFrame(tick); else done(t.sort((a, b) => a - b)); }); })); assert(times[100] < 20 && times[190] < 40, `${layer} slow frames ${times[100]} ${times[190]}`); say(`frame time, ${layer || 'air speed'}`, `median ${times[100].toFixed(1)} ms, 95% under ${times[190].toFixed(1)}`); }
+  },
+  /* The Speed slider must be seen: road, wheels, arrows and clouds move at a quarter of the real speed, and the wheels roll the way the road goes. */
+  async pace(open) {
+    const p = await open({}, null, false, '#car');
+    for (const scene of ['car', 'lorry', 'racer', 'convoy']) {
+      await p.evaluate((h) => { location.hash = h; }, scene); await until(p, (s) => s.scene === scene && s.step > 12, 15000, scene); const said = [];
+      for (const speed of [20, 100, 200]) {
+        await p.locator('#speed').fill(String(speed)); await until(p, (s) => s.speed === speed, 12000, 'speed'); const at = () => p.evaluate(() => { const s = Tunnel.peek(); return [s.travelled, performance.now()]; }), a = await at(); await p.waitForTimeout(1200); const b = await at(), shown = (1000 * (b[0] - a[0])) / (b[1] - a[1]), want = speed / 3.6 / 4;
+        assert(Math.abs(shown / want - 1) < 0.08, `${scene} at ${speed} km/h moves ${shown} m/s on screen, not ${want}`); said.push(shown.toFixed(1));
+      } say(scene, `${said.join(', ')} metres a second on screen at 20, 100, 200 km/h`);
+    }
+    /* The wheel is drawn from a shape of radius 1. Where it touches the road it must move with the road, towards the back; its top goes forward. */
+    const spun = await p.evaluate(() => { const r = 0.32, step = 0.01, at = (moved, x, z) => { const [c, s] = Tunnel.rolled(moved, r); return [c * x + s * z, c * z - s * x]; }; return { low: at(step, 0, -1)[0], high: at(step, 0, 1)[0], step }; }); assert(Math.abs(spun.low - spun.step) < 1e-4 && Math.abs(spun.high + spun.step) < 1e-4, JSON.stringify(spun)); say('wheels', 'roll with the road, tops going forward');
+    /* The clouds: with the solved air held still, the wisps in the wake must slide backwards by about as much as the wind blew, and stay put when it does not blow. */
+    await p.evaluate(() => { const { prototype } = Tunnel.RoadApp; prototype.held = prototype.frame; prototype.frame = function (...a) { window.stage = this; return this.stopped ? null : this.held(...a); }; location.hash = 'car'; }); await until(p, (s) => s.scene === 'car' && s.step > 60, 20000, 'car'); await p.click('[data-layer=viscosity]'); await p.waitForTimeout(1500);
+    const blown = await p.evaluate(() => {
+      const { stage } = window, { haze, eye, view } = stage, { gl } = view; stage.stopped = true; stage.going = null; Object.assign(eye, { around: 0, above: 0.05 }); const [s] = stage.wait; let owed = 0; const blow = haze.blow; haze.blow = function (_, ...rest) { blow.call(this, owed, ...rest); };
+      const picture = (flow) => { owed = flow; stage.held(0, false); const { wide, tall } = haze, out = new Uint8Array(4 * wide * tall); gl.bindFramebuffer(gl.FRAMEBUFFER, haze.cloud.frame); gl.readPixels(0, 0, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, out); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return { wide, tall, out }; };
+      /* The cloud's outline stays where the solver put it, so look only at how far each spot is above or below its own average. */
+      const WIND = 0.16, still = picture(0), again = picture(0), pairs = Array.from({ length: 8 }, () => { picture(0.61); return [picture(0), picture(WIND)]; }), { wide, tall } = still, N = wide * tall, mean = new Float32Array(N); for (const [a] of pairs) for (let i = 0; i < N; i++) mean[i] += a.out[4 * i + 3] / pairs.length;
+      const metre = tall / (2 * Math.tan(0.28) * eye.far), from = Math.round(wide / 2 + (2.6 - eye.target[0]) * metre), to = Math.round(wide / 2 + (5.4 - eye.target[0]) * metre), odd = (a, i) => a.out[4 * i + 3] / mean[i] - 1, match = (d) => { let ab = 0, aa = 0, bb = 0; for (const [a, b] of pairs) for (let y = 0; y < tall; y++) for (let x = from; x < to; x++) { const i = y * wide + x; if (mean[i] < 25 || mean[i + d] < 25) continue; const p = odd(a, i), q = odd(b, i + d); ab += p * q; aa += p * p; bb += q * q; } return ab / Math.sqrt(aa * bb); };
+      let best = 0, most = -1; for (let d = -14; d <= 16; d++) { const m = match(d); if (m > most) { most = m; best = d; } } haze.blow = blow; stage.stopped = false; return { still: still.out.reduce((n, v, i) => n + Math.abs(v - again.out[i]), 0), alike: most, stuck: match(0), moved: best / metre, wind: WIND };
+    });
+    assert(blown.still === 0 && blown.alike > 0.8 && blown.alike > blown.stuck && blown.moved > 0.4 * blown.wind && blown.moved < 1.3 * blown.wind, JSON.stringify(blown)); say('clouds', `the wake's wisps moved back ${blown.moved.toFixed(2)} m while the open wind blew ${blown.wind} m; in still air they do not change`);
+    await p.click('#run'); const a = await peek(p); await p.waitForTimeout(300); assert.equal((await peek(p)).travelled, a.travelled); say('pause', 'the road stops');
   },
   async tabs(open) {
     const p = await open(); await until(p, (s) => s.step > 20, 9000, 'wing'); const names = await p.$$eval('#tabs a', (a) => a.map((x) => x.textContent)); assert.deepEqual(names, ['Wing', 'Cylinder', 'Vehicles', 'Flapping', 'Basic flows', 'Aeroplane']);

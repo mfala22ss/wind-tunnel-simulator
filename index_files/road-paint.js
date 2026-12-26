@@ -81,18 +81,24 @@
     }`;
   /* A wheel lies in its own plane: x and z across it, y outwards. Tyre, rim, spokes, brake disc. */
   const WHEEL = `#version 300 es
-    precision highp float; precision highp int; in vec3 at, n, world; in float load; uniform int look; uniform vec3 coat, eye, shift; uniform vec3 size; out vec4 colour;
+    precision highp float; precision highp int; in vec3 at, n, world; in float load; uniform int look; uniform vec3 coat, eye, shift; uniform vec3 size; uniform float swept; out vec4 colour;
     ${STUDIO}
+    /* What is seen at this distance from the middle, at this angle round the wheel; the last number is how much it shines, or -1 to leave that alone. */
+    vec4 pattern(float r, float a, float w) {
+      float glint = -1.0;
+      vec3 metal = vec3(0.62, 0.64, 0.66), dark = vec3(0.02);
+      if (look == 1 || look == 3) { float holes = length(vec2(r - 0.42, (mod(a, 0.6283) - 0.314) * 0.42)) - 0.055, nuts = length(vec2(r - 0.2, (mod(a, 0.6283) - 0.314) * 0.2)) - 0.02; metal = look == 3 ? vec3(0.25, 0.26, 0.27) : vec3(0.55); metal = mix(dark, metal, smoothstep(-w, w, holes)); metal = mix(vec3(0.8), metal, smoothstep(-w, w, nuts)); metal *= 0.75 + 0.4 * smoothstep(0.3, 0.6, r); }
+      else if (look == 2) { metal = mix(vec3(0.02), vec3(0.05), smoothstep(0.0, w * 2.0, abs(mod(a, 0.5236) - 0.2618) * r - 0.012)); metal = mix(coat, metal, smoothstep(-w, w, abs(r - 0.6) - 0.02)); metal = mix(vec3(0.6), metal, smoothstep(-w, w, r - 0.09)); }
+      else { float turn = 6.28318 / 5.0, s = abs(mod(a, turn) - 0.5 * turn), arm = abs(s * r - 0.055 - 0.05 * r) - 0.028 - 0.012 * r, gapD = max(arm, r - 0.69); float disc = abs(r - 0.36) - 0.15; vec3 back = mix(vec3(0.33, 0.33, 0.34) * (0.75 + 0.25 * sin(r * 300.0)), dark, smoothstep(-w, w, disc)); float held = atan(world.z - shift.z, world.x - shift.x); /* the brake caliper stays put while the wheel turns */ back = mix(back, vec3(0.5, 0.05, 0.03), smoothstep(0.5, 0.46, abs(held - 0.5)) * smoothstep(0.33, 0.35, r) * smoothstep(0.6, 0.58, r));
+        float spoke = min(gapD, min(r - 0.13, abs(r - 0.69) - 0.028)); metal = mix(metal, back * 0.55, smoothstep(-w, w, spoke)); glint = mix(0.9, 0.1, smoothstep(-w, w, spoke)); }
+      return vec4(metal, glint);
+    }
     void main() {
       vec3 f = normalize(n), v = normalize(eye - world); float r = length(at.xz) / size.x, a = atan(at.z, at.x); vec3 base = vec3(0.028); float shine = 0.12, rim = look == 2 ? 0.66 : look == 1 ? 0.6 : 0.735;
       float w = fwidth(r) + 0.001; if (r < rim + 0.5 && at.y > 0.0 && abs(f.y) > 0.25) {
-        float k = 1.0 - smoothstep(rim - w, rim + w, r); vec3 metal = vec3(0.62, 0.64, 0.66), dark = vec3(0.02);
-        if (look == 1 || look == 3) { float holes = length(vec2(r - 0.42, (mod(a, 0.6283) - 0.314) * 0.42)) - 0.055, nuts = length(vec2(r - 0.2, (mod(a, 0.6283) - 0.314) * 0.2)) - 0.02; metal = look == 3 ? vec3(0.25, 0.26, 0.27) : vec3(0.55); metal = mix(dark, metal, smoothstep(-w, w, holes)); metal = mix(vec3(0.8), metal, smoothstep(-w, w, nuts)); metal *= 0.75 + 0.4 * smoothstep(0.3, 0.6, r); }
-        else if (look == 2) { metal = mix(vec3(0.02), vec3(0.05), smoothstep(0.0, w * 2.0, abs(mod(a, 0.5236) - 0.2618) * r - 0.012)); metal = mix(coat, metal, smoothstep(-w, w, abs(r - 0.6) - 0.02)); metal = mix(vec3(0.6), metal, smoothstep(-w, w, r - 0.09)); }
-        else { float turn = 6.28318 / 5.0, s = abs(mod(a, turn) - 0.5 * turn), arm = abs(s * r - 0.055 - 0.05 * r) - 0.028 - 0.012 * r, gapD = max(arm, r - 0.69); float disc = abs(r - 0.36) - 0.15; vec3 back = mix(vec3(0.33, 0.33, 0.34) * (0.75 + 0.25 * sin(r * 300.0)), dark, smoothstep(-w, w, disc)); float held = atan(world.z - shift.z, world.x - shift.x); /* the brake caliper stays put while the wheel turns */ back = mix(back, vec3(0.5, 0.05, 0.03), smoothstep(0.5, 0.46, abs(held - 0.5)) * smoothstep(0.33, 0.35, r) * smoothstep(0.6, 0.58, r));
-          float spoke = min(gapD, min(r - 0.13, abs(r - 0.69) - 0.028)); metal = mix(metal, back * 0.55, smoothstep(-w, w, spoke)); shine = mix(shine, mix(0.9, 0.1, smoothstep(-w, w, spoke)), k); }
+        float k = 1.0 - smoothstep(rim - w, rim + w, r); int times = swept > 0.01 ? 9 : 1; vec4 seen = vec4(0); for (int i = 0; i < times; i++) seen += pattern(r, a + swept * (float(i) + 0.5 - 0.5 * float(times)) / float(times), w); seen /= float(times); vec3 metal = seen.rgb; if (seen.a >= 0.0) shine = mix(shine, seen.a, k);
         base = mix(base, metal, k);
-      } else if (r > 0.97) base *= 0.75 + 0.25 * step(0.35, abs(fract(a * 14.0) - 0.5) * 2.0);
+      } else if (r > 0.97) base *= mix(0.75 + 0.25 * step(0.35, abs(fract(a * 14.0) - 0.5) * 2.0), 0.91, min(1.0, 14.0 * swept));
       if (look == 2 && r > 0.8 && r < 0.84) base = vec3(0.7, 0.55, 0.02);
       vec3 m = studio(reflect(-v, f)); float edge = pow(1.0 - max(dot(f, v), 0.0), 5.0), lit = 0.42 + 0.4 * smoothstep(-0.7, 1.0, f.z) + 0.25 * abs(f.y); colour = vec4(develop(base * lit * mix(0.55, 1.0, smoothstep(0.0, 0.6, world.z)) + m * shine * mix(0.1, 0.8, edge) + base * m * shine * 0.6), 1);
     }`;

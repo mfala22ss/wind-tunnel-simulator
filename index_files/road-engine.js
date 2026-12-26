@@ -20,7 +20,13 @@ Tunnel.part(function (Tunnel) {
     reportRoad({ lift, drag }, terms = null) {
       const { air } = this.road, { ax: [X, Y, Z], stride: [, sy, sz], vel: [u, v, w], p } = air, size = X.n * Y.n * Z.n, [a, b, c, q] = [0, 1, 2, 3].map(() => new Float32Array(size)), flow = new Float32Array(4 * size); let o = 0;
       for (let k = 2; k < 2 + Z.n; k++) for (let j = 2; j < 2 + Y.n; j++) for (let i = 2, m = 2 + j * sy + k * sz; i < 2 + X.n; i++, m++, o++) { a[o] = 0.5 * (u[m] + u[m + 1]); b[o] = 0.5 * (v[m] + v[m + sy]); c[o] = 0.5 * (w[m] + w[m + sz]); q[o] = p[m]; flow[4 * o] = a[o]; flow[4 * o + 1] = b[o]; flow[4 * o + 2] = c[o]; flow[4 * o + 3] = p[m]; }
-      const f = this.wantFriction ? air.friction() : null, swirl = f || this.wantSwirl ? this.curl([a, b, c], f) : null, state = { type: 'state', grid: this.meshId, step: this.count, scene: this.scene, now: { ...this.now }, lift, drag, u: a, v: b, w: c, p: q, flow, swirl, rubbed: !!f, terms: terms && Tunnel.balance(terms), thicker: terms?.thicker, area: this.road.area }; this.post(state, [a.buffer, b.buffer, c.buffer, q.buffer, flow.buffer, ...(swirl ? [swirl.buffer] : [])]);
+      const f = this.wantFriction ? this.calmed(air.friction()) : null, swirl = f || this.wantSwirl ? this.curl([a, b, c], f) : null, state = { type: 'state', grid: this.meshId, step: this.count, scene: this.scene, now: { ...this.now }, lift, drag, u: a, v: b, w: c, p: q, flow, swirl, rubbed: !!f, terms: terms && Tunnel.balance(terms), thicker: terms?.thicker, area: this.road.area }; this.post(state, [a.buffer, b.buffer, c.buffer, q.buffer, flow.buffer, ...(swirl ? [swirl.buffer] : [])]);
+    },
+    /* The friction picture evened out over neighbouring boxes, twice each way, because differences of differences show every box as a ripple. Only the picture uses this; the equation strip and the solver keep the raw numbers. */
+    calmed(list) {
+      const [X, Y, Z] = this.road.air.ax.map((a) => a.n); let from = list, to = new Float32Array(list.length);
+      for (let pass = 0; pass < 2; pass++) for (const [step, n] of [[1, X], [X, Y], [X * Y, Z]]) { for (let o = 0; o < from.length; o++) { const i = Math.floor(o / step) % n; to[o] = 0.5 * from[o] + 0.25 * (from[i ? o - step : o] + from[i < n - 1 ? o + step : o]); } [from, to] = [to, from]; }
+      return from;
     },
     /* How fast the air turns about each of the three directions, from the speeds in the boxes on either side; friction rides along as a fourth number. */
     curl([u, v, w], friction) {
