@@ -1,6 +1,6 @@
 /* The aeroplane as triangles, built from the same surfaces the solver uses. Points are in metres in the aeroplane's own axes. */
 (function () {
-  const RADIANS = Math.PI / 180, ROUND = 20, KIND = { skin: 0, body: 1, dark: 2 };
+  const RADIANS = Math.PI / 180, ROUND = 20, KIND = { skin: 0, body: 1, dark: 2, skin2: 3 };
   const add = (a, b, f = 1) => a.map((v, i) => v + f * b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const smooth = (list, f) => { const i = Math.min(list.length - 2, Math.floor(f)), t = f - i, [a, b, c, d] = [list[Math.max(0, i - 1)], list[i], list[i + 1], list[Math.min(list.length - 1, i + 2)]]; return b.map((v, k) => v + 0.5 * t * (c[k] - a[k] + t * (2 * a[k] - 5 * v + 4 * c[k] - d[k] + t * (3 * (v - c[k]) + d[k] - a[k])))); };
 
@@ -40,8 +40,19 @@
   function body(shape) {
     const rows = [], b = Plane.BODY, steps = 72; for (let k = 0; k <= steps; k++) { const [x, wide, middle, high] = smooth(b, ((b.length - 1) * k) / steps); rows.push(Array.from({ length: 2 * ROUND }, (_, i) => { const t = (i * Math.PI) / ROUND, c = Math.cos(t), s = Math.sin(t), square = (v) => Math.sign(v) * Math.abs(v) ** 0.8; return [x, Math.max(0.004, wide) * square(c), middle + Math.max(0.004, high) * square(s)]; })); }
     shape.loft(rows, KIND.body);
+    if (Plane.LOOK) { fittings(shape, Plane.LOOK); return; }
     for (const y of [-1, 1]) { shape.tube([0.55, 0.5 * y, -0.38], [0.78, 2.7 * y, 0.83], 0.075, 0.025, KIND.skin); shape.tube([0.95, 0.35 * y, -0.42], [1.1, 1.12 * y, -1.1], 0.09, 0.03, KIND.skin); shape.wheel([1.1, 1.22 * y, -1.12], 0.23, 0.08); shape.tube([-2.36, 0, 0], [-2.36, 0.42 * y, 0.82 * y], 0.02, 0.07, KIND.dark); }
     shape.tube([-1.72, 0, -0.35], [-1.85, 0, -1.12], 0.04, 0.04, KIND.skin); shape.wheel([-1.85, 0, -1.16], 0.19, 0.07);
+  }
+  /* Engines, propellers, struts and wheels of a real type, from Plane.design. */
+  const ring = ([x, y, z], half, tall = half) => Array.from({ length: 24 }, (_, i) => [x, y + half * Math.cos((i * Math.PI) / 12), z + tall * Math.sin((i * Math.PI) / 12)]);
+  function fittings(shape, { pods, props, struts, legs, wheels, wide }) {
+    for (const { from: [x, y, z], long, half, open, hang } of pods) {
+      const outline = open ? [[0, 0.86], [0.03, 0.96], [0.14, 1], [0.45, 0.97], [0.75, 0.78], [1, 0.52]] : [[0, 0.34], [0.05, 0.62], [0.18, 0.96], [0.4, 1], [0.7, 0.72], [1, 0.1]]; shape.loft(outline.map(([f, r]) => ring([x + f * long, y, z], half * r)), KIND.skin2);
+      if (open) for (const [f, r, d] of [[-0.004, 0.76, 1], [1.004, 0.42, 1]]) shape.loft([ring([x + f * long, y, z], half * r), ring([x + (f + 0.002 * d) * long, y, z], half * r)], KIND.dark); if (hang) shape.tube([x + 0.5 * long, y, z], hang, 0.42 * half, 0.1 * half, KIND.skin2);
+    }
+    for (const [x, y, z, blade] of props) { for (let i = 0; i < 3; i++) { const t = 0.4 + (i * 2 * Math.PI) / 3; shape.tube([x, y, z], [x, y + blade * Math.cos(t), z + blade * Math.sin(t)], 0.02, 0.07 * blade, KIND.dark); } shape.loft([[-0.2, 0.02], [-0.12, 0.09], [0.02, 0.13]].map(([f, r]) => ring([x + f * blade, y, z], r * blade)), KIND.skin2); }
+    for (const [a, b] of struts) shape.tube(a, b, wide, 0.4 * wide, KIND.skin2); for (const [a, b] of legs) shape.tube(a, b, 1.2 * wide, 0.5 * wide, KIND.skin2); for (const [x, y, z, r, half] of wheels) shape.wheel([x, y, z], r, half);
   }
   /* loads: pressure difference on each panel, looked up at a place on a surface and blended along the span. */
   function reader(lattice, which, s) {

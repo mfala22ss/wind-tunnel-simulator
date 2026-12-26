@@ -97,6 +97,21 @@
     <div id="t-tabs" role="tablist" aria-label="Tools"></div>
     <div id="t-body"></div>
   </aside>
+
+  <aside id="garage" aria-labelledby="g-title" hidden>
+    <button type="button" class="text" id="g-close">Close</button>
+    <h2 id="g-title"></h2>
+    <div class="find">
+      <label>Name<input type="search" id="g-words" autocomplete="off" spellcheck="false" placeholder="Type part of a name"></label>
+      <label>Maker<select id="g-maker"></select></label>
+      <label>Type<select id="g-type"></select></label>
+      <label>Built in<input type="number" id="g-year" inputmode="numeric" min="1900" max="2100" placeholder="Any year"></label>
+    </div>
+    <p id="g-count" role="status"></p>
+    <ul id="g-list"></ul>
+    <section id="g-card" aria-label="Chosen model"></section>
+    <p id="g-note" class="aside"></p>
+  </aside>
 </main>
 <script src="index_files/motion.js"></script>
 <script src="index_files/wing.js"></script>
@@ -138,6 +153,8 @@
 <script src="index_files/plane.js"></script>
 <script src="index_files/lattice.js"></script>
 <script src="index_files/plane-shape.js"></script>
+<script src="index_files/plane-design.js"></script>
+<script src="index_files/models-planes.js"></script>
 <script src="index_files/plane-view.js"></script>
 <script src="index_files/vortex-air.js"></script>
 <script src="index_files/plane-app.js"></script>
@@ -152,6 +169,7 @@
 <script src="index_files/tools-save.js"></script>
 <script src="index_files/tools-calc.js"></script>
 <script src="index_files/tools-teach.js"></script>
+<script src="index_files/garage.js"></script>
 <script src="index_files/pace.js"></script>
 <script src="index_files/app.js"></script>
 <script src="index_files/hide.js"></script>

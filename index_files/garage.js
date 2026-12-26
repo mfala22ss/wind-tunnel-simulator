@@ -1,0 +1,66 @@
+/* The panel for choosing a real aeroplane, car, lorry, bus or race car: search, maker, year and type, then its published figures beside the ones worked out here. */
+(function () {
+  const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)'), MOST = 120, NOW = new Date().getFullYear();
+  const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), safe = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`), figure = (v, unit) => `${v.toLocaleString('en-AU')} ${unit}`;
+  const years = ([, , first, last]) => (last === 'now' ? `${first} to now` : last && last !== first ? `${first} to ${last}` : `${first}`), ended = (row) => (row[3] === 'now' ? NOW : row[3] || (kind.season ? row[2] : NOW));
+  const chosen = {}, wanted = {}; let kind = null, scene = null, stage = null;
+
+  /* fields: where in a row each published figure is, its unit, and between what limits it may be changed by hand. mark: a letter in the row that says the figure is an estimate. */
+  const KINDS = (Tunnel.GARAGE = {
+    aeroplane: {
+      one: 'an aeroplane', many: 'aeroplanes', own: 'Light aeroplane drawn for this page', about: '8.4 m across, no real type', rows: () => Tunnel.MODELS.planes, flags: 12,
+      fields: [[5, 'Wingspan', 'm', 5, 90], [6, 'Length', 'm', 4, 90], [7, 'Height', 'm'], [8, 'Wing area', 'm²', 6, 1000, 'e'], [9, 'Full weight', 'kg', 300, 640000], [10, 'Cruising speed', 'km/h'], [11, 'Stalling speed', 'km/h']], brief: (r) => figure(r[5], 'm across'),
+      note: 'The wings, tail and body are built from these figures. Taper, tail sizes, the width of the body and where the wing sits are typical for the type, so this is a working stand-in and not a likeness. The air is treated as too slow to be squeezed, so fast jets fly here at no more than 100 m/s.',
+    },
+  });
+  const read = (row) => { const list = KINDS[scene].fields.filter(([at]) => row[at]).map(([at, name, unit, , , mark]) => [name + (mark && row[KINDS[scene].flags].includes(mark) ? ' (estimated)' : ''), figure(row[at], unit)]); return [['Years', years(row)], ...list]; };
+  const table = (list, title) => (list.length ? `<table><caption>${title}</caption><tbody>${list.map(([k, v]) => `<tr><th scope="row">${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>` : '');
+
+  function label() { const it = chosen[scene]; $('model').innerHTML = `<span>${it ? safe(it[0]) : `Choose ${kind.one}`}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>`; $('title').textContent = it ? `${it[0]} in the wind` : Tunnel.SCENES[scene].title; }
+  function card() {
+    const row = chosen[scene], sizes = kind.fields.filter((f) => f[4] !== undefined);
+    $('g-card').innerHTML = `<h3>${row ? safe(row[0]) : kind.own}</h3>${row ? `<p class="aside">${row.changed ? 'Sizes changed by you' : `Figures from Wikipedia: ${safe(row.at(-1))}`}</p>` : `<p class="aside">${kind.about}</p>`}${row ? table(read(row), 'Published') : ''}<div id="g-solved"></div>${row ? `<details id="g-sizes"><summary>Change its sizes</summary><p class="aside">For a model that is not listed, start from one like it.</p><div class="sizes">${sizes.map(([at, name, unit, low, high]) => `<label>${name}, ${unit}<input type="number" data-at="${at}" min="${low}" max="${high}" step="any" value="${row[at] ?? ''}"></label>`).join('')}</div><button type="button" id="g-change">Use these sizes</button><p id="g-wrong" role="alert"></p></details><button type="button" id="g-own">Back to ${kind.own.toLowerCase()}</button>` : ''}`;
+    if (stage?.figure) Garage.figures(stage);
+  }
+  const matches = () => { const { words = '', maker = '', type = '', year = '' } = wanted[scene], parts = plain(words).split(/\s+/).filter(Boolean); return kind.rows().filter((r) => (!maker || r[1] === maker) && (!type || r[4] === type) && (!year || (r[2] <= +year && ended(r) >= +year)) && (!parts.length || ((text) => parts.every((p) => text.includes(p)))((r.text ||= plain(`${r[1]} ${r[0]}`))))); };
+  function list() {
+    const found = matches(), current = chosen[scene]?.[0];
+    $('g-count').textContent = found.length ? `${found.length.toLocaleString('en-AU')} ${found.length === 1 ? 'model' : 'models'}${found.length > MOST ? `, first ${MOST} shown. Type a name to narrow them.` : ''}` : 'Nothing matches. Clear a box above, or change the sizes of a similar model.';
+    $('g-list').innerHTML = found.slice(0, MOST).map((r) => `<li><button type="button" data-row="${kind.rows().indexOf(r)}"${r[0] === current ? ' aria-current="true"' : ''}><strong>${safe(r[0])}</strong><span>${r[4]}, ${years(r)}, ${kind.brief(r)}</span></button></li>`).join('');
+  }
+  function options(id, all, first, value) { $(id).innerHTML = `<option value="">${first}</option>` + all.map((v) => `<option${v === value ? ' selected' : ''}>${safe(v)}</option>`).join(''); }
+  function fill() {
+    const rows = kind.rows(), want = (wanted[scene] ||= {}), names = (at) => [...new Set(rows.map((r) => r[at]))].sort((a, b) => a.localeCompare(b));
+    $('g-title').textContent = `Choose ${kind.one}`; $('g-words').value = want.words || ''; $('g-year').value = want.year || ''; options('g-maker', names(1), 'Any maker', want.maker); options('g-type', names(4), 'Any type', want.type); $('g-note').textContent = kind.note; card(); list();
+  }
+  function fit(row) {
+    if (row) chosen[scene] = row; else delete chosen[scene]; label(); card(); for (const b of $('g-list').querySelectorAll('button')) if (b.querySelector('strong').textContent === row?.[0]) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    stage?.fit?.(row || null); if (row && innerWidth < 760) toggle(false);
+  }
+  /* Sizes typed in by hand, checked against the limits before anything is built. */
+  function change() {
+    const row = Object.assign([...chosen[scene]], { changed: true }), wrong = [];
+    for (const input of $('g-sizes').querySelectorAll('input')) { const f = kind.fields.find(([at]) => at === +input.dataset.at), v = parseFloat(input.value); if (!input.value && !row[f[0]]) continue; if (!(v >= f[3] && v <= f[4])) wrong.push(`${f[1]} must be from ${f[3]} to ${f[4]} ${f[2]}.`); else row[f[0]] = v; }
+    const more = wrong.length ? null : kind.check?.(row); if (more) wrong.push(more); $('g-wrong').textContent = wrong.join(' '); if (wrong.length) return; if (!/, changed$/.test(row[0])) row[0] += ', changed'; fit(row); $('g-sizes').open = true; $('g-change').focus({ preventScroll: true });
+  }
+  async function toggle(on) {
+    const box = $('garage'), slide = !still.matches && window.Motion; if (on === !box.hidden) return; $('model').setAttribute('aria-expanded', on);
+    if (on) { if (!$('lesson').hidden) $('lesson-close').click(); Tunnel.tools?.toggle?.(false); fill(); box.hidden = false; box.scrollTop = 0; $(innerWidth < 760 ? 'g-close' : 'g-words').focus({ preventScroll: true }); if (slide) Motion.animate(box, { x: ['100%', '0%'] }, { type: 'spring', stiffness: 260, damping: 32 }); return; }
+    if (document.activeElement === document.body || box.contains(document.activeElement)) $('model').focus({ preventScroll: true }); if (slide) await Motion.animate(box, { x: '100%' }, { duration: 0.22, ease: [0.4, 0, 1, 1] }); box.hidden = true;
+  }
+
+  const Garage = (Tunnel.garage = {
+    /* Called when a scene opens: shows the button if there is anything to choose from. */
+    use(name, onto) { if (name !== scene && !$('garage').hidden) { $('garage').hidden = true; $('model').setAttribute('aria-expanded', false); } scene = name; kind = KINDS[name] || null; stage = onto || null; $('model').hidden = !kind; if (kind) label(); },
+    model: (name) => chosen[name] || null,
+    /* What was worked out here, from the stage that shows the model. */
+    figures(from) { stage = from; const place = $('g-solved'); if (place && kind && from.figure) { const html = table(from.figure(chosen[scene] || null), 'Worked out here'); if (place.dataset.html !== html) { place.dataset.html = html; place.innerHTML = html; } } },
+    toggle, matches: () => matches().length,
+  });
+  $('model').addEventListener('click', () => toggle($('garage').hidden)); $('g-close').addEventListener('click', () => toggle(false));
+  for (const [id, key] of [['g-words', 'words'], ['g-year', 'year'], ['g-maker', 'maker'], ['g-type', 'type']]) $(id).addEventListener('input', (e) => { wanted[scene][key] = e.target.value; list(); });
+  $('g-list').addEventListener('click', (e) => { const b = e.target.closest('[data-row]'); if (b) fit(kind.rows()[+b.dataset.row]); });
+  $('g-card').addEventListener('click', (e) => { if (e.target.id === 'g-own') { fit(null); $('g-words').focus({ preventScroll: true }); } if (e.target.id === 'g-change') change(); });
+  for (const id of ['learn', 'tools']) $(id).addEventListener('click', () => { if (!$('garage').hidden) { $('garage').hidden = true; $('model').setAttribute('aria-expanded', false); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('garage').hidden) toggle(false); });
+})();
