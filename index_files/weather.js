@@ -12,5 +12,7 @@ Tunnel.part(function (Tunnel) {
   Tunnel.weather.STANDARD = STANDARD;
   /* A gust is a few slow swings that never quite repeat; its share of the wind stays within `gusts`. */
   Tunnel.gust = (t, gusts) => gusts * (0.5 * Math.sin(0.62 * t) + 0.3 * Math.sin(1.37 * t + 1) + 0.2 * Math.sin(2.71 * t + 2));
+  /* What is different from a standard day, in a few words, or nothing. */
+  Tunnel.weather.words = ({ times, gusts }) => { const off = Math.round(100 * (times.density - 1)); return [...(off ? [`air ${Math.abs(off)}% ${off < 0 ? 'lighter' : 'heavier'} than on a standard day`] : []), ...(gusts ? [`gusts up to ${Math.round(100 * gusts)}%`] : [])].join(', '); };
   Tunnel.sky = Tunnel.weather(STANDARD);
 });

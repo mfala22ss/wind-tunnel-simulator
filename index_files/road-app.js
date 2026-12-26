@@ -26,11 +26,14 @@
     wear(dress) { dress.paint = IN(dress.scene).paint; dress.solid = Tunnel.solidOf(dress.scene, dress.setting).all; this.view.dress(dress); }
     /* After a change, leave the average alone until new air has crossed most of the view. */
     settle() { this.steadyFrom = Math.max(this.steadyFrom, this.chart.lift.length + this.crossing); }
+    /* Heavier or lighter air changes the push at once and leaves the flow as it was, so the average carries on; only the raw numbers on the chart start a new count. */
+    weather() { this.sameAir = this.chart.lift.length + AHEAD; this.toldAt = 0; }
+    get settled() { return Math.max(this.steadyFrom, this.sameAir); }
     get crossing() { return (SETTLING * (this.space.right - this.space.left)) / (this.grid?.pace || 0.1); }
 
     receive(m) {
       if (m.type === 'skin') { this.view.skin(m.key, m.data, m.triangles); return; } if (m.scene !== this.name || (m.type !== 'state' && m.model !== IN(this.name).id)) return;
-      if (m.type === 'grid') { this.grid = { ...m, size: m.mids.map((a) => a.length), finders: m.mids.map((a) => finder(a)) }; this.wait = []; this.asked = 0; this.clock = 0; this.chart.clear(); this.steadyFrom = START_UP; this.boxes.lay(m.mids); this.puffs = []; this.made = []; this.choose(); this.probe(this.scene.spot); return; }
+      if (m.type === 'grid') { this.grid = { ...m, size: m.mids.map((a) => a.length), finders: m.mids.map((a) => finder(a)) }; this.wait = []; this.asked = 0; this.clock = 0; this.chart.clear(); this.heavy = []; this.sameAir = 0; this.steadyFrom = START_UP; this.boxes.lay(m.mids); this.puffs = []; this.made = []; this.choose(); this.probe(this.scene.spot); return; }
       if (m.type === 'dressed') { if (this.view.wearing?.scene === m.scene && this.wait.length) this.pending = m; else this.wear(m); return; }
       if (m.type !== 'state' || m.grid !== this.grid?.id) return; if (this.pending) { m.dress = this.pending; this.pending = null; } if (m.step) { this.asked--; this.made.push(performance.now()); if (this.made.length > 12) this.made.shift(); } this.wait.push(m);
     }
@@ -52,20 +55,20 @@
     frame(seconds, { air, on }) {
       const { view, wait, eye, controls, grid } = this, { layers } = controls; this.camera(seconds); if (!grid || !view.wearing || !wait.length) { if (this.view.wearing === null) { view.look(eye); } return; }
       /* The road, the wheels and everything the wind carries move with the Speed slider. The eddies themselves change as fast as this computer can solve them, but never faster than the wind on screen. */
-      const going = wait[0].now.speed / 3.6 / SLOWED, flow = air * going, pace = seconds > 0 && on ? air / seconds : 1; this.travelled += flow; view.passing = on ? (pace * going) / 60 : 0;
+      const going = wait[0].now.speed / 3.6 / SLOWED, flow = air * going, pace = seconds > 0 && on ? air / seconds : 1, gust = flow * wait[0].now.wind; this.travelled += flow; view.passing = on ? (pace * going) / 60 : 0;
       const { made } = this; if (made.length > 5) { const solved = ((made.length - 1) * 1000) / (made.at(-1) - made[0]), full = wait.length >= AHEAD - 1; this.rate += 0.02 * (Math.max(LEAST_RATE, Math.min(MOST_RATE, going / grid.pace, (solved / pace) * (full ? 1.25 : wait.length < 3 ? 0.8 : 0.97))) - this.rate); }
       if (on) this.clock = Math.min(this.clock + air * this.rate, wait.length - 1);
-      while (this.clock >= 1 && wait.length > 1) { this.clock--; wait.shift(); const s = wait[0]; if (s.dress) this.wear(s.dress); if (s.step > JOLT) this.chart.add(s.lift, s.drag); this.freshLoads = true; this.learn(s); }
+      while (this.clock >= 1 && wait.length > 1) { this.clock--; wait.shift(); const s = wait[0]; if (s.dress) this.wear(s.dress); if (s.step > JOLT) { this.chart.add(s.lift, s.drag); this.heavy.push(s.now.density); } this.freshLoads = true; this.learn(s); }
       if (on || wait.length < 2) while (wait.length + this.asked < AHEAD) { this.asked++; this.send({ type: 'steps', count: 1 }); }
       const [s, t = s] = wait, f = this.clock; this.boxes.show(s, t, f); const moved = this.travelled; this.shownNow = Object.fromEntries(Object.keys(s.now).map((k) => [k, s.now[k] + f * (t.now[k] - s.now[k])])); for (const { key } of this.scene.dials) controls.paint(key, this.shownNow[key]);
       const shown = controls.colour, colour = shown === 'speed' || (shown !== 'pressure' && !(s.swirl && t.swirl)) || (shown === 'friction' && !(s.rubbed && t.rubbed)) ? null : shown, sheet = this.choose(), scale = frameOf(this.name).off / 2.6;
       /* When a drag turns the sheet to face another way, its lines come in gently. */
       if (this.axis !== sheet.axis) { this.fresh = this.axis === undefined || still.matches ? 1 : 0; this.axis = sheet.axis; } this.fresh = Math.min(1, this.fresh + 3 * seconds);
       view.look(eye); view.drawRoad(moved, scale); view.drawVehicle(moved, layers.pressure ? this.loads(s) : null, [-0.8 * this.scene.pressure, 0.5 * this.scene.pressure]);
-      this.haze.blow(flow, Math.sqrt(this.space.k), Math.max(0.9 * this.space.k, Math.min(2.4 * this.space.k, WISP_LIFE * going)));
+      this.haze.blow(gust, Math.sqrt(this.space.k), Math.max(0.9 * this.space.k, Math.min(2.4 * this.space.k, WISP_LIFE * going)));
       if (colour) this.haze.draw(() => view.drawVehicle(moved, null, [0, 1]), { ...CLOUDS[colour], thick: CLOUDS[colour].thick / this.space.k, scale: Tunnel.SCALES[colour], strength: this.scene[colour] || 1, colours: view.textures[colour] });
       if (layers.mesh) view.drawSheet(sheet, this.fresh);
-      if (layers.smoke) this.smoke(flow); else this.puffs = []; if (layers.velocity) this.pins(); if (layers.arrows) this.drift(flow, shown);
+      if (layers.smoke) this.smoke(gust); else this.puffs = []; if (layers.velocity) this.pins(); if (layers.arrows) this.drift(gust, shown);
       this.average();
     }
     camera(seconds) {
@@ -102,7 +105,7 @@
       }
       this.view.drawStreaks(1.6, false);
     }
-    average() { const now = performance.now(); if (now < (this.toldAt || 0)) return; this.toldAt = now + 400; const { chart, steadyFrom, scene } = this, mean = (l) => { const r = l.slice(Math.max(steadyFrom, l.length - RECENT)); return r.reduce((a, b) => a + b, 0) / r.length; }; this.told = chart.lift.length > steadyFrom + this.crossing ? scene.facts({ ...this.shownNow, area: this.wait[0].area, winged: IN(this.name).winged }, (this.mean = { lift: mean(chart.lift), drag: mean(chart.drag) })) : ((this.mean = null), 'Averaging, once the new air has gone past'); Tunnel.garage?.figures(this); }
+    average() { const now = performance.now(); if (now < (this.toldAt || 0)) return; this.toldAt = now + 400; const { chart, steadyFrom, scene, heavy } = this, { times: { density }, gusts } = Tunnel.sky, mean = (l) => { const from = Math.ceil(Math.max(steadyFrom, l.length - RECENT)); let sum = 0; for (let i = from; i < l.length; i++) sum += l[i] / heavy[i]; return (density * sum) / (l.length - from); }; this.told = chart.lift.length > steadyFrom + this.crossing ? scene.facts({ ...this.shownNow, area: this.wait[0].area, winged: IN(this.name).winged }, (this.mean = { lift: mean(chart.lift), drag: mean(chart.drag) })) : ((this.mean = null), 'Averaging, once the new air has gone past'); if (gusts) this.told += `. Wind now ${Math.round(this.shownNow.speed * this.shownNow.wind)} km/h`; Tunnel.garage?.figures(this); }
     /* For the panel of real models: what the solver finds, beside what the published drag figure would give. */
     figure(row) {
       const s = this.wait[0]; if (!s) return []; const { speed } = s.now, push = 0.5 * Tunnel.AIR_DENSITY * Tunnel.sky.times.density * (speed / 3.6) ** 2 * s.area, whole = (v) => Tunnel.signed(Math.round(v).toLocaleString('en-AU')), power = (f) => `${((f * speed) / 3600).toFixed(1)} kW`, { mean } = this, wait = 'averaging', list = [['Speed', `${Math.round(speed)} km/h`], ['Area facing the wind', `${s.area.toFixed(2)} m²`]];
@@ -112,7 +115,7 @@
     words() { return this.told ? `${this.told}.` : ''; }
     /* Works out the equation at the box nearest to this place from now on. */
     probe(point) { if (!point || !this.grid) return; const { box, point: at } = this.pick(point); this.spot = at; this.send({ type: 'set', values: { spot: box } }); }
-    learn(s) { if (s.terms && this.view.wearing.solid(...this.spot) < 0) this.equation.take(null); else if (s.terms) this.equation.take(s.terms, s.thicker, (s.now.speed / 3.6) ** 2); }
+    learn(s) { if (s.terms && this.view.wearing.solid(...this.spot) < 0) this.equation.take(null); else if (s.terms) this.equation.take(s.terms, s.thicker, ((s.now.speed * s.now.wind) / 3.6) ** 2); }
     pick(point) { const box = point.map((v, d) => { const [i, f] = this.grid.finders[d](v); return Math.max(1, Math.min(this.grid.size[d] - 2, i + (f > 0.5 ? 1 : 0))); }); return { box, point: box.map((i, d) => this.grid.mids[d][i]) }; }
     peek() { const s = this.wait[0]; return { model: IN(this.name).model?.name || null, mean: this.mean, area: s?.area, waiting: this.wait.length, step: s?.step, lift: s?.lift, drag: s?.drag, ...s?.now, rate: this.rate, travelled: this.travelled, eye: { ...this.eye }, sheet: this.sheet?.axis, darts: this.ribbons?.count, boxes: this.grid?.size.reduce((a, b) => a * b, 1), told: this.told }; }
   };

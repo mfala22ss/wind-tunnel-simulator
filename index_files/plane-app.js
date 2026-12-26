@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id), KEYS = ['angle', 'ailerons', 'elevator', 'rudder'], RADIANS = Math.PI / 180;
   const LINES = 150, POINTS = 150, DT = 0.11, START = -4.6, SWIRLS = 15, SWIRL_POINTS = 130, DARTS = 9, REACH = 0.3, BUDGET = 5; /* milliseconds of tracing per frame */
-  const WIDE = 300, WIDE_POINTS = 104, WIDE_DT = 0.4, WIDEST = 27, FINER = 1.4, CHART_RATE = 36, STEADY = 0.1; /* long lines that fill the view, the farthest the eye goes, panels at high resolution, chart points per second, share of a full turn still called steady */
+  const WIDE = 300, WIDE_POINTS = 104, WIDE_DT = 0.4, WIDEST = 27, FINER = 1.4, CHART_RATE = 36, GUST_CLOCK = 1.2 /* how fast the gusts go by, for each second on screen */, STEADY = 0.1; /* long lines that fill the view, the farthest the eye goes, panels at high resolution, chart points per second, share of a full turn still called steady */
   const PACE = 2.2; /* metres of air per second on screen: the wind is slowed about 23 times so the eye can follow it */
   const VIEWS = { Angle: [-0.62, 0.36, 17], Side: [0, 0.03, 18], Front: [-Math.PI / 2 + 0.001, 0.05, 23], Top: [0, 1.5, 25] }, G = 9.81;
   const AIR = 1.48e-5; /* friction of air, m2/s */
@@ -60,11 +60,11 @@
     frame(seconds, { air, on }) {
       const { eye, view, controls: { layers, values }, at } = this; let moved = false;
       for (const key of KEYS) { const gap = values[key] - at[key]; if (gap) { at[key] = Math.abs(gap) < 0.05 ? values[key] : at[key] + gap * (1 - Math.exp(-9 * seconds)); moved = true; } this.controls.paint(key, at[key]); }
-      if (moved) this.solve(); this.trace(BUDGET); const flow = air * PACE; this.travelled += flow;
+      if (moved) this.solve(); this.trace(BUDGET); this.blown = (this.blown || 0) + air * GUST_CLOCK; this.gusts = (this.gusts || 0) + (Tunnel.sky.gusts - (this.gusts || 0)) * (1 - Math.exp(-3 * seconds)); if (Math.abs(this.gusts - Tunnel.sky.gusts) < 1e-3) this.gusts = Tunnel.sky.gusts; this.wind = 1 + Tunnel.gust(this.blown, this.gusts); const flow = air * PACE * this.wind; /* a gust along the flight path: the pattern stays and the push follows the square of the wind */ this.travelled += flow;
       const settle = 1 - Math.exp(-7 * seconds); for (const { now, goal } of this.lines) for (let i = 0; i < now.length; i++) now[i] += settle * (goal[i] - now[i]);
       if (this.going) { const f = 1 - Math.exp(-6 * seconds); let gap = 0; for (const k of ['around', 'above', 'off']) { eye[k] += f * (this.going[k] - eye[k]); gap += Math.abs(this.going[k] - eye[k]); } if (gap < 1e-3) this.going = null; }
       const aspect = view.canvas.clientWidth / view.canvas.clientHeight; this.share = Math.max(0.3, (view.canvas.clientWidth * view.canvas.clientHeight) / 9e5); /* fewer arrows on small screens */ const near = Math.max(eye.off, (1.35 * eye.off) / aspect); this.zoomed = Math.max(this.zoomed, Math.min(1, near / WIDEST)); eye.far = near / this.zoomed;
-      if (on) { this.owed += air * CHART_RATE; for (; this.owed >= 1; this.owed--) this.chart.add(this.forces.lift, this.forces.drag); }
+      if (on) { this.owed += air * CHART_RATE; for (; this.owed >= 1; this.owed--) this.chart.add(this.forces.lift * this.wind ** 2, this.forces.drag * this.wind ** 2); }
       view.begin(eye, at.angle * RADIANS); view.drawSolid(layers.pressure);
       if (layers.mesh) { const m = this.mesh; for (let i = 0; i < m.length; i += 6) view.add(m[i], m[i + 1], m[i + 2], m[i + 3], m[i + 4], m[i + 5], 0.05, 0.12, 0.14, 0.6); view.drawStreaks(0.8, false); }
       if (layers.smoke) { for (const l of this.lines) if (!l.swirl) this.thread(l, TEAL, l.wide ? 0.24 : 0.34); view.drawStreaks(1, false); }
@@ -95,6 +95,6 @@
       return [['Speed of the air here', `${Math.round(Plane.SPEED * 3.6)} km/h`], ['Weight held up at this angle', this.weight], ...(this.level ? [['Speed that holds its full weight at this angle', `${Math.round(this.level * 3.6).toLocaleString('en-AU')} km/h`]] : []), ['Lift coefficient', Tunnel.signed(f.lift.toFixed(2))], ['Drag from making lift', `${Math.round(f.drag * q * Plane.AREA * Plane.SCALE ** 2).toLocaleString('en-AU')} N`], ['Span squared over area', slim.toFixed(1)], ...(load ? [['Weight on each m² of wing', `${Math.round(load)} kg`]] : [])];
     }
     words() { return `${this.told}.`; }
-    peek() { return { ...this.forces, at: { ...this.at }, left: this.left.length, solves: this.solves, travelled: this.travelled, eye: { ...this.eye }, said: this.said, level: this.level, model: Plane.model?.name || null, push: this.forces.lift * 0.5 * Plane.DENSITY * Plane.SPEED ** 2 * Plane.AREA * Plane.SCALE ** 2 }; }
+    peek() { return { ...this.forces, at: { ...this.at }, left: this.left.length, solves: this.solves, travelled: this.travelled, wind: this.wind, eye: { ...this.eye }, said: this.said, level: this.level, model: Plane.model?.name || null, push: this.forces.lift * 0.5 * Plane.DENSITY * Plane.SPEED ** 2 * Plane.AREA * Plane.SCALE ** 2 }; }
   };
 })();

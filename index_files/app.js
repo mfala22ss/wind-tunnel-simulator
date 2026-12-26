@@ -1,6 +1,6 @@
 /* Ties it together: the engine computes steps ahead of time, the page plays them back evenly at the screen's own rate. */
 (function () {
-  const START_UP = 120, SETTLING = 60, LEAST = 100, RECENT = 360; /* steps left out of averages while the wind builds up, and after a slider moves; fewest and most averaged */
+  const START_UP = 120, SETTLING = 60, LEAST = 100, RECENT = 360, TOLD = ['wing', 'vehicles', 'aeroplane']; /* steps left out of averages while the wind builds up, and after a slider moves; fewest and most averaged */
   const STEPS_PER_SECOND = 36, AHEAD = 7, FINE = 1.35;
   const ROOM = { left: -9.9, right: 29.2, bottom: -9.7, top: 9.7 }; /* the view stays in here: just inside the tunnel, so arrows come and go off screen */
   const $ = (id) => document.getElementById(id), wait = [], meshes = new Map();
@@ -54,7 +54,7 @@
     if (!running) play(true);
   }
   /* The line of words on the chart. Averages run over the last few seconds, because wakes swing. */
-  const recent = (list) => { const last = list.slice(Math.max(steadyFrom, list.length - RECENT)); return last.reduce((a, b) => a + b, 0) / last.length; }, say = (text) => { const place = $('rhythm'); if (scene.rhythm) return; place.hidden = !text; if (text && place.textContent !== text) place.textContent = text; };
+  const recent = (list) => { const last = list.slice(Math.max(steadyFrom, list.length - RECENT)); return last.reduce((a, b) => a + b, 0) / last.length; }, say = (text) => { const place = $('rhythm'), sky = TOLD.includes(scene.tab) && text ? Tunnel.weather.words(Tunnel.sky) : ''; if (scene.rhythm) return; if (sky) text += `. ${sky[0].toUpperCase()}${sky.slice(1)}`; place.hidden = !text; if (text && place.textContent !== text) place.textContent = text; };
   function play(on) { running = on; controls.running(on); }
 
   /* Node values between two steps, so every frame moves by the same amount. */
@@ -113,7 +113,7 @@
   addEventListener('hashchange', () => go(location.hash.slice(1)));
 
   /* What the Tools panel may look at, and the one thing it may ask for: other weather. */
-  Tunnel.now = () => ({ name, scene, view, tracers, chart, stage, span, detail, controls, equation, a: wait[0], triangles: meshes.get(wait[0]?.mesh)?.triangles, locator: meshes.get(wait[0]?.mesh)?.locator, room: view.room, settled: stage?.steadyFrom ?? steadyFrom, nodes: scene.tab === 'vehicles' ? stage?.peek().boxes : wait[0]?.x.length, air: (sky) => { send({ type: 'set', values: { sky } }); steadyFrom = Math.max(steadyFrom, chart.lift.length + SETTLING); stage?.settle?.(); stage?.show?.(); stage?.learn && scene.tab === 'aeroplane' && stage.learn(); } });
+  Tunnel.now = () => ({ name, scene, view, tracers, chart, stage, span, detail, controls, equation, a: wait[0], triangles: meshes.get(wait[0]?.mesh)?.triangles, locator: meshes.get(wait[0]?.mesh)?.locator, room: view.room, settled: stage?.settled ?? steadyFrom, average: stage?.mean, nodes: scene.tab === 'vehicles' ? stage?.peek().boxes : wait[0]?.x.length, air: (sky) => { send({ type: 'set', values: { sky } }); steadyFrom = Math.max(steadyFrom, chart.lift.length + SETTLING); stage?.weather?.(); stage?.show?.(); stage?.learn && scene.tab === 'aeroplane' && stage.learn(); } });
   Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, scene: name, ...wait[0]?.now, plane: scene.tab === 'aeroplane' ? stage?.peek() : undefined, equation: equation.peek(), rhythm: rhythm.value, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => [p.id, p.x, p.y]), get lengths() { return tracers.lengths(); }, box: scene.solid ? null : tracers.bounds(), span: span?.peek(), room: view.room, seen: scene.solid ? null : [...view.toAir(0, view.height), ...view.toAir(view.width, 0)], running, ...(scene.tab === 'vehicles' ? stage?.peek() : {}) });
   Tunnel.tools?.begin(); controls.running(running); go(Tunnel.SCENES[location.hash.slice(1)] ? location.hash.slice(1) : 'wing'); requestAnimationFrame(frame);
 })();
