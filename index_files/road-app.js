@@ -4,16 +4,16 @@
   const ARROWS = 6500, LIFE = 60, REACH = 1.15, RAKE = 34, PUFFS = 150, JOLT = 12, START_UP = 60, RECENT = 400, SETTLING = 0.45, WISP_LIFE = 0.45, SLOWED = 4; /* the picture runs at a quarter of the real speed, so the eye can follow it */
   const CLOUDS = { pressure: { what: 0, thick: 1.5, calm: 0.03 }, vorticity: { what: 1, thick: 8, calm: 0.03 }, friction: { what: 2, thick: 7, calm: 0.03 } }; /* how dense each colour hangs in the air, and the share of full scale below which it stays clear */
   /* Where the eye starts: angles in radians, then how far off and what it looks at, in metres. */
-  const HOME = { car: { off: 13.2, target: [0.75, 0, 0.62] }, racer: { off: 12.8, target: [0.65, 0, 0.45] }, lorry: { off: 30, target: [1.6, 0, 1.7] }, convoy: { off: 30, target: [1.2, 0, 1.1] } }, AROUND = -0.6, ABOVE = 0.2;
+  const HOME = { car: { off: 13.2, target: [0.75, 0, 0.62] }, racer: { off: 12.8, target: [0.65, 0, 0.45] }, lorry: { off: 30, target: [1.6, 0, 1.7] }, convoy: { off: 30, target: [1.2, 0, 1.1] } }, VIEWS = { Angle: [-0.6, 0.2], Side: [0, 0.045], Front: [-Math.PI / 2 + 0.001, 0.09], Top: [0, 1.5] };
   const seen = (i, k) => (i * [0.8191725, 0.6710436, 0.5497005][k]) % 1;
 
   Tunnel.RoadApp = class {
-    constructor(canvas, controls, chart, equation, send) { Object.assign(this, { controls, chart, send, equation, wait: [], asked: 0, clock: 0, rate: 12, view: new Tunnel.RoadView(canvas), puffs: [], travelled: 0, eye: { around: AROUND, above: ABOVE, off: 13, far: 1, target: [0, 0, 0.6] }, kept: new Map(), told: '' }); this.boxes = new Tunnel.BoxAir(this.view.gl); this.haze = new Tunnel.Haze(this.view, this.boxes); }
+    constructor(canvas, controls, chart, equation, send) { Object.assign(this, { controls, chart, send, equation, wait: [], asked: 0, clock: 0, rate: 12, view: new Tunnel.RoadView(canvas), puffs: [], travelled: 0, eye: { around: VIEWS.Angle[0], above: VIEWS.Angle[1], off: 13, far: 1, target: [0, 0, 0.6] }, kept: new Map(), told: '' }); this.boxes = new Tunnel.BoxAir(this.view.gl); this.haze = new Tunnel.Haze(this.view, this.boxes); }
     enter(name, scene) { Object.assign(this, { name, scene, wait: [], asked: 0, clock: 0, grid: null, travelled: 0, steadyFrom: START_UP, told: '', made: [], puffs: [], pressed: null }); this.view.wearing = null; this.home(true); }
-    home(now) { const { off, target } = HOME[this.name], phone = innerWidth < 760 ? 0.86 : 1; this.zoomed = 1; this.going = { around: AROUND, above: ABOVE, off: off * phone, target: [...target] }; if (now || still.matches) { Object.assign(this.eye, this.going, { target: [...target] }); this.going = null; } }
-    orbit(dx, dy) { this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(0.03, Math.min(1.52, this.eye.above + dy * 0.006)); }
+    home(now, view = 'Angle') { this.controls.viewing((this.facing = view)); const [around, above] = VIEWS[view], { off, target } = HOME[this.name], phone = innerWidth < 760 ? 0.86 : 1; this.zoomed = 1; this.going = { around, above, off: off * phone, target: [...target] }; if (now || still.matches) { Object.assign(this.eye, this.going, { target: [...target] }); this.going = null; } }
+    orbit(dx, dy) { this.controls.viewing((this.facing = null)); this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(0.03, Math.min(1.52, this.eye.above + dy * 0.006)); }
     zoom(factor) { this.zoomed = Math.max(0.6, Math.min(7, this.zoomed * factor)); }
-    look() { this.home(); }
+    look(view) { this.home(false, view); }
     wear(dress) { dress.solid = Tunnel.solidOf(dress.scene, dress.setting).all; this.view.dress(dress); }
     /* After a change, leave the average alone until new air has crossed most of the view. */
     settle() { this.steadyFrom = Math.max(this.steadyFrom, this.chart.lift.length + this.crossing); }

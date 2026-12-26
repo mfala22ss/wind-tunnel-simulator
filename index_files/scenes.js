@@ -85,6 +85,5 @@
       <h3>How far to trust it</h3><p>Lift comes from the vortex lattice method, a standard early design tool. It matches a textbook swept wing to 0.1%. It leaves out friction, so total drag is missing, and it cannot stall, so the angle stops at 10 degrees. The lift counts the wing, tail and fin only. The body bends the arrows and lines you see but adds no lift, and the propeller stands still. The wake is drawn straight back, though a real one curls up. The formula for each straight piece of vortex is proved in Lean; the method as a whole is tested, not proved.</p>`,
   };
   Tunnel.SHARED = { AIR, RIVALS, ON, COLOURS, N }; Tunnel.SCENES = { wing, cylinder, ...flows, aeroplane }; Tunnel.CENTRE_X = CENTRE;
-  Tunnel.TABS = [['wing', 'Wing', 'wing'], ['cylinder', 'Cylinder', 'cylinder'], ['basic', 'Basic flows', 'shear'], ['aeroplane', 'Aeroplane', 'aeroplane']];
   Tunnel.FLOWS = Object.values(flows);
 })();

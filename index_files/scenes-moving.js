@@ -1,6 +1,6 @@
 /* The vehicles and the flapping wing: sliders, shapes, lessons and words. Uses the parts scenes.js shares. */
 (function () {
-  const { SCENES, TABS, SHARED: { AIR, RIVALS, ON, COLOURS, N } } = Tunnel, whole = (v) => Tunnel.signed(Math.round(v).toLocaleString('en-AU'));
+  const { SCENES, SHARED: { AIR, RIVALS, ON, COLOURS, N } } = Tunnel, whole = (v) => Tunnel.signed(Math.round(v).toLocaleString('en-AU'));
   const SPEED = { key: 'speed', label: 'Speed (km/h)', min: 20, max: 200, step: 5, value: 100 };
   const thicker = (v) => (v ? `${Math.round(10 ** v).toLocaleString('en-AU')}\u00d7` : 'Air'), THICK = { key: 'thick', label: 'Viscosity (times air)', min: 0, max: 4, step: 0.5, value: 0, says: thicker, ends: ['Air', '10,000\u00d7'] };
   const kilowatts = (force, speed) => ((force * speed) / 3600).toFixed(1), coefficient = (force, { speed, area }) => (force / (0.5 * Tunnel.AIR_DENSITY * Tunnel.sky.times.density * (speed / 3.6) ** 2 * area)).toFixed(2);
@@ -42,5 +42,4 @@
     more: COLOURS + `<h3>What the numbers mean</h3><p>The wing is 2 units long in wind of speed 1. Beat height is how far it moves either side of the middle, beat rate is beats per unit of time, and twist is how far the nose turns to follow the path. Lift and thrust are the usual coefficients. The Strouhal number is beat rate times the full sweep, over the wind speed. Flying and swimming animals tend to cruise between 0.2 and 0.4 (Taylor, Nudds and Thomas, Nature, 2003).</p>
       <h3>How far to trust it</h3><p>${N} For small beats the swing in lift comes out within 7% of Theodorsen's exact thin-wing theory. Big beats, where the air breaks away, have not been compared with experiment. The wing is stiff and endless in width, unlike a real one.</p>`,
   };
-  TABS.splice(2, 0, ['vehicles', 'Vehicles', 'car'], ['flapping', 'Flapping', 'flapping']);
 })();

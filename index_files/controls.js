@@ -9,9 +9,9 @@
     constructor(tell, go, deep) {
       this.tell = tell; this.deep = deep; this.kept = new Map(); this.now = {};
       const pressed = (id, act) => $(id).addEventListener('click', (e) => { const target = e.target.closest('[data-key]'); if (target) act(target.dataset.key, e); });
-      $('tabs').innerHTML = Tunnel.TABS.map(([tab, name, first]) => `<a href="#${first}" data-key="${tab}" data-name="${name}">${name}</a>`).join('');
-      pressed('tabs', (tab, e) => { e.preventDefault(); go(this.last?.[tab] || Tunnel.TABS.find(([t]) => t === tab)[2]); });
-      pressed('picker', (key) => (this.scene.views ? tell({ view: key }) : go(key)));
+      $('tabs').innerHTML = Tunnel.TABS.map(([tab, name, family]) => `<a href="#${Object.keys(family)[0]}" data-key="${tab}" data-name="${name}">${name}</a>`).join('');
+      pressed('tabs', (tab, e) => { e.preventDefault(); go(this.last?.[tab] || Object.keys(Tunnel.TABS.find(([t]) => t === tab)[2])[0]); });
+      pressed('picker', go); pressed('views', (key) => tell({ view: key }));
       $('dials').addEventListener('input', (e) => { const key = e.target.id; this.paint(key); this.values[key] = +e.target.value; tell({ values: { [key]: +e.target.value } }); });
       $('fine').addEventListener('change', (e) => tell({ fine: e.target.checked }));
       $('deep').addEventListener('change', (e) => tell({ deep: e.target.checked }));
@@ -22,14 +22,13 @@
     }
     /* Lays out the page for a scene. Slider positions and layers are remembered when the person comes back. */
     use(name) {
-      const scene = (this.scene = Tunnel.SCENES[name]); (this.last ||= {})[scene.tab] = name;
+      const scene = (this.scene = Tunnel.SCENES[name]); (this.last ||= {})[scene.group] = name;
       if (!this.kept.has(name)) this.kept.set(name, { values: Object.fromEntries(scene.dials.map((d) => [d.key, d.value])), layers: Object.fromEntries(scene.layers.map(([key]) => [key, !!scene.on[key] && !(key === 'equation' && innerWidth <= 760)])) });
       Object.assign(this, this.kept.get(name)); this.now = {};
-      for (const a of $('tabs').children) if (a.dataset.key === scene.tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      for (const a of $('tabs').children) if (a.dataset.key === scene.group) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
       { const row = $('tabs'), on = row.querySelector('[aria-current]'); if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2, behavior: still.matches ? 'auto' : 'smooth' }); } /* on phones the tabs are a row that slides */
-      const family = scene.views ? scene.views.map((v) => [v, v]) : scene.key ? Object.values(Tunnel.SCENES).filter((s) => s.tab === scene.tab).map((s) => [s.key, s.name]) : [];
-      $('picker').hidden = !family.length; $('picker').setAttribute('aria-label', scene.views ? 'Look from' : 'Which one'); document.querySelector('main').classList.toggle('sorted', family.length > 0);
-      $('picker').innerHTML = family.map(([key, label]) => `<button type="button" data-key="${key}" aria-pressed="${key === scene.key}">${label}</button>`).join(''); $('title').textContent = scene.title;
+      const choices = (list, on) => list.map(([key, label]) => `<button type="button" data-key="${key}" aria-pressed="${key === on}">${label}</button>`).join('');
+      $('picker').hidden = false; $('picker').innerHTML = choices(Object.entries(Tunnel.TABS.find(([t]) => t === scene.group)[2]), name); this.reveal($('picker')); $('looks').hidden = !scene.views; $('views').innerHTML = choices((scene.views || []).map((v) => [v, v]), 'Angle'); $('title').textContent = scene.title;
       $('dials').className = scene.dials.length > 2 ? 'many' : '';
       $('dials').innerHTML = scene.dials.map(({ key, label, min, max, step, ticked, says, ends = says }) => `<div class="dial"><label for="${key}">${label}</label><output id="${key}-now" for="${key}"></output><i class="track${ticked ? ' ticked' : ''}" aria-hidden="true"></i>
         <input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${this.values[key]}"><span class="ends" aria-hidden="true"><span>${ends ? ends[0] : Tunnel.signed(min) + ' Min'}</span><span>${ends ? ends[1] : max + ' Max'}</span></span></div>`).join('');
@@ -41,7 +40,9 @@
       $('lessons').innerHTML = scene.lessons.map(([, title, text], i) => `<button type="button" data-key="${i}" data-lesson="${i}"><strong>${title}</strong>${text}</button>`).join('');
       const only = !!(scene.solid || scene.flat); $('deep-row').classList.toggle('unused', only); $('deep').disabled = only; this.scale();
     }
-    viewing(name) { for (const b of $('picker').children) b.setAttribute('aria-pressed', b.dataset.key === name); }
+    /* A row too long for the screen slides until the chosen button shows. */
+    reveal(row) { const on = row.querySelector('[aria-pressed=true]'), long = row.scrollWidth > row.clientWidth + 1; row.classList.toggle('slides', long); if (on && long) row.scrollTo({ left: on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2 }); }
+    viewing(name) { for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.key === name); }
     set(values) { Object.assign(this.values, values); for (const key in values) { $(key).value = values[key]; this.paint(key); } this.tell({ values }); }
     paint(key, now) {
       const input = $(key), want = +input.value; input.parentElement.style.setProperty('--fill', `${(100 * (want - input.min)) / (input.max - input.min)}%`);

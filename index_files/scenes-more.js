@@ -1,6 +1,6 @@
 /* The Gases and Fluids tabs: sliders, shapes, lessons and words. Uses the parts scenes.js shares. The solvers never read this file. */
 (function () {
-  const { SCENES, TABS, SHARED: { AIR, RIVALS, ON } } = Tunnel, X = Tunnel.CENTRE_X, HALF = 3, G = Tunnel.GAS_SHAPES, far = 60, n2 = (v, d = 2) => Tunnel.signed(v.toFixed(d));
+  const { SCENES, SHARED: { AIR, RIVALS, ON } } = Tunnel, X = Tunnel.CENTRE_X, HALF = 3, G = Tunnel.GAS_SHAPES, far = 60, n2 = (v, d = 2) => Tunnel.signed(v.toFixed(d));
   const named = (changes) => AIR.map(([key, name, tip]) => [key, ...(changes[key] || [name, tip])]), over = (points) => points.map(([x, y]) => [x, -y]);
   const RULES = (what) => `<h3>The equation at the bottom</h3>${what}<p>It is measured at one fixed spot in each picture; the line underneath says where. Bars to the right speed the fluid up, bars to the left slow it down.</p>`;
   const GAS_LAYERS = named({ pressure: ['Pressure', 'Red is high pressure, blue is low.'], vorticity: ['Mach', 'Speed of the gas over the speed of sound.'], viscosity: ['Shock picture', 'Dark where the density changes suddenly, like a schlieren photograph.'], mesh: ['Mesh', 'The grid the gas is worked out on.'], equation: ['Equation', 'The equation of motion, worked out live at one spot.'] });
@@ -50,5 +50,4 @@
     <h3>What the numbers mean</h3><p>Water waves are in metres and are played at about a third of real speed. The two rules in the chart are the limits for very deep and very shallow water. The Rayleigh number compares the push of warmth with the drag of friction and the leaking away of heat. The Richardson number compares the pull of the layers' weight with how fast they slide.</p>
     <h3>How far to trust it</h3><p>Water waves come straight from the formula for small waves (Airy), proved in Lean in <code>proofs/Gases.lean</code>. Tall waves in nature have sharper tops and flatter dips, and break.</p><p>Rising heat and Mixing are solved step by step on 256 by 60 points, in two dimensions, in a box that repeats from side to side. The plates let fluid slide. In that case rolls are known to begin at a Rayleigh number of 657.5 (<a href="http://www.scholarpedia.org/article/Rayleigh-B%C3%A9nard_convection" target="_blank" rel="noopener">Scholarpedia</a>); here motion dies out at 640 and grows at 680. Swirls grow within 3% of the rate theory gives. Between real, sticky plates rolls begin later, near 1,708, and real swirls also break up sideways.</p>` };
   for (const k of ['waves', 'heat', 'mixing']) Object.assign(SCENES[k], FLUIDS);
-  TABS.splice(-1, 0, ['gases', 'Gases', 'diamond'], ['fluids', 'Fluids', 'waves']);
 })();
