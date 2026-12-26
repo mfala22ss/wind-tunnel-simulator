@@ -21,8 +21,8 @@ Tunnel.part(function (Tunnel) {
       if (message.type === 'ahead') this.meshAhead();
     }
     begin() {
-      this.count = 0; this.force = null; this.kind = ['wing', 'cylinder', 'flapping'].includes(this.scene) ? this.scene : Tunnel.SOLIDS[this.scene] ? 'road' : 'exact';
-      if (this.kind === 'road') { this.beginRoad(); return; } if (this.kind === 'flapping') this.beginFlapping();
+      this.count = 0; this.force = null; this.kind = Tunnel.MORE?.[this.scene] ? 'more' : ['wing', 'cylinder', 'flapping'].includes(this.scene) ? this.scene : Tunnel.SOLIDS[this.scene] ? 'road' : 'exact';
+      if (this.kind === 'road') { this.beginRoad(); return; } if (this.kind === 'flapping') this.beginFlapping(); if (this.kind === 'more') this.beginMore();
       if (this.kind === 'cylinder') {
         const key = 'round/' + this.detail; if (!this.meshes.has(key)) this.meshes.set(key, Tunnel.roundMesh(this.detail));
         this.flow = new Tunnel.Flow(this.meshes.get(key), { ...Tunnel.roundOptions(this.reynolds), buildUp: SOFT_START * Tunnel.STEP }); this.now = { reynolds: this.reynolds, spin: 0, turned: 0 };
@@ -34,7 +34,7 @@ Tunnel.part(function (Tunnel) {
     advance() {
       if (this.kind === 'exact') { this.flow.wanted = this.value; this.flow.step(); this.count++; const { fastest, spin } = this.flow.peaks(); this.report({ lift: fastest, pressureDrag: spin }); return; }
       if (this.kind === 'road') { this.advanceRoad(); return; } if (this.kind === 'flapping') { this.advanceFlapping(); return; }
-      if (this.kind === 'cylinder') { this.advanceCylinder(); return; }
+      if (this.kind === 'cylinder') { this.advanceCylinder(); return; } if (this.kind === 'more') { this.advanceMore(); return; }
       const { flow } = this; flow.target = this.angle; flow.flapTarget = this.flap;
       const nearest = Math.round(flow.flap / FLAP_HOP) * FLAP_HOP, hopped = nearest !== flow.mesh.flap && Math.abs(flow.flap - flow.mesh.flap) > 0.6 * FLAP_HOP;
       if (hopped) { flow.changeMesh(this.meshFor(nearest)); this.announce(); }
@@ -61,6 +61,7 @@ Tunnel.part(function (Tunnel) {
     /* Friction at every point, and all the terms of the equation at the scene's fixed spot. */
     apart() {
       const { flow, kind, spot, scene } = this, n = flow.x.length;
+      if (kind === 'more') { const t = spot && this.count ? flow.terms(spot) : null; return { f: Float32Array.from(flow.f), terms: t && Tunnel.balance(t), thicker: 1 }; }
       if (kind === 'exact') { const nu = Tunnel.EXACT.viscosity(scene, flow.value), t = spot && Tunnel.exactTerms(scene, spot[0], spot[1], flow.value, flow.s), inside = spot && spot[1] > flow.rule.low && spot[1] < flow.rule.high; return { f: this.wantFriction ? Tunnel.exactFriction(flow, nu) : new Float32Array(n), terms: inside ? Tunnel.balance(t) : null, thicker: 1 }; }
       const [fx, fy] = Tunnel.meshFriction(flow), t = spot && this.count ? Tunnel.meshTerms(flow, ...spot) : null; return { f: n ? Tunnel.softened(flow, Tunnel.alongFlow(fx, fy, flow.u, flow.v)) : null, terms: t && Tunnel.balance(t), thicker: t?.thicker };
     }

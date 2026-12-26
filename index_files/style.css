@@ -16,7 +16,7 @@ header, .controls, .display, .scale, .run, .card, .notice { position: absolute; 
 header, .controls, .display, .scale { text-shadow: 0 0 2px var(--air), 0 0 3px var(--air), 0 0 4px var(--air), 0 0 6px var(--air), 0 0 8px var(--air); }
 
 /* Pressure colours fill the whole screen, so the labels get a backing. */
-.busy :is(.controls, .display, .scale, .equation, .brand, #tabs, h1, #learn, #reset, .picker) { background: rgb(218 218 218 / .86); border-radius: 8px; box-shadow: 0 0 0 9px rgb(218 218 218 / .86); }
+.busy :is(.controls, .display, .scale, .equation, .brand, #tabs, h1, .actions, #reset, .picker) { background: rgb(218 218 218 / .86); border-radius: 8px; box-shadow: 0 0 0 9px rgb(218 218 218 / .86); }
 
 header { z-index: 1; } .busy :is(#title, #picker) { position: relative; z-index: 1; box-shadow: 0 0 0 2px rgb(218 218 218 / .86); }
 header { inset: 14px var(--edge) auto; display: grid; grid-template-columns: minmax(auto, 1fr) auto minmax(auto, 1fr); align-items: center; pointer-events: none; }
@@ -32,6 +32,7 @@ main[data-off~=tabs] #tabs, main[data-off~=title] :is(h1, .picker), main[data-of
 main[data-off~=all] #hide { background: rgb(243 244 243 / .8); border-radius: 22px; padding: 0 18px; }
 #tabs { display: flex; gap: 4px; }
 #tabs a { min-height: 44px; display: grid; place-items: center; padding: 0 16px; font-size: 19px; color: var(--teal); text-decoration: none; white-space: nowrap; border-bottom: 3px solid transparent; }
+#tabs a::after { content: attr(data-name); font-weight: 700; height: 0; overflow: hidden; visibility: hidden; } /* keeps room for the bold name, so choosing a tab moves nothing */
 #tabs a:hover { border-color: #1f677966; }
 #tabs a[aria-current] { font-weight: 700; color: var(--ink); border-color: var(--teal); }
 .text { text-transform: uppercase; letter-spacing: .03em; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border: 0; background: none; color: var(--teal); font-weight: 500; padding: 0 4px; justify-self: end; text-shadow: inherit; }
@@ -134,10 +135,13 @@ aside > .text { margin-left: auto; display: flex; }
   #dials { gap: 2px; } .ends { display: none; }
   .display h2 { font-size: 22px; } #layers button { min-height: 29px; font-size: 17px; } .equation { bottom: 96px; right: calc(var(--edge) + 356px); }
 }
-@media (min-width: 761px) and (max-width: 1100px) { #tabs a { padding: 0 7px; font-size: 15px; } .picker button { padding: 0 8px; font-size: 14px; } h1 { display: none; } .card { width: 330px; right: var(--edge); bottom: 100px; } .equation { left: 190px; right: calc(var(--edge) + 342px); padding: 6px 8px; } .chart { height: 210px; } }
+@media (min-width: 761px) and (max-width: 1560px) { #tabs { gap: 0; } #tabs a { padding: 0 9px; font-size: 17px; } }
+@media (min-width: 761px) and (max-width: 1400px) { #tabs a { padding: 0 7px; font-size: 15px; } }
+@media (min-width: 761px) and (max-width: 1100px) { header { grid-template-columns: auto 1fr auto; column-gap: 8px; } #tabs { justify-self: center; } #tabs a { padding: 0 5px; font-size: 14px; } #learn svg { display: none; } .actions { gap: 8px; } .picker { grid-column: 2 / 4; justify-self: end; } .picker button { padding: 0 8px; font-size: 14px; } h1 { display: none; } .card { width: 330px; right: var(--edge); bottom: 100px; } .equation { left: 190px; right: calc(var(--edge) + 342px); padding: 6px 8px; } .chart { height: 210px; } }
 @media (max-width: 760px) {
+  .brand { white-space: nowrap; font-size: 15px; } #learn svg { display: none; } .actions { gap: 8px; }
   header { grid-template-columns: 1fr auto; inset: 2px 14px auto; } h1 { display: none; }
-  #tabs { grid-area: 2 / 1 / 3 / 3; justify-content: space-between; gap: 0; } #tabs a { font-size: 13px; padding: 0 3px; min-width: 44px; }
+  #tabs { grid-area: 2 / 1 / 3 / 3; gap: 6px; margin: 0 -14px; padding: 0 14px; overflow-x: auto; scrollbar-width: none; mask: linear-gradient(to right, transparent, #000 16px calc(100% - 28px), transparent); } #tabs a { font-size: 14px; padding: 0 6px; min-width: 44px; flex: none; }
   .controls { left: 14px; right: 14px; top: 96px; width: auto; gap: 0; } #dials { gap: 0; } #dials.many { grid-template-columns: 1fr 1fr; gap: 0 22px; } #dials.many .dial { grid-template-columns: 1fr; } #dials.many .dial label { grid-area: 1 / 1; } #dials.many .dial output { grid-area: 1 / 1; justify-self: end; } .picker { grid-area: 3 / 1 / 4 / 3; } .picker button { padding: 0 8px; font-size: 14px; } .sorted .controls { top: 134px; }
   .dial { grid-template-columns: 1fr 74px; } .ends { display: none; }
   .dial label, .switch > span, .dial output { font-size: 15px; }

@@ -6,7 +6,7 @@
   Tunnel.Equation = class {
     constructor() { this.rows = TERMS.map((name) => { const row = $('equation').querySelector(`[data-term=${name}]`); return { value: row.querySelector('output'), bar: row.querySelector('i') }; }); }
     /* unit: what one unit is worth in metres per second squared, or 0 to show plain numbers. */
-    begin(scene) { this.scene = scene; this.clear(); $('equation-unit').textContent = ` Measured ${scene.where}${scene.newtons ? ', in metres per second, each second' : ''}.`; }
+    begin(scene) { this.scene = scene; this.clear(); $('equation').querySelector('[data-term=pressure] > span:last-child').textContent = scene.push || 'pressure'; $('equation-unit').textContent = ` Measured ${scene.where}${scene.newtons ? ', in metres per second, each second' : ''}.`; }
     clear() { this.now = this.want = null; this.top = 0; this.writeAt = 0; }
     /* terms: change, carried, pressure, friction, left over. Null when the spot is not in moving air. */
     take(terms, thicker = 1, unit = 1) { if (!terms || terms.some((v) => !Number.isFinite(v))) { this.lost = !!this.want || this.lost; this.want = null; return; } this.lost = false; this.want = [...terms.map((v) => v * unit), thicker]; }

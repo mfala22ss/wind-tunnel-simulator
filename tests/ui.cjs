@@ -1,5 +1,5 @@
 /* Opens the real page from disk, offline, and uses it. node tests/ui.cjs <part> [screenshot folder]
-   Parts: motion, steady, steady-flows, full, layout, road, tabs, hide, plane, use, small, blocked, equation, air, pace, span, span-flows, span-use. Two at a time is fine, but motion, air, pace and span-use measure time: run those alone. */
+   Parts: gases, waves, fluids, motion, steady, steady-flows, full, layout, layout-small, road, tabs, hide, plane, use, small, blocked, equation, air, pace, span, span-flows, span-use. Two at a time is fine, but motion, air, pace and span-use measure time: run those alone. */
 const { chromium } = require(process.env.PW), path = require('path'), assert = require('assert');
 const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
 const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);
@@ -64,15 +64,16 @@ const parts = {
     const sizes = await p.evaluate(() => Tunnel.peek().lengths.filter((a) => a.speed > 0.1).map((a) => a.pixels).sort((a, b) => a - b)); assert(sizes[Math.floor(sizes.length / 100)] > 9, 'arrows too short: ' + sizes.slice(0, 5)); say('slow arrows', `shortest ${sizes[0].toFixed(1)} px, usual ${sizes[sizes.length >> 1].toFixed(1)} px where the air moves faster than 0.1`);
   },
   /* Every tab must place its parts exactly where the Wing tab does. */
-  async layout(open) {
-    for (const [width, height] of [[1440, 900], [1280, 720], [1000, 800], [390, 844]]) {
+  layout: (open) => parts.places(open, [[1440, 900], [1280, 720]]), 'layout-small': (open) => parts.places(open, [[1000, 800], [390, 844]]),
+  async places(open, sizes) {
+    for (const [width, height] of sizes) {
       const p = await open({ viewport: { width, height } }); let first = null;
-      for (const tab of ['wing', 'cylinder', 'vehicles', 'flapping', 'basic', 'aeroplane']) {
-        await p.click(`#tabs [data-key=${tab}]`); await p.waitForTimeout(700); if (shots) { await p.waitForTimeout(2500); await p.screenshot({ path: `${shots}/${tab}-${width}.png` }); }
+      for (const tab of ['wing', 'cylinder', 'vehicles', 'flapping', 'basic', 'gases', 'fluids', 'aeroplane']) {
+        await p.click(`#tabs [data-key=${tab}]`); await p.waitForTimeout(700); if (shots) { await p.waitForTimeout(1000); await p.screenshot({ path: `${shots}/${tab}-${width}.png` }); }
         const now = await p.evaluate(() => { const box = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }, low = (q) => document.querySelector(q).getBoundingClientRect(); return { places: { display: box('.display'), chart: box('#side-chart'), scale: box('#scale-bar'), run: box('.run'), learn: box('#learn'), dials: innerWidth > 760 ? box('#dials').split(',').slice(0, 3).join() : '', dial: innerWidth > 760 && innerHeight > 800 ? box('.dial').split(',')[3] : '', layers: [...document.querySelectorAll('#layers button')].map((b) => b.textContent.trim()).join() }, gap: low('.display').top - low('.controls').bottom, side: innerWidth <= 760 }; });
-        first ||= now.places; assert.deepEqual(now.places, first, `${tab} at ${width} by ${height} is laid out differently: ${JSON.stringify([first, now.places])}`); assert(now.side || now.gap >= 0, `${tab} at ${width} by ${height}: settings run into Display by ${-now.gap} px`);
+        first ||= now.places; if (tab === 'gases' || tab === 'fluids') { assert.equal(now.places.layers.split(',').length, 8); now.places.layers = first.layers; } /* the same eight rows; three may be renamed, because gas has a Mach number where air has spin */ assert.deepEqual(now.places, first, `${tab} at ${width} by ${height} is laid out differently: ${JSON.stringify([first, now.places])}`); assert(now.side || now.gap >= 0, `${tab} at ${width} by ${height}: settings run into Display by ${-now.gap} px`);
       }
-      say('same layout', `six tabs at ${width} by ${height}: ${first.layers}`); await p.context().close();
+      say('same layout', `eight tabs at ${width} by ${height}: ${first.layers}`); await p.context().close();
     }
   },
   /* The vehicles and the flapping wing on the page: they keep moving, sliders arrive, the words appear, and the screen is filled from every side. */
@@ -188,7 +189,7 @@ const parts = {
     await p.click('#run'); const a = await peek(p); await p.waitForTimeout(300); assert.equal((await peek(p)).span.travelled, a.span.travelled); await p.click('#run'); await p.click('[data-layer=arrows]'); await flat(p); await p.click('#deep-row'); await p.waitForTimeout(300); assert((await peek(p)).span); await p.click('#tabs [data-key=vehicles]'); await p.waitForTimeout(500); assert(await p.isDisabled('#deep')); say('switch', 'flat and back, off for tabs that are solved in 3D');
   },
   async tabs(open) {
-    const p = await open(); await until(p, (s) => s.step > 20, 9000, 'wing'); const names = await p.$$eval('#tabs a', (a) => a.map((x) => x.textContent)); assert.deepEqual(names, ['Wing', 'Cylinder', 'Vehicles', 'Flapping', 'Basic flows', 'Aeroplane']);
+    const p = await open(); await until(p, (s) => s.step > 20, 9000, 'wing'); const names = await p.$$eval('#tabs a', (a) => a.map((x) => x.textContent)); assert.deepEqual(names, ['Wing', 'Cylinder', 'Vehicles', 'Flapping', 'Basic flows', 'Gases', 'Fluids', 'Aeroplane']);
     assert(!(await p.isChecked('#deep')) && !(await peek(p)).span); say('first picture', 'flat, with 3D as a choice');
     await p.locator('#tabs a').nth(1).focus(); await p.keyboard.press('Enter'); await until(p, (s) => s.scene === 'cylinder' && s.step > 5, 6000, 'cylinder by keyboard'); assert.equal(await p.locator('#tabs [aria-current]').textContent(), 'Cylinder'); say('tab by keyboard', 'cylinder');
     /* quick switching must not mix scenes */
@@ -200,6 +201,18 @@ const parts = {
     const d1 = await dot(); await p.waitForTimeout(150); const d2 = await dot(), turn = Math.atan2(Math.sin(d2.at - d1.at), Math.cos(d2.at - d1.at)); assert(d1.count > 20 && d1.out > 0.7 && d1.out < 0.95 && turn < -0.05, JSON.stringify([d1, d2])); say('dot on the cylinder', `turned ${((turn * 180) / Math.PI).toFixed(0)} degrees in 0.15 s, clockwise`);
     await p.click('#tabs [data-key=basic]'); for (const flow of ['shear', 'channel', 'stagnation', 'vortex', 'vortices']) { await p.click(`#picker [data-key=${flow}]`); await until(p, (q) => q.scene === flow && q.step > 5, 5000, flow); assert.match(await p.locator('#lesson-formula .proof').textContent(), /_solves?$/); } say('basic flows', 'all five run');
     await p.click('#tabs [data-key=wing]'); await p.click('#tabs [data-key=basic]'); assert.equal((await peek(p)).scene, 'vortices'); await p.click('#tabs [data-key=cylinder]'); assert.equal(await p.locator('#spin').inputValue(), '-1.5'); say('choices', 'remembered when coming back');
+  },
+  /* Gases and Fluids: every scene keeps pace, survives both ends of every slider, says something, and paints a different picture for each colour layer. */
+  gases: (open) => parts.others(open, ['diamond', 'nose', 'nozzle']), waves: (open) => parts.others(open, ['tube', 'sound', 'waves']), fluids: (open) => parts.others(open, ['heat', 'mixing']),
+  async others(open, scenes) {
+    for (const name of scenes) {
+      const p = await open({}, null, false, '#' + name); await until(p, (s) => s.scene === name && s.step > 20, 15000, name); const a = await peek(p), t = Date.now(); await p.waitForTimeout(2500); const b = await peek(p), rate = (1000 * (b.step - a.step)) / (Date.now() - t); assert(rate > 30, `${name} plays at ${rate}`); assert(b.arrows.length > 200, `${name}: ${b.arrows.length} arrows`);
+      assert(await p.isDisabled('#deep')); const print = () => p.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const c = Object.assign(document.createElement('canvas'), { width: 60, height: 40 }), pen = c.getContext('2d'); pen.drawImage(document.getElementById('air'), 0, 0, 60, 40); done([...pen.getImageData(0, 0, 60, 40).data]); }))), seen = [];
+      for (const layer of ['pressure', 'vorticity', 'viscosity']) { if ((await p.getAttribute(`[data-layer=${layer}]`, 'aria-pressed')) !== 'true') await p.click(`[data-layer=${layer}]`); await p.waitForTimeout(200); seen.push([await p.textContent('#scale-name'), await print()]); }
+      const unlike = (u, v) => u.reduce((s, q, i) => s + Math.abs(q - v[i]), 0) / u.length; assert(unlike(seen[0][1], seen[1][1]) > 1 && unlike(seen[1][1], seen[2][1]) > 1 && new Set(seen.map(([k]) => k)).size === 3, `${name}: layers look alike`);
+      for (const dial of await p.$$eval('#dials input', (all) => all.map((d) => ({ id: d.id, low: d.min, high: d.max })))) { const usual = await p.inputValue('#' + dial.id); for (const v of [dial.high, dial.low, usual]) { await p.locator('#' + dial.id).fill(v); await until(p, (s) => Math.abs(s[dial.id] - v) < 1e-3, 12000, `${name} ${dial.id} ${v}`); await p.waitForTimeout(500); assert(await p.isHidden('#notice'), `${name} broke at ${dial.id} ${v}`); } }
+      await p.waitForFunction(() => document.getElementById('rhythm').checkVisibility() && document.getElementById('rhythm').textContent.length > 20, null, { timeout: 12000 }); const { equation } = await peek(p); assert(equation.now?.every(Number.isFinite) || /No moving/.test(equation.note), JSON.stringify(equation)); say(name, `${rate.toFixed(0)} a second; ${await p.textContent('#rhythm')}; ${equation.note}`); if (shots) await p.screenshot({ path: `${shots}/${name}.png` }); await p.context().close();
+    }
   },
   /* Hide: each part by itself, then everything at once, by mouse and by key. */
   async hide(open) {
@@ -237,7 +250,7 @@ const parts = {
   async small(open) {
     const p = await open({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true }); await until(p, (s) => s.step > 90, 12000, 'phone start');
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390); const small = await p.$$eval('button', (b) => b.filter((x) => x.offsetParent && (x.offsetHeight < 43 || x.offsetWidth < 43)).map((x) => x.id || x.textContent)); assert.deepEqual(small, []); if (shots) await p.screenshot({ path: shots + '/phone.png' });
-    for (const tab of ['cylinder', 'vehicles', 'flapping', 'basic', 'aeroplane']) { await p.click(`#tabs [data-key=${tab}]`); await p.waitForTimeout(2500); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390); const tiny = await p.$$eval('button, #tabs a', (b) => b.filter((x) => x.offsetParent && (x.offsetHeight < 43 || x.offsetWidth < 43)).map((x) => x.id || x.textContent)); assert.deepEqual(tiny, []); if (shots) await p.screenshot({ path: `${shots}/phone-${tab}.png` }); }
+    for (const tab of ['cylinder', 'vehicles', 'flapping', 'basic', 'gases', 'fluids', 'aeroplane']) { await p.click(`#tabs [data-key=${tab}]`); await p.waitForTimeout(2500); assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), 390); const tiny = await p.$$eval('button, #tabs a', (b) => b.filter((x) => x.offsetParent && (x.offsetHeight < 43 || x.offsetWidth < 43)).map((x) => x.id || x.textContent)); assert.deepEqual(tiny, []); if (shots) await p.screenshot({ path: `${shots}/phone-${tab}.png` }); }
     say('phone', 'fits, all buttons at least 43 px');
     const q = await open({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } }); await until(q, (s) => s.waiting > 2, 9000, 'still page'); const s = await peek(q); assert.equal(s.running, false); if (shots) await q.screenshot({ path: shots + '/still.png' }); await q.click('#run'); await until(q, (t) => t.step > 10, 4000, 'start on request'); say('reduced motion', 'waits for Start');
   },

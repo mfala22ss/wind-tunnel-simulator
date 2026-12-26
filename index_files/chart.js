@@ -13,7 +13,8 @@
       pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, w, h);
       const from = Math.max(0, total - SHOWN), span = SHOWN, plot = w - 22, X = (i) => ((i - from) / (span * 1.02)) * plot;
       let peak = 0.05; for (let i = total > 2 * START_UP ? Math.max(from, START_UP) : from; i < total; i++) peak = Math.max(peak, Math.abs(this.lift[i]), Math.abs(this.drag[i]));
-      this.top += (peak * 1.18 - this.top) * 0.12; const Y = (v) => h / 2 - (v / this.top) * (h / 2);
+      const words = document.getElementById('rhythm'), roof = words && !words.hidden ? words.offsetHeight : 0, over = roof ? Math.min(0.6, (roof + 30) / (h / 2)) : 0; /* the line of words covers the top: keep the peak below it */
+      this.top += (peak * Math.max(1.18, 1 / (1 - over)) - this.top) * 0.12; const Y = (v) => h / 2 - (v / this.top) * (h / 2);
       /* The two live values, kept clear of each other and of the axis numbers. */
       const now = (total ? [[this.lift[total - 1], RED], [this.drag[total - 1], BLUE]] : []).map(([v, colour]) => ({ v, colour, y: Math.max(9, Math.min(h - 9, Y(v))) }));
       const gap = 18, [a, b] = now; if (total) { a.text = a.y - 6; b.text = b.y - 6; if (Math.abs(a.text - b.text) < gap) { const upper = a.y <= b.y ? a : b; (upper === a ? b : a).text = Math.max(upper.text + gap, 34); } }
@@ -22,7 +23,7 @@
       for (let v = -Math.floor(this.top / every) * every; v <= this.top; v += every) { line(0, Math.round(Y(v)) + 0.5, w, Math.round(Y(v)) + 0.5); }
       for (let i = Math.ceil(from / steps) * steps; i < from + span * 1.02; i += steps) line(Math.round(X(i)) + 0.5, 0, Math.round(X(i)) + 0.5, h);
       pen.stroke(); pen.textAlign = 'right';
-      for (let v = -Math.floor(this.top / every) * every; v <= this.top; v += every) if (Math.abs(v) > every / 2 && h > 150 && now.every((q) => Math.abs(Y(v) + 9 - Math.max(16, Math.min(h - 6, q.text)) + 5) > 13)) pen.fillText((+v.toFixed(3)).toLocaleString('en-AU').replace('-', '\u2212'), w - 6, Y(v) + 13);
+      for (let v = -Math.floor(this.top / every) * every; v <= this.top; v += every) if (Math.abs(v) > every / 2 && h > 150 && now.every((q) => Math.abs(Y(v) + 9 - Math.max(roof + 16, Math.min(h - 6, q.text)) + 5) > 13)) pen.fillText((+v.toFixed(3)).toLocaleString('en-AU').replace('-', '\u2212'), w - 6, Y(v) + 13);
       for (let i = Math.ceil(from / steps) * steps; i < from + span * 1.02; i += steps) if (i > from && X(i) < plot - 4) pen.fillText(String(i), X(i) - 4, h - 7);
       pen.lineWidth = 2; pen.strokeStyle = '#10181b'; pen.beginPath(); line(0, h / 2, w, h / 2); pen.stroke(); if (!total) return;
       pen.save(); pen.beginPath(); pen.rect(0, 0, plot, h); pen.clip();
@@ -33,7 +34,7 @@
       pen.restore();
       for (const { v, colour, y, text } of now) {
         pen.fillStyle = colour; pen.beginPath(); pen.moveTo(w - 10, y); pen.lineTo(w, y - 8); pen.lineTo(w, y + 8); pen.fill(); pen.beginPath(); pen.arc(X(total - 1), y, 3, 0, 7); pen.fill();
-        pen.font = '500 16px Roboto, "Helvetica Neue", Arial, sans-serif'; const at = Math.max(16, Math.min(h - 6, text)); pen.lineWidth = 4; pen.strokeStyle = 'rgb(228 228 228 / .85)'; pen.strokeText(Tunnel.format(v), w - 14, at); pen.fillText(Tunnel.format(v), w - 14, at);
+        pen.font = '500 16px Roboto, "Helvetica Neue", Arial, sans-serif'; const at = Math.max(roof + 16, Math.min(h - 6, text)); pen.lineWidth = 4; pen.strokeStyle = 'rgb(228 228 228 / .85)'; pen.strokeText(Tunnel.format(v), w - 14, at); pen.fillText(Tunnel.format(v), w - 14, at);
       }
     }
   };

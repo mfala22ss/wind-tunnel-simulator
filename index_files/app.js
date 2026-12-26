@@ -37,11 +37,11 @@
       awaiting = true; try { stage = stages[scene.tab] ||= new Tunnel[SOLID[scene.tab]]($('solid'), controls, chart, equation, send); stage.refine?.(detail > 1); stage.enter(name, scene); } catch (error) { console.error(error); controls.notice('This tab could not be drawn in this browser.'); return; }
       if (stage.receive) { spot = null; controls.notice('Building the vehicle and the air around it'); restart(); } return;
     }
-    view.strength = { vorticity: scene.vorticity, pressure: scene.pressure, friction: scene.friction }; tracers.clear(); tracers.limits = scene.limits || null; Object.assign(tracers, { smokeAt: scene.smokeAt, smokeFrom: scene.smokeFrom, smokeDown: scene.smokeDown, nose: null }); awaiting = true; restart();
+    view.strength = Object.fromEntries(Object.keys(Tunnel.SCALES).map((k) => [k, scene[k] || 1])); tracers.clear(); tracers.limits = scene.limits || null; Object.assign(tracers, { smokeAt: scene.smokeAt, smokeFrom: scene.smokeFrom, smokeDown: scene.smokeDown, nose: null }); awaiting = true; restart();
   }
   /* Chooses between the flat drawing and the one with width. A graphics card that cannot do the second keeps the first. */
   function widen() {
-    span = null; if (deep && !scene.solid) try { span = stages.span ||= new Tunnel.SpanApp($('solid'), controls); span.enter(name, scene); } catch (error) { console.error(error); span = null; deep = controls.deep = false; $('deep').checked = false; controls.scale(); controls.notice('This browser can only show these flows flat.'); setTimeout(() => controls.notice(''), 5000); }
+    span = null; if (deep && !scene.solid && !scene.flat) try { span = stages.span ||= new Tunnel.SpanApp($('solid'), controls); span.enter(name, scene); } catch (error) { console.error(error); span = null; deep = controls.deep = false; $('deep').checked = false; controls.scale(); controls.notice('This browser can only show these flows flat.'); setTimeout(() => controls.notice(''), 5000); }
     const other = !!scene.solid || !!span; $('solid').hidden = !other; $('air').hidden = other; if (other) view.drawShapes([]); shownMesh = null;
   }
   const look = () => { view.home = scene.home || { x: 1.745, y: 0, zoom: 1, phone: { x: 0.15, y: -0.3, zoom: 1 } }; view.room = scene.solid ? null : scene.room || ROOM; view.look(); };
@@ -70,7 +70,7 @@
     if (!wait.length) return;
     let passed = 0;
     if (running && wait.length > 1) { const before = clock; clock = Math.min(clock + seconds * STEPS_PER_SECOND, wait.length - 1); passed = clock - before; }
-    while (clock >= 1 && wait.length > 1) { clock -= 1; view.release(wait.shift()); const { step, lift, drag, terms, thicker } = wait[0]; if (controls.layers.equation) equation.take(terms, thicker); if (step) { chart.add(lift, drag); if (scene.rhythm) rhythm.add(step, lift, wait[0].now); } }
+    while (clock >= 1 && wait.length > 1) { clock -= 1; view.release(wait.shift()); const { step, lift, drag, terms, thicker } = wait[0]; if (controls.layers.equation) equation.take(terms, thicker, scene.unit); if (step) { chart.add(lift, drag); if (scene.rhythm) rhythm.add(step, lift, wait[0].now); } }
     if (running || wait.length < 2) while (wait.length + asked < AHEAD) { asked++; send({ type: 'steps', count: 1 }); }
     if (running && now > idle && wait.length > AHEAD - 2) { idle = now + 700; send({ type: 'ahead' }); }
 

@@ -12,6 +12,14 @@
   SCALES.speed = { name: 'Air speed', low: 0, high: 1.6, ticks: [1.6, 1.4, 1.2, 1, 0.8, 0.6, 0.4, 0.2, 0], stops: [[0, 36, 22, 110], [0.4, 28, 56, 190], [0.75, 14, 116, 214], [0.92, 30, 160, 200], [0.985, 88, 122, 124], [1.015, 96, 122, 116], [1.07, 226, 158, 20], [1.18, 236, 96, 16], [1.36, 212, 28, 28], [1.6, 140, 0, 52]] };
   /* On the aeroplane: pressure difference between the two sides, over the pressure of the wind. */
   SCALES.load = { name: 'Pressure', low: -1, high: 2, ticks: [2, 1.5, 1, 0.5, 0, -0.5, -1], stops: [[-1, 0, 70, 204], [-0.45, 96, 158, 236], [0, 246, 246, 244], [0.6, 255, 196, 92], [1.2, 240, 96, 40], [2, 176, 0, 24]] };
+  /* Gases and Fluids. `slot` says which of the three numbers kept for each point is shown: 8 swirl, 12 pressure, 16 friction. */
+  const even = (list, low, high) => list.map((c, i) => [low + ((high - low) * i) / (list.length - 1), ...c]), WARM = [[24, 60, 168], [70, 130, 214], [158, 196, 226], [232, 232, 228], [244, 190, 150], [226, 104, 66], [168, 22, 32]];
+  SCALES.mach = { name: 'Mach number', slot: 8, low: 0, high: 2, ticks: [2, 1.5, 1, 0.5, 0], stops: even(TURBO, 0, 2) };
+  SCALES.press = { name: 'Pressure', slot: 12, low: 0, high: 1, ticks: [1, 0.75, 0.5, 0.25, 0], stops: even(TURBO, 0, 1) };
+  SCALES.shadow = { name: 'Shocks', slot: 16, low: 0, high: 1, ticks: [1, 0.75, 0.5, 0.25, 0], stops: [[0, 218, 218, 218], [0.08, 196, 199, 200], [0.3, 120, 130, 135], [1, 16, 24, 27]] };
+  SCALES.heat = { name: 'Warmth', slot: 16, low: -0.5, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5], stops: even(WARM, -0.5, 0.5) };
+  SCALES.dye = { name: 'Dye', slot: 16, low: -1, high: 1, ticks: [1, 0.5, 0, -0.5, -1], stops: even(WARM, -1, 1) };
+  SCALES.pace = { name: 'Speed', slot: 16, low: 0, high: 1, ticks: [1, 0.75, 0.5, 0.25, 0], stops: even([[226, 238, 242], [150, 204, 222], [72, 156, 200], [28, 98, 168], [16, 44, 110]], 0, 1) };
   Tunnel.SCALES = SCALES;
   Tunnel.scaleGradient = ({ stops, low, high }) => `linear-gradient(to top, ${stops.map(([v, r, g, b]) => `rgb(${r} ${g} ${b}) ${((100 * (v - low)) / (high - low)).toFixed(1)}%`).join(', ')})`;
 
@@ -105,7 +113,7 @@
       const { gl, field: { p, at, set } } = this; if (!colour && !mesh) return;
       gl.useProgram(p); gl.uniform4fv(set.view, this.frame()); gl.uniform1f(set.blend, blend);
       const read = (name, buffer, size, offset) => { if (at[name] === undefined || at[name] < 0) return; gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, 20, offset); gl.vertexAttribDivisor(at[name], 0); };
-      const offset = { vorticity: 8, pressure: 12, friction: 16 }[colour] ?? 8;
+      const offset = SCALES[colour]?.slot ?? { vorticity: 8, pressure: 12, friction: 16 }[colour] ?? 8;
       read('pointA', a.buffer, 2, 0); read('pointB', b.buffer, 2, 0); read('valueA', a.buffer, 1, offset); read('valueB', b.buffer, 1, offset);
       if (colour) { gl.uniform4f(set.flat_, 0, 0, 0, 0); gl.uniform2f(set.range, SCALES[colour].low * this.strength[colour], SCALES[colour].high * this.strength[colour]); gl.bindTexture(gl.TEXTURE_2D, this.textures[colour]); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.indices); gl.drawElements(gl.TRIANGLES, this.counts.indices, gl.UNSIGNED_INT, 0); }
       if (mesh) { gl.uniform4f(set.flat_, 0.05, 0.12, 0.14, 0.42); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.buffers.lines); gl.drawElements(gl.LINES, this.counts.lines, gl.UNSIGNED_INT, 0); }
@@ -122,9 +130,9 @@
       for (const name of ['tail', 'reach', 'strength', 'corner']) { gl.vertexAttribDivisor(at[name], 0); gl.disableVertexAttribArray(at[name]); }
     }
     /* Solid shapes, each a list of points; marks are dots painted on them to show turning. */
-    drawShapes(shapes, marks = [], { walls } = {}) {
+    drawShapes(shapes, marks = [], { walls, fills } = {}) {
       const { pen, ratio } = this, trace = (points) => { pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(q); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); }); }; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = walls ? '#c2c6c7' : '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1; pen.lineJoin = 'round';
-      for (const points of shapes) { trace(points); pen.closePath(); pen.fill(); pen.stroke(); }
+      for (const [k, points] of shapes.entries()) { if (fills) pen.fillStyle = fills[k]; trace(points); pen.closePath(); pen.fill(); pen.stroke(); }
       pen.fillStyle = '#10181b'; for (const q of marks) { pen.beginPath(); pen.arc(...this.toScreen(q), 0.035 * this.scale, 0, 7); pen.fill(); }
     }
   };
