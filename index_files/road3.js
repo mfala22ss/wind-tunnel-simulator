@@ -10,7 +10,7 @@ Tunnel.part(function (Tunnel) {
   /* Up from the road: thin boxes through the gap under the vehicle, growing to the usual size beside it. */
   function grounded([thin, gap], h, top, high) { const out = [0]; let w = (h * thin); while (out.at(-1) < top) { if (out.at(-1) > gap) w = Math.min(h, w * 1.18); out.push(out.at(-1) + w); } return [...out, ...spread(0, 0, out.at(-1), high, w, 1.24).slice(-spread(0, 0, out.at(-1), high, w, 1.24).filter((v) => v > out.at(-1) + 1e-9).length)]; }
   /* h: box size at the skin. gap: how thin the lowest boxes are and how high they go. wake: how far behind the vehicle the small boxes go on. room: front, back, side, top. */
-  const EDGE = { lorry: 0.78, convoy: 0.78 };
+  const SQUARE = ['lorry', 'convoy']; /* air sticks to these; it slides along the rounded ones, which need shorter steps */
   const LAYOUT = { car: { h: 0.09, gap: [0.5, 0.2], wake: 1.6, room: [-7, 14, 4.6, 4.4] }, racer: { h: 0.08, gap: [0.35, 0.12], wake: 1.0, room: [-7, 13, 4.2, 3.8] }, lorry: { h: 0.2, gap: [0.8, 0.5], wake: 3.5, room: [-14, 27, 9.5, 9.5] }, convoy: { h: 0.14, gap: [0.6, 0.25], wake: 2, room: [-13, 23, 6.6, 6.6] } };
   Tunnel.roadGrid = function (name, detail = 1) {
     const { h: size, wake, room: [front, back, side, high] } = LAYOUT[name], it = Tunnel.SOLIDS[name], h = size / detail, [low, top] = it.box(name === 'convoy' ? 4 : it.start), half = h * Math.ceil((top[1] + 0.12) / h);
@@ -18,7 +18,7 @@ Tunnel.part(function (Tunnel) {
   };
   Tunnel.RoadAir = class {
     constructor(name, setting, speed, thick = 1, detail = 1) {
-      const { x, y, z, h } = Tunnel.roadGrid(name, detail); this.name = name; this.air = new Tunnel.Air3({ x, y, z, dt: 0.42 * h, small: true, edge: EDGE[name] || 0, viscosity: this.friction(speed, thick) }); this.shape(setting);
+      const { x, y, z, h } = Tunnel.roadGrid(name, detail); this.name = name; this.air = new Tunnel.Air3({ x, y, z, dt: (SQUARE.includes(name) ? 0.42 : 0.33) * h, small: true, slide: !SQUARE.includes(name), viscosity: this.friction(speed, thick) }); this.shape(setting);
       const { air } = this; air.project(); air.p.fill(0); let seed = 7; const v = air.vel[1]; /* a little unevenness, as in any real wind, so the wake can start to swing */ for (let c = 0; c < air.size; c++) { seed = (seed * 16807) % 2147483647; v[c] += 0.02 * (seed / 2147483647 - 0.5); } air.project(); air.p.fill(0);
     }
     friction(speed, thick) { return (AIR * thick) / (speed / 3.6); }

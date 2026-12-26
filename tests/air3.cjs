@@ -1,4 +1,4 @@
-/* Checks the 3D solver against flows with exact answers and against measured drag. node tests/air3.cjs exact|speed|ball|block */
+/* Checks the 3D solver against flows with exact answers and against measured drag. node tests/air3.cjs exact|speed|ball|block|egg [boxes across] */
 const Tunnel = require('./load.cjs')('wing', 'pressure3', 'air3'), [, , part = 'exact', extra] = process.argv, even = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 let bad = 0; const check = (name, ok, text) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${text}`); };
 /* A mildly stretched list, mirrored about its middle. */
@@ -33,14 +33,14 @@ if (part === 'exact') {
   }
 }
 /* A ball and a cube held in a wide stream. Drag from the momentum the solid takes, and again from the momentum missing behind it. */
-if (part === 'ball' || part === 'block') {
+if (['ball', 'block', 'egg'].includes(part)) {
   const fine = +extra || 14, ball = part === 'ball', near = 1 / fine, grow = (from, to) => { const out = []; let x = from, h = near; while (x < to) { h *= 1.09; x += h; out.push(x); } return out; };
   const core = (a, b) => even(a, b, Math.round((b - a) * fine)), x = [...grow(1.1, 5).map((v) => -v).reverse(), ...core(-1.1, 2), ...grow(2, 11)], side = grow(1, 5), y = [...side.map((v) => -v).reverse(), ...core(-1, 1), ...side];
-  const air = new Tunnel.Air3({ x, y, z: y, viscosity: ball ? 0.01 : 1e-5, dt: 0.35 / fine, road: null, slide: !ball, edge: 0.78, eddy: ball ? 0 : +(process.env.EDDY ?? 0.11), upwind: +(process.env.UP ?? 1), wind: (t) => 1 - Math.exp(-3 * t) });
-  const solid = ball ? (x, y, z) => Math.hypot(x, y, z) - 0.5 : (x, y, z) => { const a = Math.abs(x) - 0.5, b = Math.abs(y) - 0.5, c = Math.abs(z) - 0.5; return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(0, Math.max(a, b, c)); }; air.setSolid(solid);
-  const area = ball ? Math.PI / 4 : 1, END = ball ? 14 : 30, FROM = ball ? 12 : 14; let sum = 0, n = 0, wake = 0; const t = performance.now(); let seed = 1; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
-  while (air.time < END) { if (!ball && air.time < 3) for (let c = 0; c < air.size; c++) air.vel[1][c] += 0.02 * chance(); air.step(); if (air.time > FROM) { sum += air.force[0]; n++; if (n % 5 === 0) wake += balance(air); } }
-  const cd = (2 * sum) / n / area, cw = (2 * wake) / Math.floor(n / 5) / area; console.log(`${part}: ${air.ax.map((a) => a.n).join('x')}, ${fine} boxes across, drag coefficient ${cd.toFixed(3)}, from the air around it ${cw.toFixed(3)}, ${((performance.now() - t) / 1000).toFixed(0)} s, leak ${air.leak().toExponential(1)}`);
+  const air = new Tunnel.Air3({ x, y, z: y, viscosity: ball ? 0.01 : 1e-5, dt: 0.35 / fine, road: null, slide: part === 'egg', eddy: ball ? 0 : +(process.env.EDDY ?? 0.11), upwind: +(process.env.UP ?? 1), wind: (t) => 1 - Math.exp(-3 * t) });
+  const solid = part === 'egg' ? (x, y, z) => { const k = Math.hypot(x, 2 * y, 2 * z), g = Math.hypot(x, 4 * y, 4 * z); return k < 1e-6 ? -0.5 : (k * (k - 1)) / g; } : ball ? (x, y, z) => Math.hypot(x, y, z) - 0.5 : (x, y, z) => { const a = Math.abs(x) - 0.5, b = Math.abs(y) - 0.5, c = Math.abs(z) - 0.5; return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(c, 0)) + Math.min(0, Math.max(a, b, c)); }; air.setSolid(solid);
+  const area = part !== 'block' ? Math.PI / 4 : 1, END = ball ? 14 : 30, FROM = ball ? 12 : 14; let sum = 0, n = 0, wake = 0; const halves = [0, 0], counts = [0, 0]; const t = performance.now(); let seed = 1; const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  while (air.time < END) { if (!ball && air.time < 3) for (let c = 0; c < air.size; c++) air.vel[1][c] += 0.02 * chance(); air.step(); if (air.time > FROM) { sum += air.force[0]; n++; const h = air.time > (FROM + END) / 2 ? 1 : 0; halves[h] += air.force[0]; counts[h]++; if (n % 5 === 0) wake += balance(air); } }
+  const cd = (2 * sum) / n / area, cw = (2 * wake) / Math.floor(n / 5) / area; console.log(`${part}: ${air.ax.map((a) => a.n).join('x')}, ${fine} boxes across, drag coefficient ${cd.toFixed(3)} (first half ${((2 * halves[0]) / counts[0] / area).toFixed(3)}, second ${((2 * halves[1]) / counts[1] / area).toFixed(3)}), from the air around it ${cw.toFixed(3)}, ${((performance.now() - t) / 1000).toFixed(0)} s, leak ${air.leak().toExponential(1)}`);
 }
 /* Momentum and pressure in through the front of a big box around the body, less what leaves; friction on the box is tiny and left out. Assumes a steady average. */
 function balance(air) {

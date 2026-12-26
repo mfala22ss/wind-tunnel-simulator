@@ -1,7 +1,7 @@
 /* The vehicles tab: plays back the 3D air, carries arrows and smoke along in it, and turns the sheet of colour towards the person. */
 (function () {
   const still = matchMedia('(prefers-reduced-motion: reduce)'), TEAL = [0, 0.36, 0.38], AHEAD = 5, LEAST_RATE = 3, MOST_RATE = 24;
-  const ARROWS = 620, LIFE = 7, RAKE = 34, PUFFS = 150, JOLT = 12, CLEAR = 0.1, START_UP = 60, LEAST = 60, RECENT = 260, SETTLING = 40;
+  const ARROWS = 620, LIFE = 7, RAKE = 34, PUFFS = 150, JOLT = 12, CLEAR = 0.1, START_UP = 60, RECENT = 400, SETTLING = 0.45;
   /* Where the eye starts: angles in radians, then how far off and what it looks at, in metres. */
   const HOME = { car: { off: 13.2, target: [0.75, 0, 0.62] }, racer: { off: 12.8, target: [0.65, 0, 0.45] }, lorry: { off: 30, target: [1.6, 0, 1.7] }, convoy: { off: 30, target: [1.2, 0, 1.1] } }, AROUND = -0.6, ABOVE = 0.2;
   const seen = (i, k) => (i * [0.8191725, 0.6710436, 0.5497005][k]) % 1;
@@ -14,11 +14,13 @@
     zoom(factor) { this.zoomed = Math.max(0.6, Math.min(7, this.zoomed * factor)); }
     look() { this.home(); }
     wear(dress) { dress.solid = Tunnel.solidOf(dress.scene, dress.setting).all; this.view.dress(dress); }
-    settle() { this.steadyFrom = Math.max(this.steadyFrom, this.chart.lift.length + SETTLING); }
+    /* After a change, leave the average alone until new air has crossed most of the view. */
+    settle() { this.steadyFrom = Math.max(this.steadyFrom, this.chart.lift.length + this.crossing); }
+    get crossing() { return (SETTLING * (this.space.right - this.space.left)) / (this.grid?.pace || 0.1); }
 
     receive(m) {
       if (m.type === 'skin') { this.view.skin(m.key, m.data, m.triangles); return; } if (m.scene !== this.name) return;
-      if (m.type === 'grid') { this.grid = { ...m, size: m.mids.map((a) => a.length), finders: m.mids.map((a) => finder(a)) }; this.sheets = {}; this.wait = []; this.asked = 0; this.clock = 0; this.chart.clear(); this.steadyFrom = START_UP; this.arrows = []; this.puffs = []; this.made = []; this.choose(); this.probe(this.spots[this.name] || this.scene.spot); return; }
+      if (m.type === 'grid') { this.grid = { ...m, size: m.mids.map((a) => a.length), finders: m.mids.map((a) => finder(a)) }; this.wait = []; this.asked = 0; this.clock = 0; this.chart.clear(); this.steadyFrom = START_UP; this.arrows = []; this.puffs = []; this.made = []; this.choose(); this.probe(this.spots[this.name] || this.scene.spot); return; }
       if (m.type === 'dressed') { if (this.view.wearing?.scene === m.scene && this.wait.length) this.pending = m; else this.wear(m); return; }
       if (m.type !== 'state' || m.grid !== this.grid?.id) return; if (this.pending) { m.dress = this.pending; this.pending = null; } if (m.step) { this.asked--; this.made.push(performance.now()); if (this.made.length > 12) this.made.shift(); } this.wait.push(m);
     }
@@ -51,7 +53,7 @@
       let passed = 0; if (running) { const before = this.clock; this.clock = Math.min(this.clock + seconds * this.rate, wait.length - 1); passed = this.clock - before; if (wait.length < 2) passed = seconds * this.rate * 0.6; }
       while (this.clock >= 1 && wait.length > 1) { this.clock--; wait.shift(); const s = wait[0]; if (s.dress) this.wear(s.dress); if (s.step > JOLT) this.chart.add(s.lift, s.drag); this.freshLoads = true; this.learn(s); }
       if (running || wait.length < 2) while (wait.length + this.asked < AHEAD) { this.asked++; this.send({ type: 'steps', count: 1 }); }
-      const [s, t = s] = wait, f = this.clock, moved = s.now.road + f * (t.now.road - s.now.road), flow = passed * grid.pace; this.shownNow = Object.fromEntries(Object.keys(s.now).map((k) => [k, s.now[k] + f * (t.now[k] - s.now[k])])); for (const { key } of this.scene.dials) controls.paint(key, this.shownNow[key]);
+      const [s, t = s] = wait, f = this.clock, moved = s.now.road + f * (t.now.road - s.now.road), flow = passed * (t.now.road - s.now.road || grid.pace); this.shownNow = Object.fromEntries(Object.keys(s.now).map((k) => [k, s.now[k] + f * (t.now[k] - s.now[k])])); for (const { key } of this.scene.dials) controls.paint(key, this.shownNow[key]);
       const colour = controls.colour === 'friction' && !(s.f && t.f) ? null : controls.colour, sheet = this.choose(), scale = HOME[this.name].off / 2.6;
       view.look(eye); view.drawRoad(moved, scale); view.drawVehicle(moved, layers.pressure ? this.loads(s) : null, [-0.8 * this.scene.pressure, 0.5 * this.scene.pressure]);
       if (colour || layers.mesh) view.drawSheet(sheet, this.values(s, colour), this.values(t, colour), f, { colour, strength: this.scene[colour] || 1, mesh: layers.mesh, clear: 0.88 });
@@ -69,13 +71,13 @@
     }
     get place() { return this.spot && this.grid ? this.view.project(this.spot) : null; }
     get space() { const { off, target } = HOME[this.name], k = off / 13; return { left: target[0] - 6.4 * k, right: target[0] + 7.4 * k, side: 3.4 * k, high: 3.1 * k, k }; }
-    /* Arrows carried by the air. Each keeps its place in an even spread, lives a few seconds and fades in and out, so none pops up or vanishes. */
+    /* Arrows carried by the air: most close to the vehicle, some further out, and a third in the open wind all around, so that every part of the view has some. Beyond the worked-out air the wind is undisturbed. Each keeps its place in an even spread, lives a few seconds and fades in and out, so none pops up or vanishes. */
     drift(flow) {
-      const { arrows, space: S } = this, count = Math.round(ARROWS * Math.max(0.45, Math.min(1, innerWidth / 1300))), v = [0, 0, 0], start = (p, n, age) => { const near = n % 5 < 3; p.x = S.left + (S.right - S.left) * seen(n, 0); p.y = (2 * seen(n, 1) - 1) * S.side * (near ? 0.36 : 1); p.z = 0.05 * S.k + (near ? 0.62 : 1) * S.high * seen(n, 2) ** 1.25; p.age = age; p.life = LIFE * S.k * (0.7 + 0.6 * seen(n + 9, 0)); p.v = null; };
+      const { arrows, space: S } = this, count = Math.round(1.5 * ARROWS * Math.max(0.45, Math.min(1, innerWidth / 1300))), v = [0, 0, 0], start = (p, n, age) => { const kind = n % 8, open = kind > 4, near = kind < 3, out = open ? 6 * S.k : 0; p.left = S.left - out; p.right = S.right + out; p.x = p.left + (p.right - p.left) * seen(n, 0); p.y = (2 * seen(n, 1) - 1) * S.side * (open ? 3.4 : near ? 0.36 : 1); p.z = 0.05 * S.k + (open ? 3.2 : near ? 0.62 : 1) * S.high * seen(n, 2) ** (open ? 1 : 1.25); p.age = age; p.life = LIFE * S.k * (0.7 + 0.6 * seen(n + 9, 0)); p.v = null; };
       while (arrows.length < count) { const p = {}; start(p, (this.turn = (this.turn || 0) + 1), 0); p.age = p.life * seen(this.turn, 1); arrows.push(p); } arrows.length = count; const size = Math.max(0.5, Math.min(1.1, this.eye.far / 13 / S.k)) * S.k;
       for (const p of arrows) {
         this.air(p.x, p.y, p.z, v); const mx = p.x + 0.5 * flow * v[0], my = p.y + 0.5 * flow * v[1], mz = Math.max(0.02, p.z + 0.5 * flow * v[2]); this.air(mx, my, mz, v); p.x += flow * v[0]; p.y += flow * v[1]; p.z = Math.max(0.02 * S.k, p.z + flow * v[2]); p.age += flow; const k = p.v ? 1 - Math.exp(-6 * Math.max(flow, 0.004) / S.k) : 1; p.v = p.v ? p.v.map((q, i) => q + k * (v[i] - q)) : [...v];
-        const speed = Math.hypot(...p.v), edge = Math.min(p.x - S.left, S.right - p.x) / (0.8 * S.k), shown = Math.max(0, Math.min(1, p.age / (0.7 * S.k), (p.life - p.age) / (0.7 * S.k), edge, (speed - 0.04) / 0.12)); if (p.age > p.life || p.x > S.right) { start(p, ++this.turn, 0); continue; } if (speed < 0.05) p.age += 3 * flow; if (shown <= 0) continue;
+        const speed = Math.hypot(...p.v), edge = Math.min(p.x - p.left, p.right - p.x) / (0.8 * S.k), shown = Math.max(0, Math.min(1, p.age / (0.7 * S.k), (p.life - p.age) / (0.7 * S.k), edge, (speed - 0.04) / 0.12)); if (p.age > p.life || p.x > p.right) { start(p, ++this.turn, 0); continue; } if (speed < 0.05) p.age += 3 * flow; if (shown <= 0) continue;
         const long = (0.13 + 0.25 * Math.min(1.5, speed)) * size, [a, b, c] = p.v.map((q) => (q / speed) * long); this.view.add(p.x, p.y, p.z, p.x + a, p.y + b, p.z + c, ...TEAL, 0.92 * shown);
       }
       this.view.drawStreaks(2.1, true);
@@ -95,7 +97,7 @@
       }
       this.view.drawStreaks(1.6, false);
     }
-    average() { const now = performance.now(); if (now < (this.toldAt || 0)) return; this.toldAt = now + 400; const { chart, steadyFrom, scene } = this, mean = (l) => { const r = l.slice(Math.max(steadyFrom, l.length - RECENT)); return r.reduce((a, b) => a + b, 0) / r.length; }; this.told = chart.lift.length > steadyFrom + LEAST ? scene.facts({ ...this.shownNow, area: this.wait[0].area }, { lift: mean(chart.lift), drag: mean(chart.drag) }) : ''; }
+    average() { const now = performance.now(); if (now < (this.toldAt || 0)) return; this.toldAt = now + 400; const { chart, steadyFrom, scene } = this, mean = (l) => { const r = l.slice(Math.max(steadyFrom, l.length - RECENT)); return r.reduce((a, b) => a + b, 0) / r.length; }; this.told = chart.lift.length > steadyFrom + this.crossing ? scene.facts({ ...this.shownNow, area: this.wait[0].area }, { lift: mean(chart.lift), drag: mean(chart.drag) }) : 'Averaging, once the new air has gone past'; }
     words() { return this.told ? `${this.told}.` : ''; }
     /* The box nearest to a place on the sheet the person pointed at, for the equation. */
     boxAt(px, py) { const { sheet: { place, away, A, B }, view } = this; let best = 1e9, hit = null; for (let i = 0; i < A * B; i += 1) { const p = [place[3 * i], place[3 * i + 1], place[3 * i + 2]], s = view.project(p); if (!s || away[i] < CLEAR) continue; const d = (s[0] - px) ** 2 + (s[1] - py) ** 2; if (d < best) { best = d; hit = p; } } return hit && best < 900 ? hit : null; }

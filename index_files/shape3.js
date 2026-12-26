@@ -48,10 +48,10 @@ Tunnel.part(function (Tunnel) {
     roof: [[-2.12, 1.18], [-1.9, 1.42], [-1.55, 1.88], [-1.25, 2.18], [-0.95, 2.33], [-0.4, 2.4], [2.5, 2.4], [2.68, 2.36], [2.72, 2.3]], cabin: [[-2.12, 0.8], [-1.6, 0.91], [-1.1, 0.97], [2.6, 0.98], [2.72, 0.96]],
   });
   const LORRY_WHEELS = [{ x: -3.45, y: 1.05, r: 0.5, half: 0.16 }, { x: 2.35, y: 1.02, r: 0.5, half: 0.22 }, { x: 3.45, y: 1.02, r: 0.5, half: 0.22 }];
-  const DEFLECTOR = curve([[-3.75, 2.72], [-3.4, 2.96], [-3.0, 3.28], [-2.6, 3.52], [-2.2, 3.62], [-1.95, 3.63]]);
+  const DEFLECTOR = curve([[-3.75, 2.72], [-3.4, 2.96], [-3.0, 3.28], [-2.6, 3.58], [-2.2, 3.74], [-1.95, 3.76]]);
   const lorry = (fairing) => (x, y, z) => {
     const Y = abs(y), nose = -4.72 + 0.1 * max(0, z - 1.35) + 0.1 * y * y + 0.12 * max(0, 0.8 - z); let cab = meet(meet(nose - x, Y - 1.2 + 0.03 * max(0, z - 1.4), 0.3), meet(z - 2.92 + 0.03 * y * y, x + 2.45, 0.2), 0.2); cab = max(cab, 0.42 - z);
-    if (fairing) { const f = meet((z - DEFLECTOR(x) + 0.05 * y * y) / DEFLECTOR.steep(x), Y - 1.13 - 0.05 * bump(x, -2, 0.8), 0.16); cab = join(cab, max(f, 2.7 - z, -3.75 - x, x + 1.95), 0.05); }
+    if (fairing) { const f = meet((z - DEFLECTOR(x) + 0.05 * y * y) / DEFLECTOR.steep(x), Y - 1.14 - 0.12 * bump(x, -1.95, 0.8), 0.16); cab = join(cab, max(f, 2.7 - z, -3.75 - x, x + 1.95), 0.05); }
     const box = block(x, y, z, [-2.1, -1.27, 1.02], [4.85, 1.27, 3.75], 0.03), frame = block(x, y, z, [-3.9, -0.42, 0.58], [4.7, 0.42, 1.04], 0.04), skirt = block(x, Y, z, [-2.0, 1.1, 0.5], [1.35, 1.24, 1.04], 0.03), step = block(x, Y, z, [-3.0, 0.75, 0.42], [-2.2, 1.18, 0.95], 0.05), bar = block(x, y, z, [4.6, -1.1, 0.5], [4.72, 1.1, 0.62], 0.03);
     const mirror = block(x, Y, z, [-4.42, 1.24, 1.7], [-4.27, 1.5, 2.35], 0.05), stem = block(x, Y, z, [-4.37, 1.1, 2.26], [-4.31, 1.4, 2.32], 0.02); cab = meet(cab, -arch(x, y, z, LORRY_WHEELS[0], 0.09), 0.05); return min(cab, box, frame, skirt, step, bar, mirror, stem);
   };

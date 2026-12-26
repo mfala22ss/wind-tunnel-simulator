@@ -6,7 +6,7 @@ A live wind tunnel in the browser, with six tabs that share one layout:
 | --- | --- | --- |
 | Wing | A wing with a slotted flap | Flow equations solved on a mesh while you watch |
 | Cylinder | Vortices peeling off a round body; Reynolds number and spin | The same solver, with no turbulence model |
-| Vehicles | A car, a lorry with a roof fairing, a race car, and two vans in a slipstream | The same solver, on a slice along the centre line |
+| Vehicles | A car, a lorry with a roof fairing, a race car, and two vans in a slipstream | Its own three-dimensional solver |
 | Flapping | A wing that beats and twists, and pushes itself along | The same solver, on a moving mesh |
 | Basic flows | Shear, channel, head-on, one vortex, an array of vortices | Exact formulas, proved in Lean |
 | Aeroplane | A light aeroplane in 3D with ailerons, elevator and rudder | Vortex lattice method |
@@ -23,7 +23,12 @@ Open `index.html`. It needs no install, build step or internet, only a browser w
 | `flow.js` | The flow equations: linear finite elements, second-order time steps, pressure projection, moving mesh, mixing-length turbulence, log-law friction for a rough wall, forces |
 | `exact.js` | The five basic flows, straight from their formulas |
 | `engine.js` | Runs the solver in a background worker, turns the wing gradually and changes mesh as the flap moves |
-| `bodies.js`, `movers.js` | Vehicle and flapping-wing shapes and meshes; how the engine runs them |
+| `bodies.js`, `movers.js` | The flapping wing's shape and mesh; how the engine runs it |
+| `shape3.js`, `net3.js` | The vehicles as solid shapes in metres, and the skin drawn from them |
+| `air3.js`, `pressure3.js` | The three-dimensional flow equations on boxes; the pressure that keeps air from being made or lost |
+| `road3.js`, `road-engine.js` | The grid round each vehicle, turning wheels, forces; how the engine runs it |
+| `road-paint.js`, `road-view.js`, `road-app.js` | Paint, glass, light and road; the vehicles tab |
+| `terms.js`, `equation.js` | The terms of the Navier-Stokes equation at a point; the strip that shows them |
 | `scenes.js`, `scenes-moving.js` | What each tab holds: sliders, layers, shapes, lessons and words |
 | `plane.js`, `lattice.js` | The aeroplane's surfaces; the vortex lattice solver, its forces and the air around it |
 | `plane-shape.js`, `plane-view.js`, `plane-app.js` | The 3D model, its drawing, and the aeroplane tab |
@@ -69,18 +74,35 @@ It runs 2.5 to 4.3% fast. The tunnel walls probably explain part of that; this w
 
 | Check | Here | Expected |
 | --- | --- | --- |
-| Square bar, drag coefficient | 1.90 | about 2.1, measured |
-| Square bar, vortex rhythm | 0.147 | about 0.13, measured |
 | Small up and down beat, swing in lift | 0.217 | 0.232, Theodorsen's thin-wing theory |
 
-| Vehicle | Drag coefficient on height |
-| --- | --- |
-| Car | 0.22 |
-| Lorry, without and with fairing | 2.08, 1.63 |
-| Vans 1.5 m apart, front and rear | 2.23, -0.57 (pulled along) |
-| Vans 8 m apart, front and rear | 2.69, 0.49 |
+The vehicles have their own three-dimensional solver (`air3.js`, `pressure3.js`).
 
-Limits: a flat slice, so air cannot escape round the sides and boxy vehicles show far more drag than real ones. The wheels are drawn but do not touch the air, and the road is frictionless, which is the same as a road moving with the air. The vehicle shapes and the big wing beats are not compared with experiment. The expected square-bar values come from secondary sources.
+| Check | Here | Expected |
+| --- | --- | --- |
+| Fading vortices, an exact answer, error on 2 grids | 1.04e-3, then 2.17e-4 (order 2.26) | order 2 |
+| Air made or lost | 1e-6 or less | 0 |
+| Ball at Reynolds 100, drag coefficient | 1.138 | about 1.08 to 1.10 |
+| Cube, 8, 9, 10, 11, 12 and 13 boxes across | 1.00, 1.14, 0.98, 1.09, 1.01, 1.10 | about 1.05, measured |
+| Smooth egg twice as long as wide, 8, 9 and 10 boxes | 0.26, 0.10, 0.35 | about 0.13 [UNVERIFIED] |
+
+| Vehicle, drag coefficient on frontal area | Normal | High resolution |
+| --- | --- | --- |
+| Car | 0.47 | 0.37 |
+| Lorry, without and with fairing | 0.81, 0.79 | 0.84, 0.79 |
+| Race car, rear wing at 12 degrees | 0.92 | 0.79 |
+
+| Gap between the vans, metres | 0.5 | 1.5 | 2.5 | 4 | 6 | 8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Rear van's drag as a share of the front van's, long average | 34% | 49% | 56% | 89% | 78% | 81% |
+
+Two rules for the skin. Air sticks to the square bodies (cube, lorry, vans). It slides along the rounded ones (car, race car) against a friction of 0.004, because sticking to boxes this large gives the car 0.66. An earlier version slid along square bodies too and held the air only at their edges. Its cube gave anything from 0.29 to 1.03 depending on how the faces met the grid, so it was thrown out.
+
+Limits: the egg shows that smooth shapes still depend on the grid. The car's drag is too high and still falling with smaller boxes. The roof fairing saves 3 to 6% here against 12 to 30% reported for real lorries. The race car's wings push far less than real ones. The bump at 4 m between the vans may be the coarse grid; it was not checked on a finer one. The vehicle shapes themselves are not compared with experiment. In very thick, slow air the time step shortens to stay sound, so the motion slows.
+
+### The equation strip
+
+`terms.js` works out change, carried, pressure and friction separately at the ring. On the basic flows they balance to 7e-9. In the solved flows the two sides differ by under 2% at a typical point; `terms.cjs points` lists the worst tenth. Near a wing, where every term is tiny, the solver's own smoothing can show; the strip then says so.
 
 ### Aeroplane tab
 
@@ -111,12 +133,16 @@ Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.c
     node tests/exact.cjs
     node tests/plane.cjs
     node tests/round.cjs 100            # Reynolds number, then an optional spin
-    node tests/bodies.cjs car           # also: square, heave, flap, lorry, racer, convoy
+    node tests/bodies.cjs heave         # also: flap
+    node tests/air3.cjs exact           # also: ball, block 9, egg 9 (boxes across)
+    node tests/road3.cjs car            # also: lorry 1, racer 24, convoy 4; then detail, then viscosity
+    node tests/sweep.cjs car 0 20 4 1   # setting, km/h, power of ten times air's viscosity, detail
+    node tests/terms.cjs exact          # also: points wing, cylinder, flapping, car
     node tests/benchmark.cjs cylinder
     node tests/benchmark.cjs force
     node tests/compare.cjs
     node tests/motion.cjs turn          # also: start, flap
-    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked
+    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation
 
 ## Credits
 

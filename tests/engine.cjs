@@ -1,6 +1,6 @@
 /* The engine that runs in the background worker: smooth angle changes, flap changes in mid-run, reset, no blow-ups. */
 const assert = require('assert');
-const Tunnel = require('./load.cjs')('wing', 'mesher', 'linear', 'flow', 'bodies', 'locate', 'exact', 'engine', 'movers');
+const Tunnel = require('./load.cjs')('wing', 'mesher', 'linear', 'flow', 'bodies', 'locate', 'exact', 'terms', 'shape3', 'net3', 'pressure3', 'air3', 'engine', 'movers', 'road3', 'road-engine');
 const posts = []; const engine = new Tunnel.Engine((m) => posts.push(m));
 const states = () => posts.filter((m) => m.type === 'state');
 engine.handle({ type: 'start', scene: 'wing', values: { angle: 0, flap: 0 }, detail: 1 });
@@ -34,6 +34,6 @@ engine.handle({ type: 'reset' }); assert.equal(states().at(-1).step, 0);
 /* the other scenes start, answer their sliders and stay finite */
 for (const [scene, values, next] of [['car', { speed: 100 }, { speed: 150 }], ['lorry', { speed: 100, fairing: 0 }, { fairing: 1 }], ['racer', { speed: 200, tilt: 12 }, { tilt: 24 }], ['convoy', { speed: 100, gap: 1.5 }, { gap: 2.5 }], ['flapping', { height: 0.8, rate: 0.16, twist: 20 }, { height: 1 }], ['cylinder', { reynolds: 100, spin: 0 }, { reynolds: 60, spin: 1 }], ['shear', { value: 1 }, { value: 2 }], ['channel', { value: 0.1 }, { value: 0.2 }], ['stagnation', { value: 0.2 }, { value: 0.4 }], ['vortex', { value: 0.01 }, { value: 0.05 }], ['vortices', { value: 0.01 }, { value: 0.05 }]]) {
   posts.length = 0; engine.handle({ type: 'start', scene, values, detail: 1 }); engine.handle({ type: 'steps', count: 30 }); engine.handle({ type: 'set', values: next }); engine.handle({ type: 'steps', count: 100 });
-  const end = states().at(-1); assert.equal(states().length, 131); assert.equal(end.scene, scene); for (const key in next) assert.equal(end.now[key], next[key], scene + ' ' + key); assert(end.u.every(Number.isFinite) && Math.max(...end.u) > 0.2); console.log('scene', scene, 'ok');
+  const end = states().at(-1); assert.equal(states().length, 131); assert.equal(end.scene, scene); for (const key in next) assert.equal(end.now[key], next[key], scene + ' ' + key); assert(end.u.every(Number.isFinite) && end.u.reduce((a, b) => Math.max(a, b), 0) > 0.2); console.log('scene', scene, 'ok');
 }
 console.log('engine ok');

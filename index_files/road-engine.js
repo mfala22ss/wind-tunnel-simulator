@@ -14,8 +14,8 @@ Tunnel.part(function (Tunnel) {
     advanceRoad() {
       const { road, now, scene } = this, { key } = Tunnel.SOLIDS[scene], near = (at, want, most) => (Math.abs(want - at) < 1e-3 ? want : at + Math.max(-most, Math.min(most, 0.15 * (want - at))));
       now.speed = near(now.speed, this.speed, 6); now.thick = near(now.thick, this.thick || 0, 0.1); road.set(now.speed, 10 ** now.thick); if (key && now[key] !== this[key]) { now[key] = this[key]; road.shape(now[key]); this.sendSkins(); }
-      const { air } = road; let push = [0, 0], terms = null; for (let i = 0; i < AT_ONCE; i++) { if (i === AT_ONCE - 1 && this.spot) terms = air.stepWithTerms(this.spot); else air.step(); const two = scene === 'convoy' ? [air.shares[0][0], air.shares[1][0]] : [scene === 'racer' ? air.shares[1][2] + air.shares[2][2] : air.force[2], air.force[0]]; push = push.map((v, n) => v + two[n] / AT_ONCE); }
-      now.road += AT_ONCE * air.dt; this.count++; if (air.broken) { this.post({ type: 'trouble' }); this.begin(); return; } const newtons = Tunnel.AIR_DENSITY * (now.speed / 3.6) ** 2; this.reportRoad({ lift: push[0] * newtons, drag: push[1] * newtons }, terms);
+      const { air } = road, from = air.time; let push = [0, 0], terms = null; for (let i = 0; i < AT_ONCE; i++) { if (i === AT_ONCE - 1 && this.spot) terms = air.stepWithTerms(this.spot); else air.step(); const two = scene === 'convoy' ? [air.shares[0][0], air.shares[1][0]] : [scene === 'racer' ? air.shares[1][2] + air.shares[2][2] : air.force[2], air.force[0]]; push = push.map((v, n) => v + two[n] / AT_ONCE); }
+      now.road += air.time - from; this.count++; if (air.broken) { this.post({ type: 'trouble' }); this.begin(); return; } const newtons = Tunnel.AIR_DENSITY * (now.speed / 3.6) ** 2; this.reportRoad({ lift: push[0] * newtons, drag: push[1] * newtons }, terms);
     },
     reportRoad({ lift, drag }, terms = null) {
       const { air } = this.road, { ax: [X, Y, Z], stride: [, sy, sz], vel: [u, v, w], p } = air, size = X.n * Y.n * Z.n, [a, b, c, q] = [0, 1, 2, 3].map(() => new Float32Array(size)); let o = 0;
