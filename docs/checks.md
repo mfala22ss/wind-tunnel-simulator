@@ -150,4 +150,8 @@ Temperature, height, humidity and gusts set the density, viscosity and speed of 
 | Straight wing, 6 times as long as wide | 4.270 | 4.529 (Helmbold's approximate formula) |
 | Endless wing | 6.230 | 6.283 (2 pi) |
 
-Forces cover the wing, tail and fin. No friction, stall, propeller or lift from the body, and the wake is drawn straight. The body pushes the drawn arrows aside by a simple rule that does not touch the forces.
+Forces cover the wing, tail and fin. No friction, stall or lift from the body, and the engines' stream does not change them, and the wake is drawn straight. The body pushes the drawn arrows aside by a simple rule that does not touch the forces.
+
+Engines follow Froude's actuator disc law. `tests/plane-solid.cjs` checks on one aeroplane in nine that the air thrown back carries exactly the thrust asked for, and that the stream neither makes nor loses air. Thrust is set as a multiple of the drag, and that drag includes a typical allowance for skin and body (3% of the wing area for propellers, 2% for jets) that is not solved. Swirl is left out.
+
+Arrows are kept outside every vehicle and aeroplane by a map of the distance to its skin. Before that, 260 of the 873 arrows near the car were inside it. `ui.cjs solid` and `solid-planes` now count under 1%, measured against the true shape.

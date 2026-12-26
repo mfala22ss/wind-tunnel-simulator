@@ -43,6 +43,7 @@ Read [docs/checks.md](docs/checks.md) before trusting a number. In short: the ex
 | --- | --- |
 | `wing.js`, `mesher.js`, `linear.js`, `flow.js` | The wing's outline, its mesh, sparse matrices, and the two-dimensional flow equations |
 | `bodies.js`, `movers.js` | The flapping wing and its moving mesh |
+| `hull.js`, `plane-solid.js` | Keeps arrows outside the body; where aeroplanes are solid and how their engines push the air |
 | `air3.js`, `pressure3.js`, `road3.js`, `road-engine.js` | The three-dimensional solver, and a vehicle placed in it |
 | `gas.js`, `gas-laws.js`, `gas-shapes.js`, `more-gas.js` | Compressible flow, the laws it is tested against, and the shapes |
 | `fluid.js`, `more-fluid.js`, `exact.js`, `more-exact.js` | Warm and layered fluid; flows with a formula |
@@ -65,7 +66,7 @@ Mathlib has no fluid mechanics of its own, so the equations are stated here with
 
 ## Tests
 
-    node tests/mesh.cjs                 # also: engine, exact, plane, spin, compare, gas-laws, weather, weather-road, models
+    node tests/mesh.cjs                 # also: engine, exact, plane, spin, compare, gas-laws, weather, weather-road, plane-solid, models
     node tests/round.cjs 100            # Reynolds number, then an optional spin
     node tests/bodies.cjs heave         # also: flap
     node tests/air3.cjs exact           # also: ball, block 9, egg 9 (boxes across)

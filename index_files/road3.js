@@ -33,6 +33,11 @@ Tunnel.part(function (Tunnel) {
     forces(speed) { const push = DENSITY * (speed / 3.6) ** 2, [x, , z] = this.air.force; return { drag: x * push, lift: z * push }; }
   };
 
+  /* Distance to the skin on an even grid of about this step, for keeping arrows out of the body. */
+  Tunnel.distanceField = function (solid, low, high, step) {
+    const size = low.map((v, d) => Math.max(2, Math.ceil((high[d] - v) / (Array.isArray(step) ? step[d] : step)) + 1)), data = new Float32Array(size[0] * size[1] * size[2]), at = (d, i) => low[d] + ((high[d] - low[d]) * i) / (size[d] - 1); let o = 0;
+    for (let k = 0; k < size[2]; k++) for (let j = 0; j < size[1]; j++) for (let i = 0; i < size[0]; i++) data[o++] = solid(at(0, i), at(1, j), at(2, k)); return { low, high, size, data };
+  };
   /* How dark the road is under and beside the vehicle: 1 below it, fading within half a metre. */
   Tunnel.shadeUnder = function (all, [low, high]) {
     const M = 0.7, wide = 160, deep = 64, left = low[0] - M, far = high[0] + M, side = high[1] + M, data = new Uint8Array(wide * deep), heights = [0.06, 0.2, 0.4, 0.7];

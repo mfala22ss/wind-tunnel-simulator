@@ -8,9 +8,9 @@ Tunnel.part(function (Tunnel) {
       const { ax } = this.road.air, cut = (list, n) => Float32Array.from(list.subarray(2, 2 + n)); this.meshId = (this.meshId || 0) + 1; this.post({ type: 'grid', id: this.meshId, model: Tunnel.SOLIDS[this.scene].id, scene: this.scene, faces: ax.map((a) => cut(a.face, a.n + 1)), mids: ax.map((a) => cut(a.mid, a.n)), pace: AT_ONCE * this.road.air.dt }); this.sendSkins(); this.reportRoad({ lift: 0, drag: 0 });
     },
     sendSkins() {
-      const it = Tunnel.SOLIDS[this.scene], { setting } = this.road, sent = (this.skins ||= new Set()), pieces = it.pieces ? it.pieces(setting) : [{ key: String(setting), body: it.body(setting), box: it.box(setting) }];
+      const it = Tunnel.SOLIDS[this.scene], { setting } = this.road, { all } = Tunnel.solidOf(this.scene, setting), [low, high] = it.box(setting), M = 0.4, hull = Tunnel.distanceField(all, [low[0] - M, -high[1] - M, 0], high.map((v) => v + M), high[0] - low[0] > 7 ? 0.09 : 0.055), sent = (this.skins ||= new Set()), pieces = it.pieces ? it.pieces(setting) : [{ key: String(setting), body: it.body(setting), box: it.box(setting) }];
       for (const piece of pieces) piece.key = `${this.scene} ${it.id || ''} ${piece.key}`; for (const { key, body, box } of pieces) if (!sent.has(key)) { sent.add(key); const { data, triangles } = Tunnel.skin(body, box, it.h); this.post({ type: 'skin', key, data, triangles }, [data.buffer, triangles.buffer]); }
-      this.post({ type: 'dressed', scene: this.scene, model: it.id, setting, look: it.look, keys: pieces.map((p) => p.key), wheels: it.wheels(setting), at: it.parts ? it.parts(setting) : [0], shade: Tunnel.shadeUnder(Tunnel.solidOf(this.scene, setting).all, it.box(setting)) });
+      this.post({ type: 'dressed', scene: this.scene, model: it.id, setting, look: it.look, keys: pieces.map((p) => p.key), wheels: it.wheels(setting), at: it.parts ? it.parts(setting) : [0], shade: Tunnel.shadeUnder(all, [low, high]), hull }, [hull.data.buffer]);
     },
     /* Gusts last seconds, and air passes a car in a fraction of one, so at each moment the flow is taken as that of a steady wind of that strength: the pattern stays, and the push follows the square of the wind. The road and wheels keep the vehicle's own speed. */
     advanceRoad() {

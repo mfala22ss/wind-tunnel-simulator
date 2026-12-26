@@ -41,7 +41,7 @@
     const rows = [], b = Plane.BODY, steps = 72; for (let k = 0; k <= steps; k++) { const [x, wide, middle, high] = smooth(b, ((b.length - 1) * k) / steps); rows.push(Array.from({ length: 2 * ROUND }, (_, i) => { const t = (i * Math.PI) / ROUND, c = Math.cos(t), s = Math.sin(t), square = (v) => Math.sign(v) * Math.abs(v) ** 0.8; return [x, Math.max(0.004, wide) * square(c), middle + Math.max(0.004, high) * square(s)]; })); }
     shape.loft(rows, KIND.body);
     if (Plane.LOOK) { fittings(shape, Plane.LOOK); return; }
-    for (const y of [-1, 1]) { shape.tube([0.55, 0.5 * y, -0.38], [0.78, 2.7 * y, 0.83], 0.075, 0.025, KIND.skin); shape.tube([0.95, 0.35 * y, -0.42], [1.1, 1.12 * y, -1.1], 0.09, 0.03, KIND.skin); shape.wheel([1.1, 1.22 * y, -1.12], 0.23, 0.08); shape.tube([-2.36, 0, 0], [-2.36, 0.42 * y, 0.82 * y], 0.02, 0.07, KIND.dark); }
+    for (const y of [-1, 1]) { shape.tube([0.55, 0.5 * y, -0.38], [0.78, 2.7 * y, 0.83], 0.075, 0.025, KIND.skin); shape.tube([0.95, 0.35 * y, -0.42], [1.1, 1.12 * y, -1.1], 0.09, 0.03, KIND.skin); shape.wheel([1.1, 1.22 * y, -1.12], 0.23, 0.08); }
     shape.tube([-1.72, 0, -0.35], [-1.85, 0, -1.12], 0.04, 0.04, KIND.skin); shape.wheel([-1.85, 0, -1.16], 0.19, 0.07);
   }
   /* Engines, propellers, struts and wheels of a real type, from Plane.design. */
@@ -51,7 +51,7 @@
       const outline = open ? [[0, 0.86], [0.03, 0.96], [0.14, 1], [0.45, 0.97], [0.75, 0.78], [1, 0.52]] : [[0, 0.34], [0.05, 0.62], [0.18, 0.96], [0.4, 1], [0.7, 0.72], [1, 0.1]]; shape.loft(outline.map(([f, r]) => ring([x + f * long, y, z], half * r)), KIND.skin2);
       if (open) for (const [f, r, d] of [[-0.004, 0.76, 1], [1.004, 0.42, 1]]) shape.loft([ring([x + f * long, y, z], half * r), ring([x + (f + 0.002 * d) * long, y, z], half * r)], KIND.dark); if (hang) shape.tube([x + 0.5 * long, y, z], hang, 0.42 * half, 0.1 * half, KIND.skin2);
     }
-    for (const [x, y, z, blade] of props) { for (let i = 0; i < 3; i++) { const t = 0.4 + (i * 2 * Math.PI) / 3; shape.tube([x, y, z], [x, y + blade * Math.cos(t), z + blade * Math.sin(t)], 0.02, 0.07 * blade, KIND.dark); } shape.loft([[-0.2, 0.02], [-0.12, 0.09], [0.02, 0.13]].map(([f, r]) => ring([x + f * blade, y, z], r * blade)), KIND.skin2); }
+    for (const [x, y, z, blade] of props) { shape.loft([[-0.2, 0.02], [-0.12, 0.09], [0.02, 0.13]].map(([f, r]) => ring([x + f * blade, y, z], r * blade)), KIND.skin2); }
     for (const [a, b] of struts) shape.tube(a, b, wide, 0.4 * wide, KIND.skin2); for (const [a, b] of legs) shape.tube(a, b, 1.2 * wide, 0.5 * wide, KIND.skin2); for (const [x, y, z, r, half] of wheels) shape.wheel([x, y, z], r, half);
   }
   /* loads: pressure difference on each panel, looked up at a place on a surface and blended along the span. */
@@ -60,6 +60,12 @@
     const length = s.tip[1] - s.root[1] || s.tip[2] - s.root[2], base = s.tip[1] - s.root[1] ? 1 : 2, mids = []; lattice.panels.forEach((p) => { if (p.which === which && p.i === 0) mids[p.j] = (p.control[base] - s.root[base]) / length; });
     return (f, x) => { const n = s.chordwise, c = Math.max(0, Math.min(n - 1, x * n - 0.5)), i = Math.min(n - 2, Math.floor(c)), u = c - i; let j = 0; while (j < mids.length - 2 && mids[j + 1] < f) j++; const v = Math.max(0, Math.min(1, (f - mids[j]) / (mids[j + 1] - mids[j]))), at = (row) => row[i] * (1 - u) + row[i + 1] * u; return at(rows[j]) * (1 - v) + at(rows[j + 1]) * v; };
   }
+  /* Everything that turns: propeller blades, and the fan inside the mouth of each jet. turn is in radians; the two sides of a wing turn the same way, as on most types. */
+  Plane.bladeShape = (turn) => {
+    const shape = new Shape(), look = Plane.LOOK, blades = (x, y, z, long, count, thick, kind) => { for (let i = 0; i < count; i++) { const t = turn + (i * 2 * Math.PI) / count; shape.tube([x, y, z], [x, y + long * Math.cos(t), z + long * Math.sin(t)], 0.02, thick * long, kind); } };
+    if (!look) blades(-2.36, 0, 0, 0.92, 2, 0.076, KIND.dark); else { for (const [x, y, z, blade] of look.props) blades(x, y, z, blade, 3, 0.07, KIND.dark); for (const { from: [x, y, z], half, open } of look.pods) if (open) blades(x - 0.02 * half, y, z, 0.74 * half, 7, 0.09, KIND.skin2); }
+    return new Float32Array(shape.data);
+  };
   Plane.bodyShape = () => { const shape = new Shape(); body(shape); return new Float32Array(shape.data); };
   Plane.wingShape = (lattice, controls) => { const shape = new Shape(); Plane.surfaces.forEach((s, i) => surface(shape, s, controls, reader(lattice, i, s))); return new Float32Array(shape.data); };
   /* Outlines of the solver's panels, lifted slightly off the skin, as pairs of points. */

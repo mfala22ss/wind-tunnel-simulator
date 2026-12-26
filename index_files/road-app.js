@@ -10,7 +10,7 @@
   const seen = (i, k) => (i * [0.8191725, 0.6710436, 0.5497005][k]) % 1;
 
   Tunnel.RoadApp = class {
-    constructor(canvas, controls, chart, equation, send) { Object.assign(this, { controls, chart, send, equation, wait: [], asked: 0, clock: 0, rate: 12, view: new Tunnel.RoadView(canvas), puffs: [], travelled: 0, eye: { around: VIEWS.Angle[0], above: VIEWS.Angle[1], off: 13, far: 1, target: [0, 0, 0.6] }, kept: new Map(), told: '' }); this.boxes = new Tunnel.BoxAir(this.view.gl); this.haze = new Tunnel.Haze(this.view, this.boxes); }
+    constructor(canvas, controls, chart, equation, send) { Object.assign(this, { controls, chart, send, equation, wait: [], asked: 0, clock: 0, rate: 12, view: new Tunnel.RoadView(canvas), puffs: [], travelled: 0, eye: { around: VIEWS.Angle[0], above: VIEWS.Angle[1], off: 13, far: 1, target: [0, 0, 0.6] }, kept: new Map(), told: '' }); this.boxes = new Tunnel.BoxAir(this.view.gl); this.haze = new Tunnel.Haze(this.view, this.boxes); this.hull = new Tunnel.Hull(this.view.gl); }
     enter(name, scene) { Object.assign(this, { name, scene, wait: [], asked: 0, clock: 0, grid: null, travelled: 0, steadyFrom: START_UP, told: '', made: [], puffs: [], pressed: null }); this.view.wearing = null; this.suit(); this.home(true); }
     /* Another vehicle: a row of the catalogue, or null for the page's own. The air starts again around it. */
     fit(row) { Tunnel.fitRoad(this.name, row && Tunnel.traced(row)); this.enter(this.name, this.scene); this.equation.begin(this.scene); this.controls.notice('Building the vehicle and the air around it'); this.controls.scale(); this.restart(); }
@@ -23,7 +23,7 @@
     orbit(dx, dy) { this.controls.viewing((this.facing = null)); this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(0.03, Math.min(1.52, this.eye.above + dy * 0.006)); }
     zoom(factor) { this.zoomed = Math.max(0.6, Math.min(7, this.zoomed * factor)); }
     look(view) { this.home(false, view); }
-    wear(dress) { dress.paint = IN(dress.scene).paint; dress.solid = Tunnel.solidOf(dress.scene, dress.setting).all; this.view.dress(dress); }
+    wear(dress) { dress.paint = IN(dress.scene).paint; dress.solid = Tunnel.solidOf(dress.scene, dress.setting).all; this.view.dress(dress); this.hull.take(dress.hull); }
     /* After a change, leave the average alone until new air has crossed most of the view. */
     settle() { this.steadyFrom = Math.max(this.steadyFrom, this.chart.lift.length + this.crossing); }
     /* Heavier or lighter air changes the push at once and leaves the flow as it was, so the average carries on; only the raw numbers on the chart start a new count. */
@@ -84,21 +84,21 @@
     /* Three boxes of air, one inside the other. The widest reaches past the edges of the picture however far out the person goes; it goes beyond the solved air, where the wind is all but undisturbed. */
     zones() { const { space: { left, right, side, high, k } } = this; return { low: [[left, -0.6 * side, 0], [left - 2.5 * k, -1.5 * side, 0], [left - 7 * k, -3.6 * side, 0]], high: [[right + 1.5 * k, 0.6 * side, 0.8 * high], [right + 5 * k, 1.5 * side, 1.5 * high], [right + 7 * k, 3.6 * side, 3.3 * high]], reach: REACH * k, life: [LIFE * k, 2.4 * LIFE * k], ground: 0.015 * k }; }
     drift(flow, colour) {
-      const { view, space: { k } } = this; if (!this.ribbons) this.ribbons = new Tunnel.Ribbons(view.gl, Math.round(ARROWS * Math.max(0.4, Math.min(1, innerWidth / 1300))), this.boxes); const { ribbons } = this;
+      const { view, space: { k } } = this; if (!this.ribbons) this.ribbons = new Tunnel.Ribbons(view.gl, Math.round(ARROWS * Math.max(0.4, Math.min(1, innerWidth / 1300))), this.boxes, this.hull); const { ribbons } = this;
       if (this.filled !== this.grid) { this.filled = this.grid; ribbons.fill(this.zones()); } ribbons.drift(Math.min(flow, k)); ribbons.draw(view, { wide: 0.0135 * k, off: this.eye.far, share: colour && colour !== 'speed' ? 0.42 : 1, scale: colour === 'speed' ? Tunnel.SCALES.speed : null, colours: view.textures.speed });
     }
     /* Arrows at fixed points on the sheet. */
     pins() {
-      const { sheet: { a, b, axis, place }, space: S } = this, v = [0, 0, 0], gap = 0.42 * S.k, low = [S.left, -S.side, 0.12 * S.k], high = [S.right, S.side, S.high], at = [0, 0, 0]; at[axis] = place[axis]; for (let p = low[a]; p < high[a]; p += gap) for (let q = low[b]; q < high[b]; q += 0.62 * gap) { at[a] = p; at[b] = q; this.air(...at, v); const l = Math.hypot(...v); if (l < 0.03) continue; const k = 0.3 * S.k * Math.min(1.5, l) / l; this.view.add(...at, at[0] + k * v[0], at[1] + k * v[1], at[2] + k * v[2], 0.05, 0.09, 0.1, 0.85); } this.view.drawStreaks(2, true);
+      const { sheet: { a, b, axis, place }, space: S } = this, v = [0, 0, 0], gap = 0.42 * S.k, low = [S.left, -S.side, 0.12 * S.k], high = [S.right, S.side, S.high], at = [0, 0, 0]; at[axis] = place[axis]; for (let p = low[a]; p < high[a]; p += gap) for (let q = low[b]; q < high[b]; q += 0.62 * gap) { at[a] = p; at[b] = q; if (this.hull.at(at) < 0) continue; this.air(...at, v); const l = Math.hypot(...v); if (l < 0.03) continue; const k = 0.3 * S.k * Math.min(1.5, l) / l; this.view.add(...at, at[0] + k * v[0], at[1] + k * v[1], at[2] + k * v[2], 0.05, 0.09, 0.1, 0.85); } this.view.drawStreaks(2, true);
     }
     /* Threads of smoke let out at fixed points ahead of the vehicle. */
     smoke(flow) {
       const { puffs, space: S } = this, { wide, high } = IN(this.name).smoke || { wide: SEEN.wide[this.name], high: SEEN.high[this.name] }, every = (S.right - S.left) / PUFFS, v = [0, 0, 0];
       if (!puffs.length) for (let i = 0; i < RAKE; i++) { const row = i % 3, seed = [S.left, (row - 1) * 0.62 * wide + (row === 1 ? 0.02 : 0), 0.1 + (high * (i - row + row / 3)) / RAKE]; puffs.push({ seed, points: [[...seed]], owed: 0 }); }
-      if (!still.matches && puffs[0].points.length < 2) for (const l of puffs) { const p = [...l.seed]; l.points = []; for (let n = 0; n < PUFFS; n++) { l.points.unshift([...p]); this.air(...p, v); for (let d = 0; d < 3; d++) p[d] += every * v[d]; if (p[0] > S.right) break; } }
+      if (!still.matches && puffs[0].points.length < 2) for (const l of puffs) { const p = [...l.seed]; l.points = []; for (let n = 0; n < PUFFS; n++) { l.points.unshift([...p]); this.air(...p, v); for (let d = 0; d < 3; d++) p[d] += every * v[d]; this.hull.keep(p); if (p[0] > S.right) break; } }
       /* Small steps, so that fast air neither cuts corners nor leaves gaps between puffs. */
       for (let left = flow; left > 1e-7; left -= every) { const push = Math.min(left, every); for (const l of puffs) {
-        for (const p of l.points) { this.air(...p, v); for (let d = 0; d < 3; d++) p[d] += push * v[d]; p[2] = Math.max(0.01, p[2]); } l.owed += push; if (l.owed >= every) { l.owed %= every; l.points.push([...l.seed]); } while (l.points.length > PUFFS * 1.3 || l.points[0]?.[0] > S.right) l.points.shift();
+        for (const p of l.points) { this.air(...p, v); for (let d = 0; d < 3; d++) p[d] += push * v[d]; this.hull.keep(p); p[2] = Math.max(0.01, p[2]); } l.owed += push; if (l.owed >= every) { l.owed %= every; l.points.push([...l.seed]); } while (l.points.length > PUFFS * 1.3 || l.points[0]?.[0] > S.right) l.points.shift();
       } }
       for (const l of puffs) {
         const list = [...l.points, l.seed]; for (let n = 1; n < list.length; n++) { const [a, b] = [list[n - 1], list[n]], d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (d > 6 * every) continue; const fade = Math.min(1, (S.right - a[0]) / (1.5 * S.k), (b[0] - S.left) / (0.6 * S.k) + 0.15, 2.4 * every / Math.max(d, every), 4 * (1.15 - (list.length - n) / PUFFS)); this.view.add(...b, ...a, 0.02, 0.2, 0.23, 0.7 * Math.max(0, fade)); }

@@ -11,7 +11,7 @@
   Tools.give = give;
   /* Runs right after the next picture is drawn, while its pixels can still be read. */
   const afterPicture = (act) => new Promise((done, fail) => { Tools.after = () => { Tools.after = null; try { done(act()); } catch (e) { fail(e); } }; });
-  const setting = ({ scene, controls }) => [...scene.dials.map((d) => `${d.label}: ${typeof d.says === 'function' ? d.says(controls.values[d.key]) : d.says ? d.says[controls.values[d.key]] : controls.values[d.key]}`), ...(Tunnel.sky.times.density === 1 && !Tunnel.sky.gusts ? [] : [`${Tunnel.sky.warm} \u00b0C, ${Tunnel.sky.high} m, humidity ${Tunnel.sky.damp}%`])].join('. ');
+  const setting = ({ scene, controls }) => [...scene.dials.map((d) => `${d.label}: ${typeof d.says === 'function' ? d.says(controls.values[d.key]) : d.says ? d.says[controls.values[d.key]] : controls.values[d.key]}`), ...(scene.menu ? [`${scene.menu.label}: ${controls.values.thrust} times the drag`] : []), ...(Tunnel.sky.times.density === 1 && !Tunnel.sky.gusts ? [] : [`${Tunnel.sky.warm} \u00b0C, ${Tunnel.sky.high} m, humidity ${Tunnel.sky.damp}%`])].join('. ');
   Tools.setting = () => setting(Tunnel.now()); const fileName = (kind, end) => `smoke-tunnel-${Tunnel.now().name}-${kind}.${end}`;
   function canvasOf() { const { scene, span, view } = Tunnel.now(), main = $(scene.solid || span ? 'solid' : 'air'), c = document.createElement('canvas'); c.width = main.width; c.height = main.height; const pen = c.getContext('2d'); pen.fillStyle = '#dadada'; pen.fillRect(0, 0, c.width, c.height); pen.drawImage(main, 0, 0); pen.drawImage(view.wing, 0, 0, c.width, c.height); return c; }
   Tools.picture = () => afterPicture(canvasOf);
