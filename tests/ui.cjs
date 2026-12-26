@@ -1,8 +1,11 @@
 /* Opens the real page from disk, offline, and uses it. node tests/ui.cjs <part> [screenshot folder]
-   Parts: motion, steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air, pace. Run one at a time: they share one graphics card. */
+   Parts: motion, steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air, pace, span, span-flows, span-use. Two at a time is fine, but motion, air, pace and span-use measure time: run those alone. */
 const { chromium } = require(process.env.PW), path = require('path'), assert = require('assert');
 const [, , part, shots] = process.argv, page_ = 'file://' + path.join(__dirname, '..', 'index.html');
 const peek = (p) => p.evaluate(() => Tunnel.peek()), say = (name, value) => console.log(`ok ${name}: ${value}`);
+/* The flat drawing, where every arrow is moved by ordinary code and can be followed. */
+const flat = async (p) => { await p.click('#deep-row'); assert(!(await p.isChecked('#deep'))); assert.equal((await peek(p)).span, undefined); await p.waitForFunction(() => Tunnel.peek().arrows.length > 300, null, { timeout: 15000 }); }; /* wait for the first filling */
+const holdSpan = (p) => p.evaluate(() => { const { prototype } = Tunnel.SpanApp; prototype.held = prototype.frame; prototype.frame = function (o) { window.stage = this; if (this.stopped) return; this.last = o; this.held(o); }; });
 const until = async (p, test, limit, what) => { const end = Date.now() + limit; let s; do { s = await peek(p); if (test(s)) return s; await p.waitForTimeout(60); } while (Date.now() < end); throw new Error('waited too long for ' + what + ' ' + JSON.stringify({ ...s, arrows: 0 })); };
 /* Follows every arrow for some frames and notes any that appears, vanishes or jumps inside the view. */
 const follow = (p, frames) => p.evaluate((frames) => new Promise((done) => {
@@ -17,7 +20,7 @@ const follow = (p, frames) => p.evaluate((frames) => new Promise((done) => {
 const check = ({ bad, where, counts }, name, least = 400) => { assert.deepEqual(bad, { appeared: 0, vanished: 0, jumped: 0 }, `${name}: ${JSON.stringify(bad)} ${where.join('; ')}`); const low = Math.min(...counts), high = Math.max(...counts); assert(low > least && high / low < 1.3, `${name}: uneven number of arrows, ${low} to ${high}`); say(name, `${counts.length} frames, none appeared, vanished or jumped in view, ${low} to ${high} arrows`); };
 const parts = {
   async motion(open) {
-    const p = await open(); await until(p, (s) => s.step > 60, 9000, 'first steps');
+    const p = await open(); await flat(p); await until(p, (s) => s.step > 60, 9000, 'first steps');
     const run = () => p.evaluate(() => new Promise((done) => { /* how far the same arrows move in each frame, against the time the frame took */
       const rates = [], times = []; let before = Tunnel.peek(), t0 = performance.now(), n = 0, matched = Infinity;
       requestAnimationFrame(function tick() { const now = Tunnel.peek(), t = performance.now(); let sum = 0, count = 0;
@@ -33,7 +36,7 @@ const parts = {
   },
   /* Every arrow must come in at an edge, stay, and leave at an edge: none may appear, vanish or jump in view. */
   async steady(open) {
-    const p = await open(); await until(p, (s) => s.step > 10, 9000, 'first steps');
+    const p = await open(); await flat(p); await until(p, (s) => s.step > 10, 9000, 'first steps');
     check(await follow(p, 480), 'level wing'); await p.locator('#angle').fill('25'); check(await follow(p, 300), 'turning to 25'); await p.locator('#flap').fill('40'); check(await follow(p, 300), 'lowering the flap'); check(await follow(p, 480), 'stalled wing');
     await p.locator('#angle').fill('-12'); await p.locator('#flap').fill('0'); check(await follow(p, 400), 'turning back');
     /* zooming in and out again must leave every part of the view about equally full */
@@ -45,7 +48,7 @@ const parts = {
   /* However far the person zooms out or drags, the whole screen must show air that was worked out, with arrows in every part of it. */
   async full(open) {
     for (const [name, size] of [['wing', [1440, 900]], ['wing', [2200, 900]], ['cylinder', [390, 844]], ['shear', [1440, 900]], ['stagnation', [1440, 900]], ['vortex', [1440, 900]], ['vortices', [1920, 1080]], ['flapping', [1440, 900]]]) {
-      const p = await open({ viewport: { width: size[0], height: size[1] } }, null, false, '#' + name); await until(p, (s) => s.scene === name && s.step > 5, 15000, name); const x = size[0] / 2, y = size[1] / 2; await p.mouse.move(x, y);
+      const p = await open({ viewport: { width: size[0], height: size[1] } }, null, false, '#' + name); await flat(p); await until(p, (s) => s.scene === name && s.step > 5, 15000, name); const x = size[0] / 2, y = size[1] / 2; await p.mouse.move(x, y);
       const inside = async (when) => { const { seen, room } = await peek(p), slack = 1e-6; assert(seen[0] > room.left - slack && seen[1] > room.bottom - slack && seen[2] < room.right + slack && seen[3] < room.top + slack, `${name} ${when}: ${JSON.stringify({ seen, room })}`); };
       for (let i = 0; i < 15; i++) await p.mouse.wheel(0, 240); await p.waitForTimeout(500); await inside('zoomed out'); if (shots) await p.screenshot({ path: `${shots}/${name}-${size[0]}-out.png` });
       const s = await peek(p), air = s.box, cells = new Array(24).fill(0); for (const [, X, Y] of s.arrows) { const i = Math.floor((6 * (X - air.left)) / (air.right - air.left)), j = Math.floor((4 * (Y - air.bottom)) / (air.top - air.bottom)); if (i >= 0 && i < 6 && j >= 0 && j < 4) cells[6 * j + i]++; } assert(Math.min(...cells) > 0, `${name}: a bare patch ${cells}`);
@@ -53,7 +56,7 @@ const parts = {
     }
   },
   async 'steady-flows'(open) {
-    const p = await open({}, null, false, '#cylinder'); await until(p, (s) => s.step > 200, 12000, 'cylinder'); check(await follow(p, 300), 'cylinder');
+    const p = await open({}, null, false, '#cylinder'); await flat(p); await until(p, (s) => s.step > 200, 12000, 'cylinder'); check(await follow(p, 300), 'cylinder');
     for (const flow of ['shear', 'channel', 'stagnation', 'vortex', 'vortices']) { await p.evaluate((f) => { location.hash = f; }, flow); await until(p, (s) => s.scene === flow && s.step > 10, 6000, flow); check(await follow(p, 200), flow, 300); }
     /* slow arrows stay long enough to see */
     await p.click('[data-key=wing]'); await until(p, (s) => s.scene === 'wing' && s.step > 250, 14000, 'wing wake');
@@ -83,8 +86,8 @@ const parts = {
     await p.waitForFunction(() => /rear van/.test(document.getElementById('rhythm').textContent), null, { timeout: 40000 }); const words = await p.locator('#rhythm').textContent(); assert(+words.match(/(\d+)%/)[1] < 105, words); say('words', words);
     /* thick, slow air is the hardest case for the solver: it must not blow up and start again */
     await p.click('#picker [data-key=car]'); await p.locator('#thick').fill('4'); await p.locator('#speed').fill('20'); const slow = await until(p, (s) => s.scene === 'car' && s.thick === 4 && s.speed === 20, 15000, 'thick slow air'); await until(p, (s) => s.step > slow.step + 40, 20000, 'thick slow air to go on'); say('thick slow air', 'keeps running'); await p.locator('#thick').fill('0'); await p.locator('#speed').fill('150');
-    const { boxes } = await peek(p); await p.locator('.switch').click(); const fine = await until(p, (s) => s.boxes > 1.4 * boxes && s.step > 60, 25000, 'high resolution'); say('high resolution', `${boxes} then ${fine.boxes} boxes`); await p.locator('.switch').click();
-    await p.click('#tabs [data-key=flapping]'); await until(p, (s) => s.scene === 'flapping' && s.step > 80, 12000, 'flapping'); await p.locator('#height').fill('1'); await until(p, (s) => s.height > 0.99, 9000, 'beat height'); say('flapping', await pace('flapping', 32)); check(await follow(p, 300), 'arrows round the flapping wing');
+    const { boxes } = await peek(p); await p.locator('#fine-row').click(); const fine = await until(p, (s) => s.boxes > 1.4 * boxes && s.step > 60, 25000, 'high resolution'); say('high resolution', `${boxes} then ${fine.boxes} boxes`); await p.locator('#fine-row').click();
+    await p.click('#tabs [data-key=flapping]'); await until(p, (s) => s.scene === 'flapping' && s.step > 80, 12000, 'flapping'); await p.locator('#height').fill('1'); await until(p, (s) => s.height > 0.99, 9000, 'beat height'); say('flapping', await pace('flapping', 32)); await flat(p); check(await follow(p, 300), 'arrows round the flapping wing');
     await p.click('#tabs [data-key=vehicles]'); await until(p, (s) => s.scene === 'car' && s.step > 10, 12000, 'car again'); await p.click('#learn'); await p.click('[data-lesson="3"]'); await until(p, (s) => s.scene === 'convoy' && s.step > 10, 12000, 'lesson'); await p.click('[data-lesson="0"]'); await until(p, (s) => s.scene === 'car' && s.step > 10, 12000, 'lesson'); assert.equal(await p.locator('#speed').inputValue(), '150'); say('lesson', 'opens the car, speed remembered');
   },
   /* The Navier-Stokes strip in every tab: numbers that balance, words for where they are measured, nothing left behind by a click or a drag, and the viscosity layer. */
@@ -148,6 +151,41 @@ const parts = {
     assert(blown.still === 0 && blown.alike > 0.8 && blown.alike > blown.stuck && blown.moved > 0.4 * blown.wind && blown.moved < 1.3 * blown.wind, JSON.stringify(blown)); say('clouds', `the wake's wisps moved back ${blown.moved.toFixed(2)} m while the open wind blew ${blown.wind} m; in still air they do not change`);
     await p.click('#run'); const a = await peek(p); await p.waitForTimeout(300); assert.equal((await peek(p)).travelled, a.travelled); say('pause', 'the road stops');
   },
+  /* The flat flows with their width shown: every arrow must blow as the solved slice says, whichever slice it is in, and none may drift sideways. */
+  async spanned(open, scenes) {
+    const p = await open(); await holdSpan(p);
+    for (const scene of scenes) {
+      await p.evaluate((h) => { location.hash = h; }, scene); await until(p, (s) => s.scene === scene && s.step > (scene === 'wing' ? 150 : 40), 20000, scene); await p.waitForTimeout(300);
+      const moved = await p.evaluate(() => {
+        const { stage } = window, { ribbons, last, view: { air } } = stage, { locator } = last.mesh, F = 32, [left, bottom, right, top] = air.box; stage.stopped = true; const m = { e: 0 }, wind = (x, z) => { m.x = x; m.y = z; m.e = locator.near(x, z); const u = Tunnel.Tracers.prototype.speed.call({ locator, U: last.U, V: last.V }, m); return u ? [m.u, m.v] : null; };
+        ribbons.owed = 0; const FLOW = 0.6 * ribbons.gap, { list: a } = ribbons.read(); ribbons.pass(FLOW, true); const { list: b } = ribbons.read(), off = []; let side = 0, slices = 0;
+        for (let i = 0; i < ribbons.count; i++) { const o = i * F, [x, y, z] = a.slice(o, o + 3); if (a[o + 5] !== b[o + 5]) continue; side = Math.max(side, Math.abs(b[o + 1] - y)); slices = Math.max(slices, Math.abs(y)); if (x < left + 1 || x > right - 1 || z < bottom + 0.3 || z > top - 0.3 || b[o + 2] <= ribbons.ground + 1e-4) continue; const v = wind(x, z), w = v && wind(x + 0.5 * FLOW * v[0], z + 0.5 * FLOW * v[1]); if (w) off.push(Math.hypot(x + FLOW * w[0] - b[o], z + FLOW * w[1] - b[o + 2]) / FLOW); }
+        off.sort((p, q) => p - q); const n = off.length; return { n, mean: off.reduce((s, v) => s + v, 0) / n, most: off[Math.floor(0.99 * n)], worst: off[n - 1], side, slices };
+      });
+      assert(moved.n > 500 && moved.mean < 0.01 && moved.most < 0.05 && moved.side === 0 && moved.slices > 5, `${scene} ${JSON.stringify(moved)}`);
+      const kept = await p.evaluate(() => { const { stage } = window, { ribbons } = stage, { entry } = ribbons, F = 32, STEP = 0.03 * ribbons.reach, out = { reborn: 0, worst: 0 }, r = (n, k) => (n * k) % 1, clamp = (v) => Math.max(0, Math.min(1, v));
+        const block = (i) => { const z = i % 10 < 4 ? 0 : i % 10 < 7 ? 1 : 2, l = ribbons.low.slice(3 * z, 3 * z + 3), h = ribbons.high.slice(3 * z, 3 * z + 3), n = Math.floor(i / 10), span = h[0] - l[0]; return z === 2 ? [l[0], h[0], l[2], h[2]] : [l[0] + 0.25 * r(n, 0.8191725) * span, h[0] - 0.38 * r(n, 0.6710436) * span, l[2], h[2] - 0.35 * r(n, 0.8191725) * (h[2] - l[2])]; };
+        for (let k = 0; k < 200; k++) ribbons.drift(10 * STEP); let { list: a } = ribbons.read();
+        for (let k = 0; k < 80; k++) { ribbons.drift(STEP); const { list: b } = ribbons.read(); for (let i = 0; i < ribbons.count; i++) { const o = i * F; if (a[o + 5] === b[o + 5]) continue; const [l, h, low, high] = block(i), slow = clamp((a[o + 6] - 0.02) / 0.1); let ends = entry === 2 ? 1 : Math.min(a[o] - l, h - a[o]) / (0.12 * (h - l)); if (entry === 1) ends = Math.min(ends, (high - a[o + 2]) / (0.12 * (high - low))); out.reborn++; out.worst = Math.max(out.worst, clamp(Math.min(ends, (a[o + 4] - a[o + 3]) / (1.2 * ribbons.reach))) * slow * slow * (3 - 2 * slow)); } a = b; }
+        stage.stopped = false; return out; });
+      assert((scene.startsWith('vort') ? kept.reborn === 0 : kept.reborn > 20) && kept.worst < 0.12, `${scene} pops ${JSON.stringify(kept)}`);
+      /* zoomed right out and from the other side no part of the screen may be bare */
+      const bare = async (when) => { const least = await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => { const c = document.createElement('canvas'); c.width = 720; c.height = 450; const pen = c.getContext('2d'); pen.drawImage(document.getElementById('solid'), 0, 0, 720, 450); const { data } = pen.getImageData(0, 0, 720, 450), low = new Array(24).fill(255), high = new Array(24).fill(0); for (let i = 0; i < data.length; i += 4) { const n = i / 4, x = n % 720, y = (n - x) / 720, k = 6 * Math.floor((4 * y) / 450) + Math.floor((6 * x) / 720); low[k] = Math.min(low[k], data[i]); high[k] = Math.max(high[k], data[i]); } done(Math.min(...high.map((h, k) => h - low[k]))); }))); if (shots) await p.screenshot({ path: `${shots}/span-${scene}-${when.replace(/ /g, '-')}.png` }); assert(least > 8, `${scene} ${when}: bare patch ${least}`); };
+      await bare('opening'); await p.mouse.move(700, 400); for (let i = 0; i < 15; i++) await p.mouse.wheel(0, 240); await p.waitForTimeout(300); await bare('zoomed out'); await p.mouse.down(); await p.mouse.move(1150, 420, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(300); await bare('other side'); await p.mouse.dblclick(640, 600);
+      say(scene, `${moved.n} arrows checked, off by ${(100 * moved.mean).toFixed(2)}% of the wind on average, 99 in 100 within ${(100 * moved.most).toFixed(1)}%, worst ${(100 * moved.worst).toFixed(1)}%; sideways ${moved.side}; most visible one to leave ${(100 * kept.worst).toFixed(0)}%`);
+    }
+  },
+  span: (open) => parts.spanned(open, ['wing', 'cylinder', 'flapping', 'shear']),
+  'span-flows': (open) => parts.spanned(open, ['channel', 'stagnation', 'vortex', 'vortices']),
+  async 'span-use'(open) {
+    const p = await open(); await holdSpan(p);
+    /* the colour of the spin must be the same whichever side it is seen from */
+    await p.evaluate(() => { location.hash = 'cylinder'; }); await until(p, (s) => s.scene === 'cylinder' && s.step > 150, 20000, 'cylinder'); await p.waitForTimeout(400);
+    const hues = await p.evaluate(() => { const { stage } = window, { haze, eye, view: { gl } } = stage; stage.stopped = true; stage.going = null; const count = (around) => { Object.assign(eye, { around, above: 0.9 }); stage.held({ ...stage.last, seconds: 0, flow: 0 }); const { wide, tall } = haze, out = new Uint8Array(4 * wide * tall); gl.bindFramebuffer(gl.FRAMEBUFFER, haze.cloud.frame); gl.readPixels(0, 0, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, out); gl.bindFramebuffer(gl.FRAMEBUFFER, null); let red = 0, blue = 0; for (let i = 0; i < out.length; i += 4) { if (out[i] > out[i + 2] + 20) red++; if (out[i + 2] > out[i] + 20) blue++; } return blue / (red + blue); }; const r = [count(0), count(Math.PI)]; stage.stopped = false; return r; });
+    assert(hues[0] > 0.5 && Math.abs(hues[0] - hues[1]) < 0.12, 'colour turns over: ' + hues); say('colour of the spin', `blue share ${hues.map((h) => h.toFixed(2)).join(' and ')} seen from one side and the other`);
+    for (const layer of [null, 'pressure', 'viscosity', 'smoke']) { if (layer) await p.click(`[data-layer=${layer}]`); await p.waitForTimeout(900); const t = await p.evaluate(() => new Promise((done) => { const t = []; let last = performance.now(); requestAnimationFrame(function tick() { const now = performance.now(); t.push(now - last); last = now; if (t.length < 200) requestAnimationFrame(tick); else done(t.sort((a, b) => a - b)); }); })); assert(t[100] < 20 && t[190] < 40, `${layer} slow frames ${t[100]} ${t[190]}`); say(`frame time, ${layer || 'vorticity'}`, `median ${t[100].toFixed(1)} ms, 95% under ${t[190].toFixed(1)}`); }
+    await p.click('#run'); const a = await peek(p); await p.waitForTimeout(300); assert.equal((await peek(p)).span.travelled, a.span.travelled); await p.click('#run'); await p.click('[data-layer=arrows]'); await flat(p); await p.click('#deep-row'); await p.waitForTimeout(300); assert((await peek(p)).span); await p.click('#tabs [data-key=vehicles]'); await p.waitForTimeout(500); assert(await p.isDisabled('#deep')); say('switch', 'flat and back, off for tabs that are solved in 3D');
+  },
   async tabs(open) {
     const p = await open(); await until(p, (s) => s.step > 20, 9000, 'wing'); const names = await p.$$eval('#tabs a', (a) => a.map((x) => x.textContent)); assert.deepEqual(names, ['Wing', 'Cylinder', 'Vehicles', 'Flapping', 'Basic flows', 'Aeroplane']);
     await p.locator('#tabs a').nth(1).focus(); await p.keyboard.press('Enter'); await until(p, (s) => s.scene === 'cylinder' && s.step > 5, 6000, 'cylinder by keyboard'); assert.equal(await p.locator('#tabs [aria-current]').textContent(), 'Cylinder'); say('tab by keyboard', 'cylinder');
@@ -163,8 +201,8 @@ const parts = {
     const level = await set({ angle: 3 }); assert.equal(level.said.roll, 'balanced'); const rolled = await set({ ailerons: 12 }); assert.match(rolled.said.roll, /rolls right$/); assert.match(rolled.said.yaw, /swings left$/); assert.match(await p.locator('#rhythm').textContent(), /^Holds up [\d,]+ kg, rolls right/); await set({ ailerons: 0 }); assert.match((await set({ elevator: -10 })).said.pitch, /nose rises$/); await set({ elevator: 0 }); assert.match((await set({ rudder: 15 })).said.yaw, /swings right$/); say('controls', 'roll right with nose lagging left, pitch up, yaw right');
     await p.mouse.move(700, 300); await p.mouse.down(); await p.mouse.move(850, 340, { steps: 5 }); await p.mouse.up(); const turned = (await peek(p)).plane.eye; assert(Math.abs(turned.around + 0.62) > 0.5); await p.mouse.wheel(0, -400); await p.waitForTimeout(100); assert((await peek(p)).plane.eye.far < 14); await p.click('#picker [data-key=Top]'); await p.waitForTimeout(1500); assert(Math.abs((await peek(p)).plane.eye.above - 1.5) < 0.05); assert.equal(await p.locator('#picker [aria-pressed=true]').textContent(), 'Top'); say('looking around', 'drag, wheel and view buttons');
     /* zoomed right out, arrows must reach every part of the screen */
-    for (const view of ['Angle', 'Side', 'Front', 'Top']) { await p.click(`#picker [data-key=${view}]`); await p.waitForTimeout(1300); for (let i = 0; i < 15; i++) await p.mouse.wheel(0, 240); await p.waitForTimeout(250); const cells = await p.evaluate(() => { const gl = document.getElementById('solid'), c = document.createElement('canvas'); c.width = 720; c.height = 450; const pen = c.getContext('2d'); return new Promise((done) => requestAnimationFrame(() => { pen.drawImage(gl, 0, 0, 720, 450); const { data } = pen.getImageData(0, 0, 720, 450), cells = new Array(24).fill(0); for (let i = 0; i < data.length; i += 4) if (data[i] < 170) { const n = i / 4, x = n % 720, y = (n - x) / 720; cells[6 * Math.floor((4 * y) / 450) + Math.floor((6 * x) / 720)]++; } done(cells); })); }); if (shots) await p.screenshot({ path: `${shots}/plane-${view}.png` }); assert(Math.min(...cells) > 25, `${view}: a bare patch ${cells}`); say('no empty space', `${view} view, darkest and barest parts ${Math.max(...cells)} and ${Math.min(...cells)}`); }
-    const before = (await peek(p)).plane.solves; await p.locator('.switch').click(); await p.waitForTimeout(300); const finer = (await peek(p)).plane; assert(finer.solves > before && Math.abs(finer.lift / level.lift - 1) < 0.05); say('high resolution', 'solved again with more panels'); await p.locator('.switch').click();
+    for (const view of ['Angle', 'Side', 'Front', 'Top']) { await p.click(`#picker [data-key=${view}]`); await p.waitForTimeout(1300); for (let i = 0; i < 15; i++) await p.mouse.wheel(0, 240); await p.waitForTimeout(250); const cells = await p.evaluate(() => { const gl = document.getElementById('solid'), c = document.createElement('canvas'); c.width = 720; c.height = 450; const pen = c.getContext('2d'); return new Promise((done) => requestAnimationFrame(() => { pen.drawImage(gl, 0, 0, 720, 450); const { data } = pen.getImageData(0, 0, 720, 450), cells = new Array(24).fill(0); for (let i = 0; i < data.length; i += 4) if (data[i] < 200) { /* the empty background is 218 */ const n = i / 4, x = n % 720, y = (n - x) / 720; cells[6 * Math.floor((4 * y) / 450) + Math.floor((6 * x) / 720)]++; } done(cells); })); }); if (shots) await p.screenshot({ path: `${shots}/plane-${view}.png` }); assert(Math.min(...cells) > 25, `${view}: a bare patch ${cells}`); say('no empty space', `${view} view, darkest and barest parts ${Math.max(...cells)} and ${Math.min(...cells)}`); }
+    const before = (await peek(p)).plane.solves; await p.locator('#fine-row').click(); await p.waitForTimeout(300); const finer = (await peek(p)).plane; assert(finer.solves > before && Math.abs(finer.lift / level.lift - 1) < 0.05); say('high resolution', 'solved again with more panels'); await p.locator('#fine-row').click();
     const times = await p.evaluate(() => new Promise((done) => { const t = []; let last = performance.now(), n = 0; requestAnimationFrame(function tick() { const now = performance.now(); t.push(now - last); last = now; if (n === 20) { const a = document.getElementById('angle'); a.value = -4; a.dispatchEvent(new Event('input', { bubbles: true })); } if (++n < 200) requestAnimationFrame(tick); else done(t.sort((a, b) => a - b)); }); })); assert(times[190] < 25, 'slow frames ' + times[190]); say('frame time while a control moves', `median ${times[100].toFixed(1)} ms, 95% under ${times[190].toFixed(1)} ms`);
     await p.click('#run'); const a = await peek(p); await p.waitForTimeout(300); assert.equal((await peek(p)).plane.travelled, a.plane.travelled); say('pause', 'arrows stop');
   },
@@ -179,7 +217,7 @@ const parts = {
     await p.click('#run'); const a = await peek(p); await p.waitForTimeout(400); const b = await peek(p); assert.equal(a.step + a.clock, b.step + b.clock); assert.equal(await p.getAttribute('#run', 'aria-label'), 'Start'); await p.click('#run'); await until(p, (q) => q.step > b.step + 5, 3000, 'resume'); say('pause and start', 'ok');
     await p.click('#learn'); await p.waitForTimeout(700); if (shots) await p.screenshot({ path: shots + '/learn.png' }); await p.click('[data-lesson="2"]'); await until(p, (q) => q.flap === 20 && q.angle === 0, 9000, 'lesson'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); assert(await p.locator('#lesson').isHidden()); say('lesson sets the wing', 'angle 0, flap 20');
     await p.mouse.move(700, 450); await p.mouse.wheel(0, -900); await p.waitForTimeout(300); if (shots) await p.screenshot({ path: shots + '/zoom.png' }); await p.mouse.dblclick(700, 700);
-    await p.locator('.switch').click(); const fine = await until(p, (q) => q.nodes > 8000 && q.step > 40, 9000, 'high resolution'); say('high resolution', `${fine.nodes} points`);
+    await p.locator('#fine-row').click(); const fine = await until(p, (q) => q.nodes > 8000 && q.step > 40, 9000, 'high resolution'); say('high resolution', `${fine.nodes} points`);
     await p.click('#reset'); await until(p, (q) => q.step < 25, 3000, 'reset'); say('reset', 'ok');
   },
   async small(open) {

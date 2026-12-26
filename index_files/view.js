@@ -42,7 +42,7 @@
   Tunnel.View = class {
     constructor(air, wing) {
       const gl = (this.gl = air.getContext('webgl2', { alpha: false, antialias: true })); if (!gl) throw new Error('WebGL 2 is not available');
-      this.air = air; this.wing = wing; this.pen = wing.getContext('2d'); this.home = { x: 1.745, y: 0, zoom: 1 }; this.centre = this.home; this.zoom = 1; this.room = null; this.strength = { vorticity: 1, pressure: 1 };
+      this.air = air; this.wing = wing; this.pen = wing.getContext('2d'); this.home = { x: 1.745, y: 0, zoom: 1 }; this.centre = this.held = this.home; this.width = this.height = 0; this.scale = 1; this.zoom = 1; this.room = null; this.strength = { vorticity: 1, pressure: 1 };
       this.field = this.program(FIELD_VERTEX, FIELD_FRAGMENT); this.arrow = this.program(ARROW_VERTEX, ARROW_FRAGMENT);
       this.buffers = { indices: gl.createBuffer(), lines: gl.createBuffer(), corner: gl.createBuffer(), arrows: gl.createBuffer() };
       gl.bindBuffer(gl.ARRAY_BUFFER, this.buffers.corner); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
@@ -71,7 +71,7 @@
       return t;
     }
     resize() {
-      const ratio = Math.min(2, window.devicePixelRatio || 1), w = this.air.clientWidth, h = this.air.clientHeight;
+      const ratio = Math.min(2, window.devicePixelRatio || 1), w = this.air.clientWidth, h = this.air.clientHeight; if (!w || !h) return; /* hidden: it has no size to fit */
       if (this.width !== w || this.height !== h || this.ratio !== ratio) { Object.assign(this, { width: w, height: h, ratio }); for (const c of [this.air, this.wing]) { c.width = Math.round(w * ratio); c.height = Math.round(h * ratio); } }
       const { room } = this, usual = Math.min(Math.max(w / 12.8, h / 8), w / 6.2);
       /* The view never leaves the room the air was worked out in, so there is no empty space to see. */

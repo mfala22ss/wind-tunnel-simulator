@@ -6,14 +6,15 @@
 
   Tunnel.Controls = class {
     /* tell(changes) hears about every change the person makes; go(name) asks for another scene. */
-    constructor(tell, go) {
-      this.tell = tell; this.kept = new Map(); this.now = {};
+    constructor(tell, go, deep) {
+      this.tell = tell; this.deep = deep; this.kept = new Map(); this.now = {};
       const pressed = (id, act) => $(id).addEventListener('click', (e) => { const target = e.target.closest('[data-key]'); if (target) act(target.dataset.key, e); });
       $('tabs').innerHTML = Tunnel.TABS.map(([tab, name, first]) => `<a href="#${first}" data-key="${tab}">${name}</a>`).join('');
       pressed('tabs', (tab, e) => { e.preventDefault(); go(this.last?.[tab] || Tunnel.TABS.find(([t]) => t === tab)[2]); });
       pressed('picker', (key) => (this.scene.views ? tell({ view: key }) : go(key)));
       $('dials').addEventListener('input', (e) => { const key = e.target.id; this.paint(key); this.values[key] = +e.target.value; tell({ values: { [key]: +e.target.value } }); });
       $('fine').addEventListener('change', (e) => tell({ fine: e.target.checked }));
+      $('deep').addEventListener('change', (e) => tell({ deep: e.target.checked }));
       pressed('layers', (key) => this.toggle(key));
       pressed('lessons', (key) => { const [values] = this.scene.lessons[key]; if (values.scene) go(values.scene); else this.set(values); if (innerWidth < 760) this.lesson(false); });
       $('learn').addEventListener('click', () => this.lesson($('lesson').hidden)); $('lesson-close').addEventListener('click', () => this.lesson(false));
@@ -37,7 +38,7 @@
       $('lesson-formula').hidden = !scene.formula; if (scene.formula) $('lesson-formula').innerHTML = `<h3>${scene.name}: the formula</h3><div class="maths">${scene.formula}</div><p>${scene.symbols.replace('ν', '<i>ν</i>')}</p><p>${scene.text}</p><p class="proof">Proved in Lean to solve the flow equations: <code>${scene.theorem}</code></p>`;
       $('lesson-title').textContent = scene.heading; $('lesson-intro').textContent = scene.intro; $('lesson-more').innerHTML = scene.more;
       $('lessons').innerHTML = scene.lessons.map(([, title, text], i) => `<button type="button" data-key="${i}" data-lesson="${i}"><strong>${title}</strong>${text}</button>`).join('');
-      this.scale();
+      $('deep-row').classList.toggle('unused', !!scene.solid); $('deep').disabled = !!scene.solid; this.scale();
     }
     viewing(name) { for (const b of $('picker').children) b.setAttribute('aria-pressed', b.dataset.key === name); }
     set(values) { Object.assign(this.values, values); for (const key in values) { $(key).value = values[key]; this.paint(key); } this.tell({ values }); }
@@ -53,10 +54,10 @@
       const icon = $('layers').querySelector(`[data-layer=${key}] svg`); if (!still.matches && window.Motion) Motion.animate(icon, { scale: [0.7, 1] }, { type: 'spring', stiffness: 520, damping: 14 });
       this.scale(); this.tell({ layers: this.layers });
     }
-    get colour() { const { layers, scene } = this; return layers.viscosity ? 'friction' : layers.pressure ? (scene.frictionless ? 'load' : 'pressure') : layers.vorticity && !scene.frictionless ? 'vorticity' : scene.solid && layers.arrows && !layers.vorticity ? 'speed' : null; }
+    get colour() { const { layers, scene } = this; return layers.viscosity ? 'friction' : layers.pressure ? (scene.frictionless ? 'load' : 'pressure') : layers.vorticity && !scene.frictionless ? 'vorticity' : (scene.solid || this.deep) && layers.arrows && !layers.vorticity ? 'speed' : null; }
     scale() {
       document.querySelector('main').classList.toggle('sums', !!this.layers.equation); /* on phones the equation takes the chart's place */
-      const scale = Tunnel.SCALES[this.colour], by = this.scene[this.colour] || 1; document.querySelector('main').classList.toggle('busy', !this.scene.solid && !!(this.layers.pressure || (this.scene.full && (this.layers.vorticity || this.layers.viscosity)))); $('scale').hidden = !scale; if (!scale) return;
+      const scale = Tunnel.SCALES[this.colour], by = this.scene[this.colour] || 1; document.querySelector('main').classList.toggle('busy', !this.scene.solid && !this.deep && !!(this.layers.pressure || (this.scene.full && (this.layers.vorticity || this.layers.viscosity)))); $('scale').hidden = !scale; if (!scale) return;
       $('scale-name').textContent = scale.name; $('scale-bar').style.background = Tunnel.scaleGradient(scale);
       $('scale-ticks').innerHTML = scale.ticks.map((v) => `<li style="bottom:${(100 * (v - scale.low)) / (scale.high - scale.low)}%">${Tunnel.signed(+(v * by).toPrecision(2))}</li>`).join('');
     }

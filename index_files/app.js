@@ -6,11 +6,11 @@
   const $ = (id) => document.getElementById(id), wait = [], meshes = new Map();
   let view, tracers, asked = 0, clock = 0, last = 0, running = !matchMedia('(prefers-reduced-motion: reduce)').matches, spokenAt = 0, factsAt = 0, steadyFrom = START_UP, idle = 0, blend = {}, shownMesh = null;
   const SOLID = { vehicles: 'RoadApp', aeroplane: 'PlaneApp' }, stages = {};
-  let scene, name, detail = 1, stage = null, spot = null, awaiting = false; /* awaiting: ignore steps of the scene just left */
+  let scene, name, detail = 1, stage = null, spot = null, awaiting = false, deep = true, span = null; /* deep: flows solved in two dimensions are shown with their width; awaiting: ignore steps of the scene just left */
 
   try { view = new Tunnel.View($('air'), $('wing')); } catch (error) { console.error(error); $('notice').hidden = false; $('notice').textContent = 'This page needs WebGL 2, which this browser has switched off or does not support.'; return; }
   tracers = new Tunnel.Tracers(view);
-  const chart = new Tunnel.Chart($('chart')), controls = new Tunnel.Controls(change, go), rhythm = new Tunnel.Rhythm($('rhythm')), send = Tunnel.connect(receive), equation = new Tunnel.Equation();
+  const chart = new Tunnel.Chart($('chart')), controls = new Tunnel.Controls(change, go, deep), rhythm = new Tunnel.Rhythm($('rhythm')), send = Tunnel.connect(receive), equation = new Tunnel.Equation();
 
   function receive(message) {
     if (message.grid || ['grid', 'skin', 'dressed'].includes(message.type)) { stages.vehicles?.receive(message); if (message.type === 'state') { awaiting = false; if (message.step === 0 && !$('notice').hidden) controls.notice(''); } return; }
@@ -30,8 +30,8 @@
     if (!Tunnel.SCENES[next] || next === name) return;
     name = next; scene = Tunnel.SCENES[name]; controls.use(name); try { history.replaceState(null, '', '#' + name); } catch { /* not allowed in some frames */ }
     wait.splice(0).forEach((s) => view.release(s)); clock = 0; chart.clear(); chart.draw(); rhythm.clear(); controls.notice(''); $('spoken').textContent = '';
-    $('solid').hidden = !scene.solid; $('air').hidden = !!scene.solid; $('air').setAttribute('aria-label', `${scene.title}, with air shown as moving arrows`);
-    look(); view.clear(); view.drawShapes(scene.solid ? [] : scene.shapes(controls.values));
+    $('air').setAttribute('aria-label', `${scene.title}, with air shown as moving arrows`);
+    look(); view.clear(); widen(); view.drawShapes(scene.solid || span ? [] : scene.shapes(controls.values));
     equation.begin(scene); stage = null; spot = scene.spot;
     if (scene.solid) {
       awaiting = true; try { stage = stages[scene.tab] ||= new Tunnel[SOLID[scene.tab]]($('solid'), controls, chart, equation, send); stage.refine?.(detail > 1); stage.enter(name, scene); } catch (error) { console.error(error); controls.notice('This tab could not be drawn in this browser.'); return; }
@@ -39,9 +39,15 @@
     }
     view.strength = { vorticity: scene.vorticity, pressure: scene.pressure, friction: scene.friction }; tracers.clear(); tracers.limits = scene.limits || null; Object.assign(tracers, { smokeAt: scene.smokeAt, smokeFrom: scene.smokeFrom, smokeDown: scene.smokeDown, nose: null }); awaiting = true; restart();
   }
+  /* Chooses between the flat drawing and the one with width. A graphics card that cannot do the second keeps the first. */
+  function widen() {
+    span = null; if (deep && !scene.solid) try { span = stages.span ||= new Tunnel.SpanApp($('solid'), controls); span.enter(name, scene); } catch (error) { console.error(error); span = null; deep = controls.deep = false; $('deep').checked = false; controls.scale(); controls.notice('This browser can only show these flows flat.'); setTimeout(() => controls.notice(''), 5000); }
+    const other = !!scene.solid || !!span; $('solid').hidden = !other; $('air').hidden = other; if (other) view.drawShapes([]); shownMesh = null;
+  }
   const look = () => { view.home = scene.home || { x: 1.745, y: 0, zoom: 1, phone: { x: 0.15, y: -0.3, zoom: 1 } }; view.room = scene.solid ? null : scene.room || ROOM; view.look(); };
   function change(what) {
     if (what.view) { stage?.look(what.view); return; }
+    if (what.deep !== undefined) { deep = controls.deep = what.deep; controls.scale(); tracers.clear(); widen(); look(); return; }
     if (what.fine !== undefined) { detail = what.fine ? FINE : 1; if (stage?.refine) stage.refine(what.fine); else restart(); return; }
     if (what.layers) { const { wantFriction, wantSwirl } = wants(); if (!stage) send({ type: 'set', values: wants() }); else if (stage.receive) { send({ type: 'set', values: { wantFriction, wantSwirl } }); if (what.layers.equation) stage.probe(stage.spot); else send({ type: 'set', values: { spot: null } }); } return; }
     if (what.values) { rhythm.clear(); steadyFrom = Math.max(steadyFrom, chart.lift.length + SETTLING); stage?.settle?.(); if (!stage || stage.receive) send({ type: 'set', values: what.values }); }
@@ -74,32 +80,37 @@
     }
     const { X, Y, U, V } = mixed(a, b, f), locator = meshes.get(a.mesh).locator; locator.move(X, Y); tracers.use(locator, U, V);
     const { layers } = controls, flow = passed * Tunnel.STEP;
+    const values = {}; for (const key in a.now) values[key] = a.now[key] + clock * (next.now[key] - a.now[key]);
+    if (span) { span.frame({ seconds, flow, a, b, f, mesh: meshes.get(a.mesh), U, V, values }); finish(values, a, now, seconds); return; }
     view.clear(); view.drawField(a, b, f, { colour: controls.colour, mesh: layers.mesh });
     if (layers.velocity) tracers.showVelocity(X, Y);
     if (layers.smoke) tracers.driftSmoke(flow); else tracers.smoke.length = 0;
-    const values = {}; for (const key in a.now) values[key] = a.now[key] + clock * (next.now[key] - a.now[key]);
     tracers.nose = scene.nose?.(values); if (layers.arrows) tracers.driftArrows(flow);
-    view.drawShapes(scene.shapes(values), scene.marks?.(values), scene.extras?.(values)); for (const { key } of scene.dials) controls.paint(key, values[key]);
+    view.drawShapes(scene.shapes(values), scene.marks?.(values), scene.extras?.(values)); finish(values, a, now, seconds);
+  }
+  /* What both drawings share: slider labels, the equation, the chart and the words. */
+  function finish(values, a, now, seconds) {
+    for (const { key } of scene.dials) controls.paint(key, values[key]);
     equation.frame(seconds, controls.layers.equation, now); chart.draw(); if (scene.facts && now > factsAt) { factsAt = now + 400; say(chart.lift.length > steadyFrom + LEAST ? scene.facts(values, { lift: recent(chart.lift), drag: recent(chart.drag) }) : ''); }
     if (now - spokenAt > 6000 && a.step) { spokenAt = now; $('spoken').textContent = `${scene.lines[0]} ${Tunnel.format(a.lift)}, ${scene.lines[1].toLowerCase()} ${Tunnel.format(a.drag)}`; }
   }
 
-  $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { if (stage) stage.look(); if (!stage || stage.receive) { send({ type: 'reset' }); asked = 0; rhythm.clear(); } play(true); });
+  $('run').addEventListener('click', () => play(!running)); $('reset').addEventListener('click', () => { (stage || span)?.look(); if (!stage || stage.receive) { send({ type: 'reset' }); asked = 0; rhythm.clear(); } play(true); });
   /* Drag to look around, wheel or pinch to zoom, double-click to go back. */
   const surface = $('wing'), fingers = new Map(), STILL = 6; let spread = 0, press = null; /* a press that moves less than this many pixels is not a drag */
-  const zoomAt = (px, py, factor) => { if (scene.solid) { stage?.zoom(factor); return; } const [x, y] = view.toAir(px, py); view.centre = { ...view.held }; view.moved = true; view.zoom = Math.min(12, view.zoom * factor); view.resize(); const [x2, y2] = view.toAir(px, py); view.centre = { x: view.held.x + x - x2, y: view.held.y + y - y2 }; view.resize(); };
+  const zoomAt = (px, py, factor) => { if (scene.solid || span) { (stage || span)?.zoom(factor); return; } const [x, y] = view.toAir(px, py); view.centre = { ...view.held }; view.moved = true; view.zoom = Math.min(12, view.zoom * factor); view.resize(); const [x2, y2] = view.toAir(px, py); view.centre = { x: view.held.x + x - x2, y: view.held.y + y - y2 }; view.resize(); };
   surface.addEventListener('pointerdown', (e) => { surface.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); surface.classList.add('dragging'); spread = 0; press = fingers.size === 1 ? [e.clientX, e.clientY] : null; });
   surface.addEventListener('pointermove', (e) => {
     const was = fingers.get(e.pointerId); if (!was) return; if (press) { if (Math.hypot(e.clientX - press[0], e.clientY - press[1]) < STILL) return; press = null; } fingers.set(e.pointerId, [e.clientX, e.clientY]);
-    if (fingers.size === 1 && scene.solid) { stage?.orbit(e.clientX - was[0], e.clientY - was[1]); return; }
+    if (fingers.size === 1 && (scene.solid || span)) { (stage || span)?.orbit(e.clientX - was[0], e.clientY - was[1]); return; }
     if (fingers.size === 1) { view.centre = { x: view.held.x - (e.clientX - was[0]) / view.scale, y: view.held.y + (e.clientY - was[1]) / view.scale }; view.moved = true; return; }
     const [p, q] = [...fingers.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (spread) zoomAt((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, d / spread); spread = d;
   });
   for (const type of ['pointerup', 'pointercancel']) surface.addEventListener(type, (e) => { press = null; fingers.delete(e.pointerId); spread = 0; if (!fingers.size) surface.classList.remove('dragging'); });
   surface.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
-  surface.addEventListener('dblclick', () => { if (scene.solid) stage?.look(); else look(); });
+  surface.addEventListener('dblclick', () => { if (scene.solid || span) (stage || span)?.look(); else look(); });
   addEventListener('hashchange', () => go(location.hash.slice(1)));
 
-  Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, scene: name, ...wait[0]?.now, plane: scene.tab === 'aeroplane' ? stage?.peek() : undefined, equation: equation.peek(), rhythm: rhythm.value, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => [p.id, p.x, p.y]), get lengths() { return tracers.lengths(); }, box: scene.solid ? null : tracers.bounds(), room: view.room, seen: scene.solid ? null : [...view.toAir(0, view.height), ...view.toAir(view.width, 0)], running, ...(scene.tab === 'vehicles' ? stage?.peek() : {}) });
+  Tunnel.peek = () => ({ waiting: wait.length, asked, clock, step: wait[0]?.step, lift: wait[0]?.lift, drag: wait[0]?.drag, scene: name, ...wait[0]?.now, plane: scene.tab === 'aeroplane' ? stage?.peek() : undefined, equation: equation.peek(), rhythm: rhythm.value, nodes: wait[0]?.x.length, arrows: tracers.arrows.map((p) => [p.id, p.x, p.y]), get lengths() { return tracers.lengths(); }, box: scene.solid ? null : tracers.bounds(), span: span?.peek(), room: view.room, seen: scene.solid ? null : [...view.toAir(0, view.height), ...view.toAir(view.width, 0)], running, ...(scene.tab === 'vehicles' ? stage?.peek() : {}) });
   controls.running(running); go(Tunnel.SCENES[location.hash.slice(1)] ? location.hash.slice(1) : 'wing'); requestAnimationFrame(frame);
 })();

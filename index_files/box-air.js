@@ -1,13 +1,15 @@
 /* The solved air around a vehicle, held on the graphics card so that shaders can ask for it anywhere. */
 (function () {
   const STEPS = 1024, FIRST = 4; /* entries in the table from metres to boxes; first picture slot used */
-  const TEXT = `uniform sampler3D airA, airB; uniform sampler2D airTable; uniform float airBlend; uniform vec3 airLow, airHigh;
+  const TEXT = `uniform sampler3D airA, airB, swirlA, swirlB; uniform sampler2D airTable; uniform float airBlend; uniform vec3 airLow, airHigh;
     /* Boxes differ in size, so a table turns metres into boxes. Beyond the solved air its outermost boxes count. */
     vec3 cell(vec3 p) { vec3 s = clamp((p - airLow) / (airHigh - airLow), 0.0, 1.0) * ${STEPS - 1}.0; ivec3 i = min(ivec3(s), ivec3(${STEPS - 2})); vec3 f = s - vec3(i), a = vec3(texelFetch(airTable, ivec2(i.x, 0), 0).r, texelFetch(airTable, ivec2(i.y, 1), 0).r, texelFetch(airTable, ivec2(i.z, 2), 0).r), b = vec3(texelFetch(airTable, ivec2(i.x + 1, 0), 0).r, texelFetch(airTable, ivec2(i.y + 1, 1), 0).r, texelFetch(airTable, ivec2(i.z + 1, 2), 0).r); return mix(a, b, f); }
     vec4 airAt(vec3 c) { return mix(textureLod(airA, c, 0.0), textureLod(airB, c, 0.0), airBlend); }
+    float spinOf(vec4 q, vec3 to) { return dot(q.xyz, to); } /* about the line of sight: anticlockwise as seen is positive */
+    vec4 swirlAt(vec3 c) { return mix(textureLod(swirlA, c, 0.0), textureLod(swirlB, c, 0.0), airBlend); }
     vec3 wind(vec3 p) { return airAt(cell(p)).xyz; }`;
   Tunnel.BoxAir = class {
-    constructor(gl) { this.gl = gl; this.text = TEXT; this.table = gl.createTexture(); this.spare = []; this.held = new Map(); this.blend = 0; } /* held: for each moment, a picture of its flow and, when it was worked out, of its spin and friction */
+    constructor(gl) { this.gl = gl; this.text = TEXT; this.floor = 0; this.table = gl.createTexture(); this.spare = []; this.held = new Map(); this.blend = 0; } /* held: for each moment, a picture of its flow and, when it was worked out, of its spin and friction */
     /* mids: middles of the boxes along each axis. */
     lay(mids) {
       const { gl } = this, data = new Float32Array(3 * STEPS); this.size = mids.map((m) => m.length); this.low = mids.map((m) => m[0]); this.high = mids.map((m) => m.at(-1));

@@ -30,6 +30,7 @@ Open `index.html`. It needs no install, build step or internet, only a browser w
 | `ribbons.js`, `box-air.js`, `vortex-air.js`, `haze.js` | Arrows through the whole space, where their wind comes from, and see-through colour |
 | `road-paint.js`, `road-view.js`, `road-app.js` | Paint, glass, light and road; the vehicles tab |
 | `terms.js`, `equation.js` | The terms of the Navier-Stokes equation at a point; the strip that shows them |
+| `span-air.js`, `span-view.js`, `span-app.js` | The flat flows shown with their width: the solved slice as a picture, the body cut to a length, the 3D view |
 | `scenes.js`, `scenes-moving.js` | What each tab holds: sliders, layers, shapes, lessons and words |
 | `plane.js`, `lattice.js` | The aeroplane's surfaces; the vortex lattice solver, its forces and the air around it |
 | `plane-shape.js`, `plane-view.js`, `plane-app.js` | The 3D model, its drawing, and the aeroplane tab |
@@ -120,7 +121,21 @@ Both tabs are three-dimensional, and the air is drawn through the whole space, n
 | Wisps in the car's wake when the open wind blows 0.16 m | move back 0.12 m; with no wind they do not change |
 | Spin of a flow with known slopes, on uneven boxes | off by 2e-6 |
 
-The wing, cylinder, flapping and basic-flow tabs are solved in two dimensions and drawn that way.
+## The width of the flat flows
+
+The wing, cylinder, flapping and basic-flow tabs are solved in two dimensions, for a body that goes on for ever to both sides. The 3D switch (on at first) shows a length cut out of that: every slice across the width reads the same solved picture, so no air goes round the ends and nothing changes along the width. Real wakes break up along the width too; that is not worked out. Turned off, the same solution is drawn as one flat slice.
+
+- `span-air.js` draws the solver's triangles into a 2048 by 1024 picture (half that on phones) that arrows and clouds read.
+- Spin only ever turns about the width here, so the clouds show all of it, with the same colour from every side. On the vehicles only the part about the line of sight is shown.
+
+| Check (`ui.cjs span`, `span-flows`, `span-use`) | Result |
+| --- | --- |
+| Arrows against the solver's own triangles, eight flows, about 5,300 to 6,500 arrows each | off by 0.02 to 0.09% of the wind on average, 99 in 100 within 0.3% |
+| Worst single arrow, right at the skin of the wing, where the picture is coarser than the triangles | off by up to 65% of the wind for one short step |
+| Sideways drift | none |
+| Arrows leaving or arriving | at most 10% visible when they do |
+| Blue share of the cylinder's wake from one side and the other | 0.73 and 0.73 |
+| Frame time, four layers | median 16.7 ms, 95% under 17.5 ms |
 
 ### How the colours are smoothed
 
@@ -150,7 +165,7 @@ The proofs cover the formulas. The JavaScript that types them in, the mesh solve
 
 ## Tests
 
-`PW` must point to a `playwright-core` folder, and Google Chrome must be installed. Run the `ui.cjs` parts one at a time, because they share the graphics card.
+`PW` must point to a `playwright-core` folder, and Google Chrome must be installed. Two `ui.cjs` parts can run side by side; run `motion`, `air`, `pace` and `span-use` alone, because they measure time.
 
 Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.cjs steady` fails if one appears or vanishes in view. More of them are let in on the stream that meets the wing, so arrow crowding shows nothing about the air. Zooming out thins them. Slow arrows are stretched to about 10 pixels so they can be read; they shrink away only where the air is almost still.
 
@@ -169,7 +184,7 @@ Arrows come in at the edge of the view, ride the air and leave at an edge; `ui.c
     node tests/benchmark.cjs force
     node tests/compare.cjs
     node tests/motion.cjs turn          # also: start, flap
-    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air
+    PW=... node tests/ui.cjs motion     # also: steady, steady-flows, full, layout, road, tabs, plane, use, small, blocked, equation, air, pace, span, span-flows, span-use
 
 ## Credits
 

@@ -2,12 +2,12 @@
 (function () {
   const N = 'All solved flows here follow the incompressible Navier-Stokes equations: air is neither made nor lost, and it speeds up only when pressure or friction pushes it.';
   const AIR = [
-    ['mesh', 'Mesh', 'The triangles the flow is held on.'], ['velocity', 'Velocity', 'Arrows at fixed points. Longer means faster.'],
+    ['mesh', 'Mesh', 'The triangles the flow is held on, one slice.'], ['velocity', 'Velocity', 'Arrows at fixed points. Longer means faster.'],
     ['pressure', 'Pressure', 'Red air pushes, blue air pulls.'], ['vorticity', 'Vorticity', 'How fast the air spins, and which way.'], ['viscosity', 'Viscosity', 'Friction inside the air. Green is dragged along, purple is held back.'],
     ['arrows', 'Particles', 'Small arrows carried along by the air.'], ['smoke', 'Streaklines', 'Smoke released in a row at the left.'], ['equation', 'Equation', 'The Navier-Stokes equation, worked out live at one spot.'],
   ];
   const RIVALS = { pressure: ['vorticity', 'viscosity'], vorticity: ['pressure', 'viscosity'], viscosity: ['pressure', 'vorticity'], arrows: ['smoke'], smoke: ['arrows'] }, ON = { vorticity: true, arrows: true, equation: true };
-  const COLOURS = '<h3>What the colours mean</h3><p>Vorticity is how fast the air is spinning. Red spins anticlockwise and blue clockwise. Pressure is measured against the still tunnel: red pushes, blue pulls.</p>' + Tunnel.MATHS;
+  const COLOURS = '<h3>What the colours mean</h3><p>Vorticity is how fast the air is spinning. Red spins anticlockwise and blue clockwise. Pressure is measured against the still tunnel: red pushes, blue pulls.</p>' + '<h3>What the 3D view shows</h3><p>These flows are worked out in two dimensions, as if the body went on for ever to both sides. The 3D view shows a length cut out of it, so every slice across the width is the same and no air goes round the ends. Real wakes also break up along the width; that is not worked out here. Colour hangs in the air and is the worked-out value; faint values are left clear. Red spin is anticlockwise as seen from the side you start on. The wisps are drawn, not measured: like smoke, they show which way and how fast the air blows. Turn 3D off to see one flat slice.</p>' + Tunnel.MATHS;
   const wall = (low, high) => [[-60, low], [90, low], [90, high], [-60, high]], { HALF, CENTRE, LEFT, RIGHT, LOW, HIGH } = Tunnel.EXACT;
   const round = (turned) => Array.from({ length: 120 }, (_, i) => [0.5 * Math.cos((i * Math.PI) / 60 + turned), 0.5 * Math.sin((i * Math.PI) / 60 + turned)]);
 
@@ -24,7 +24,7 @@
       [{ angle: -12, flap: 0 }, 'Upside down', 'Tilt the nose below the wind. This wing was shaped to work the other way up.'],
     ],
     more: COLOURS + `<h3>What the numbers mean</h3><p>The wing is 5 units long in wind of speed 1 and density 1, at a Reynolds number of 500,000. Lift and drag are forces per unit of span on the wing and flap together. Divide by 2.5 for the usual coefficients. Drag here counts air pressure only and leaves out the rubbing of air along the skin, which would add about 0.05 to 0.07.</p>
-      <h3>Short arrows</h3><p>Arrow length follows the speed of the air. Behind the wing the air is slow, so arrows there are short, but they are never drawn shorter than about 10 pixels unless the air is almost still.</p>
+      <h3>Short arrows</h3><p>Arrow length follows the speed of the air. Behind the wing the air is slow, so arrows there are short. In the flat view they are never drawn shorter than about 10 pixels unless the air is almost still.</p>
       <h3>How far to trust it</h3><p>${N} This tab solves them step by step on about 6,000 mesh points while you watch, so its picture is an approximation. The method was checked on a standard cylinder test, where it lands within about 3% of published results. Turbulence and wall friction are modelled, not resolved, and real stall is three-dimensional. Use it to build intuition, not to design an aircraft.</p>`,
   };
   const cylinder = {

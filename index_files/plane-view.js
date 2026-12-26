@@ -58,6 +58,7 @@
       this.camera = times(project, view); this.level = times(this.camera, new Float32Array([ct, 0, st, 0, 0, 1, 0, 0, -st, 0, ct, 0, 0, 0, 0, 1])); /* the same view for places level with the wind */ this.light = turn([-0.45 * ca + 0.35 * sa, -0.45 * sa - 0.35 * ca, 0.8]).map((v) => v / Math.hypot(0.45, 0.35, 0.8)); this.count = 0;
       gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(218 / 255, 218 / 255, 218 / 255, 1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
     }
+    look(eye) { this.begin(eye, 0); const { around, above, far, target } = eye, back = [Math.sin(around) * Math.cos(above), -Math.cos(around) * Math.cos(above), Math.sin(above)]; this.eye = target.map((v, i) => v + far * back[i]); this.back = back; this.right = [Math.cos(around), Math.sin(around), 0]; this.up = [-Math.sin(around) * Math.sin(above), Math.cos(around) * Math.sin(above), Math.cos(above)]; }
     /* First the shape, then again slightly swollen and inside out in black, which leaves an ink outline. */
     drawSolid(showLoad) {
       const { gl, solid: { p, at, set } } = this, { low, high } = Tunnel.SCALES.load; gl.useProgram(p); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.uniformMatrix4fv(set.camera, false, this.camera); gl.uniform2f(set.pixels, this.canvas.width, this.canvas.height); gl.uniform2f(set.range, low, high); gl.uniform3fv(set.light, this.light); gl.uniform1f(set.showLoad, showLoad ? 1 : 0); gl.bindTexture(gl.TEXTURE_2D, this.colours);
@@ -65,12 +66,12 @@
       for (const i of Object.values(at)) gl.disableVertexAttribArray(i); gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND);
     }
     add(ax, ay, az, bx, by, bz, r, g, b, a) { if (this.count >= MOST) return; const o = FLOATS * this.count++, l = this.list; l[o] = ax; l[o + 1] = ay; l[o + 2] = az; l[o + 3] = bx; l[o + 4] = by; l[o + 5] = bz; l[o + 6] = r; l[o + 7] = g; l[o + 8] = b; l[o + 9] = a; }
-    /* Draws everything added since the last call. */
-    drawStreaks(wide, dart) {
-      const { gl, streak: { p, at, set }, count } = this; this.count = 0; if (!count) return; gl.useProgram(p); gl.depthMask(false); gl.uniformMatrix4fv(set.camera, false, this.camera); gl.uniform2f(set.pixels, this.canvas.width, this.canvas.height); gl.uniform1f(set.wide, wide * this.ratio); gl.uniform1f(set.dart, dart ? 1 : 0);
+    /* Draws everything added since the last call, once or, given a list, moved sideways by each of these distances. */
+    drawStreaks(wide, dart, slices = [0]) {
+      const { gl, streak: { p, at, set }, count } = this; this.count = 0; if (!count) return; gl.useProgram(p); gl.depthMask(false); gl.uniform2f(set.pixels, this.canvas.width, this.canvas.height); gl.uniform1f(set.wide, wide * this.ratio); gl.uniform1f(set.dart, dart ? 1 : 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.corner); gl.enableVertexAttribArray(at.corner); gl.vertexAttribPointer(at.corner, 2, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(at.corner, 0);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.streaks); gl.bufferData(gl.ARRAY_BUFFER, this.list.subarray(0, FLOATS * count), gl.DYNAMIC_DRAW); for (const [name, size, offset] of [['tail', 3, 0], ['head', 3, 12], ['tint', 4, 24]]) { gl.enableVertexAttribArray(at[name]); gl.vertexAttribPointer(at[name], size, gl.FLOAT, false, 4 * FLOATS, offset); gl.vertexAttribDivisor(at[name], 1); }
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); for (const i of Object.values(at)) { gl.vertexAttribDivisor(i, 0); gl.disableVertexAttribArray(i); } gl.depthMask(true);
+      for (const y of slices) { gl.uniformMatrix4fv(set.camera, false, y ? times(this.camera, new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, y, 0, 1])) : this.camera); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); } for (const i of Object.values(at)) { gl.vertexAttribDivisor(i, 0); gl.disableVertexAttribArray(i); } gl.depthMask(true);
     }
   };
 })();
