@@ -55,9 +55,9 @@ Tunnel.part(function (Tunnel) {
     }
     /* How far each node follows the flap when it bends away from the angle the mesh was made for: 1 on the flap, 0 on the main wing and far away. */
     measureFlapShare() {
-      const { mesh } = this; if (mesh.flap === undefined || mesh.share) return; const mover = mesh.mover ?? 1, others = this.bodies.filter((_, k) => k !== mover).flat();
+      const { mesh } = this; if (mesh.flap === undefined || mesh.share) return; const [main, flap] = this.bodies;
       const share = (mesh.share = new Float64Array(mesh.nodeCount)), nearest = (loop, x, y) => { let best = 1e9; for (const i of loop) best = Math.min(best, (mesh.x[i] - x) ** 2 + (mesh.y[i] - y) ** 2); return Math.sqrt(best); };
-      for (let i = 0; i < share.length; i++) { const a = nearest(others, mesh.x[i], mesh.y[i]), b = nearest(this.bodies[mover], mesh.x[i], mesh.y[i]); share[i] = Math.max(0, 1 - b / 2) * (a / (a + b)); }
+      for (let i = 0; i < share.length; i++) { const a = nearest(main, mesh.x[i], mesh.y[i]), b = nearest(flap, mesh.x[i], mesh.y[i]); share[i] = Math.max(0, 1 - b / 2) * (a / (a + b)); }
     }
     /* The flap moved: carry the flow over to a new mesh by reading the old one at the new nodes. */
     changeMesh(mesh) {
@@ -74,10 +74,10 @@ Tunnel.part(function (Tunnel) {
 
     /* Turn the wing: nodes near it turn with it, nodes near the tunnel walls stay. */
     place(angle, lift = 0) {
-      const { mesh, x, y } = this, [px, py] = mesh.pivot || Tunnel.PIVOT, ahead = mesh.slide ? (this.flap - mesh.flap) / mesh.slide : 0, turn = (angle * Math.PI) / 180, scale = 1 / Math.log(SPIN_TO / SPIN_FROM), bend = mesh.share && !mesh.slide ? ((this.flap - mesh.flap) * Math.PI) / 180 : 0;
+      const { mesh, x, y } = this, [px, py] = Tunnel.PIVOT, turn = (angle * Math.PI) / 180, scale = 1 / Math.log(SPIN_TO / SPIN_FROM), bend = mesh.share ? ((this.flap - mesh.flap) * Math.PI) / 180 : 0;
       for (let i = 0; i < x.length; i++) {
         let X = mesh.x[i], Y = mesh.y[i];
-        if (bend && mesh.share[i]) { const b = bend * mesh.share[i], p = X - px, q = Y - py, c = Math.cos(b), s = Math.sin(b); X = px + c * p + s * q; Y = py - s * p + c * q; } else if (ahead) X += ahead * mesh.share[i];
+        if (bend && mesh.share[i]) { const b = bend * mesh.share[i], p = X - px, q = Y - py, c = Math.cos(b), s = Math.sin(b); X = px + c * p + s * q; Y = py - s * p + c * q; }
         const r = Math.sqrt(X * X + Y * Y), near = r <= SPIN_FROM ? 1 : r >= SPIN_TO ? 0 : 1 - Math.log(r / SPIN_FROM) * scale, a = turn * near, c = Math.cos(a), s = Math.sin(a);
         x[i] = c * X + s * Y; y[i] = -s * X + c * Y + lift * near;
       }
@@ -106,7 +106,6 @@ Tunnel.part(function (Tunnel) {
         let dx = x[b] - x[a], dy = y[b] - y[a];
         const ux = x[i] - x[a], uy = y[i] - y[a], vx = x[b] - x[i], vy = y[b] - y[i], turn = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
         if (turn > 2) { const p = Math.sqrt(ux * ux + uy * uy), q = Math.sqrt(vx * vx + vy * vy); dx = ux / p - vx / q; dy = uy / p - vy / q; } // thin tail: air leaves along the bisector
-        else if (turn > 0.9 && this.mesh.boxy) { tx[i] = ty[i] = 0; continue; } // square edge of a boxy body: the air stops there and breaks away
         else if (turn > 0.9) { const along = Math.abs(this.mesh.x[i] - this.mesh.x[a]) > Math.abs(this.mesh.x[b] - this.mesh.x[i]); dx = along ? ux : vx; dy = along ? uy : vy; } // blunt lip: air leaves along the chordwise face
         else { dx = -ny[i]; dy = nx[i]; }
         const l = Math.sqrt(dx * dx + dy * dy); tx[i] = dx / l; ty[i] = dy / l;

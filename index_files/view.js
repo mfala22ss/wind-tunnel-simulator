@@ -37,7 +37,6 @@
       float a = ink * shown * mix(head > 0.0 ? 0.4 : 0.12, 1.0, s); colour = vec4(mix(tint, tint * 0.15, s * s) * a, a);
     }`;
 
-  const LANES = [0.75, 2.6, 4.45], LANE_EVERY = 5, LANE_LONG = 2; /* metres */
   Tunnel.View = class {
     constructor(air, wing) {
       const gl = (this.gl = air.getContext('webgl2', { alpha: false, antialias: true })); if (!gl) throw new Error('WebGL 2 is not available');
@@ -121,25 +120,10 @@
       for (const name of ['tail', 'reach', 'strength', 'corner']) { gl.vertexAttribDivisor(at[name], 0); gl.disableVertexAttribArray(at[name]); }
     }
     /* Solid shapes, each a list of points; marks are dots painted on them to show turning. */
-    drawShapes(shapes, marks = [], { road, wheels = [], glass = [], walls } = {}) {
+    drawShapes(shapes, marks = [], { walls } = {}) {
       const { pen, ratio } = this, trace = (points) => { pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(q); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); }); }; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = walls ? '#c2c6c7' : '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1; pen.lineJoin = 'round';
       for (const points of shapes) { trace(points); pen.closePath(); pen.fill(); pen.stroke(); }
-      pen.fillStyle = '#4d7d89'; for (const points of glass) { trace(points); pen.closePath(); pen.fill(); }
-      if (road) this.drawRoad(road); for (const w of wheels) this.drawWheel(w);
       pen.fillStyle = '#10181b'; for (const q of marks) { pen.beginPath(); pen.arc(...this.toScreen(q), 0.035 * this.scale, 0, 7); pen.fill(); }
-    }
-    /* The road's surface, with lane lines and one tick for each metre, all moving with it. */
-    drawRoad({ level, moved }) {
-      const { pen } = this, [left] = this.toAir(0, 0), [right] = this.toAir(this.width, 0), every = this.scale < 40 ? 2 : 1, [, top] = this.toScreen([0, level]), m = this.scale;
-      pen.fillStyle = '#c2c6c7'; pen.fillRect(0, top + 0.5, this.width, this.height); pen.fillStyle = '#eceeee';
-      for (const deep of LANES) for (let k = Math.floor((left - moved) / LANE_EVERY) - 1; k <= (right - moved) / LANE_EVERY; k++) pen.fillRect(this.toScreen([k * LANE_EVERY + moved, 0])[0], top + deep * m, LANE_LONG * m, 0.13 * m);
-      pen.beginPath();
-      for (let k = Math.floor((left - moved) / every); k <= Math.ceil((right - moved) / every); k++) { const [x, y] = this.toScreen([k * every + moved, level]); pen.moveTo(x, y + 1); pen.lineTo(x - 7, y + 11); } pen.stroke();
-    }
-    /* Wheels stand beside the slice of air, so they are see-through. */
-    drawWheel({ x, y, r, turned }) {
-      const { pen } = this, [cx, cy] = this.toScreen([x, y]), R = r * this.scale; pen.fillStyle = 'rgb(16 24 27 / .3)'; pen.beginPath(); pen.arc(cx, cy, R, 0, 7); pen.fill(); pen.stroke(); pen.beginPath(); pen.arc(cx, cy, 0.62 * R, 0, 7); pen.stroke();
-      pen.beginPath(); for (let k = 0; k < 5; k++) { const a = -turned + (k * Math.PI) / 2.5; pen.moveTo(cx, cy); pen.lineTo(cx + 0.62 * R * Math.cos(a), cy + 0.62 * R * Math.sin(a)); } pen.stroke();
     }
   };
 })();
