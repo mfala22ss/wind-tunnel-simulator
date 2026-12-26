@@ -31,10 +31,7 @@
     orbit(dx, dy) { this.controls.viewing((this.facing = null)); this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(-1.5, Math.min(1.5, this.eye.above + dy * 0.006)); }
     zoom(factor) { this.zoomed = Math.min(6, this.zoomed * factor); }
     solve() { this.forces = this.lattice.solve(this.at); this.solves++; this.view.shape('wings', Plane.wingShape(this.lattice, this.at)); this.left = [...this.order]; this.show(); this.learn(); }
-    probe(point) { this.spot = point; this.learn(); }
-    boxAt(px, py) { return this.view.under(px, py); }
-    get place() { return this.view.gaze ? this.view.project(this.spot) : null; }
-    /* The terms of the equation, each worked out separately from the speeds around the ring. The flow is steady, so nothing changes at a fixed spot; pressure comes from Bernoulli's law. */
+    /* The terms of the equation, each worked out separately from the speeds around one spot behind the wing. The flow is steady, so nothing changes at a fixed spot; pressure comes from Bernoulli's law. */
     learn() {
       const { spot, lattice } = this, H = 0.02, at = (p) => pushed(lattice.air(p, 0.14), p), v = at(spot), carried = [0, 0, 0], pressure = [0, 0, 0], friction = [0, 0, 0], nu = AIR / Plane.SPEED, half = (q) => (q[0] ** 2 + q[1] ** 2 + q[2] ** 2) / 2;
       for (let d = 0; d < 3; d++) { const a = at(spot.map((q, i) => q + (i === d ? H : 0))), b = at(spot.map((q, i) => q - (i === d ? H : 0))); pressure[d] = (half(a) - half(b)) / (2 * H); for (let i = 0; i < 3; i++) { carried[i] += (v[d] * (a[i] - b[i])) / (2 * H); friction[i] += (nu * (a[i] - 2 * v[i] + b[i])) / (H * H); } }

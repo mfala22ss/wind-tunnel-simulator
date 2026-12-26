@@ -39,6 +39,16 @@ Tunnel.part(function (Tunnel) {
   };
   /* Friction along the way the air moves: positive where it drags the air forward, negative where it holds it back. */
   Tunnel.alongFlow = (fx, fy, u, v) => { const out = new Float32Array(u.length); for (let i = 0; i < out.length; i++) out[i] = (fx[i] * u[i] + fy[i] * v[i]) / Math.sqrt(u[i] * u[i] + v[i] * v[i] + 1e-4); return out; };
+  /* For the picture only: second differences are speckled on an uneven mesh, so each point takes the average of the triangles around it, twice. The equation's numbers do not pass through here. */
+  Tunnel.softened = function ({ mesh: { triangles: t }, area, kind, still }, list) {
+    const n = list.length, sum = new Float64Array(n), weight = new Float64Array(n), free = (i) => kind[i] === 0 && !still[i]; let now = list;
+    for (let pass = 0; pass < 2; pass++) {
+      sum.fill(0); weight.fill(0);
+      for (let e = 0, o = 0; e < area.length; e++, o += 3) { let total = 0, count = 0; for (let i = 0; i < 3; i++) if (pass || free(t[o + i])) { total += now[t[o + i]]; count++; } if (count) for (let i = 0; i < 3; i++) { sum[t[o + i]] += (area[e] * total) / count; weight[t[o + i]] += area[e]; } }
+      now = Float32Array.from(sum, (v, i) => (weight[i] ? v / weight[i] : 0));
+    }
+    return now;
+  };
   /* The five numbers on screen: every term measured along the direction of the wind there, and what is left over. */
   Tunnel.balance = (terms) => { const { speed } = terms, l = Math.hypot(...speed) || 1, along = (p) => p.reduce((s, q, i) => s + q * speed[i], 0) / l, out = NAMES.map((k) => along(terms[k])); return [...out, out[0] + out[1] - out[2] - out[3]]; };
 });

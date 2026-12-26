@@ -58,11 +58,11 @@ Tunnel.part(function (Tunnel) {
       const state = { type: 'state', mesh: this.meshId, step: this.count, scene: this.scene, now: this.kind === 'wing' ? { angle: flow.angle, flap: flow.flap } : this.kind === 'exact' ? { value: flow.value } : { ...this.now }, lift: force.lift, drag: force.pressureDrag ?? 0, x: copy(flow.x), y: copy(flow.y), u: copy(flow.u), v: copy(flow.v), p: copy(flow.p), swirl: copy(flow.swirl), ...this.apart() };
       this.post(state, [state.x.buffer, state.y.buffer, state.u.buffer, state.v.buffer, state.p.buffer, state.swirl.buffer, state.f.buffer]);
     }
-    /* Friction at every point, and all the terms of the equation at the place the person picked. */
+    /* Friction at every point, and all the terms of the equation at the scene's fixed spot. */
     apart() {
       const { flow, kind, spot, scene } = this, n = flow.x.length;
       if (kind === 'exact') { const nu = Tunnel.EXACT.viscosity(scene, flow.value), t = spot && Tunnel.exactTerms(scene, spot[0], spot[1], flow.value, flow.s), inside = spot && spot[1] > flow.rule.low && spot[1] < flow.rule.high; return { f: this.wantFriction ? Tunnel.exactFriction(flow, nu) : new Float32Array(n), terms: inside ? Tunnel.balance(t) : null, thicker: 1 }; }
-      const [fx, fy] = Tunnel.meshFriction(flow), t = spot && this.count ? Tunnel.meshTerms(flow, ...spot) : null; return { f: n ? Tunnel.alongFlow(fx, fy, flow.u, flow.v) : null, terms: t && Tunnel.balance(t), thicker: t?.thicker };
+      const [fx, fy] = Tunnel.meshFriction(flow), t = spot && this.count ? Tunnel.meshTerms(flow, ...spot) : null; return { f: n ? Tunnel.softened(flow, Tunnel.alongFlow(fx, fy, flow.u, flow.v)) : null, terms: t && Tunnel.balance(t), thicker: t?.thicker };
     }
   };
 

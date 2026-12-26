@@ -6,6 +6,12 @@ if (part === 'exact') for (const [name, value, s] of [['shear', 1, 0], ['channel
   check(name, worst < 1e-6 && (big > 0.01 || name === 'shear'), `largest term ${big.toFixed(4)}, largest imbalance ${worst.toExponential(1)}`);
 }
 if (part === 'exact') { const t = Tunnel.exactTerms('channel', 2, 0.5, 0.2, 0); check('a wrong viscosity is caught', Math.abs(t.change[0] + t.carried[0] - t.pressure[0] - 1.1 * t.friction[0]) > 0.01, 'ten per cent too much friction no longer balances'); }
+/* The light averaging of the viscosity picture: it keeps an even field, calms speckle and leaves a broad shape as it was. */
+if (part === 'exact') {
+  const flow = new Tunnel.Flow(Tunnel.roundMesh(1), Tunnel.roundOptions(100)), n = flow.x.length, free = [...Array(n).keys()].filter((i) => flow.kind[i] === 0 && !flow.still[i] && Math.hypot(flow.x[i], flow.y[i]) < 3), gap = (a, b) => Math.sqrt(free.reduce((t, i) => t + (a[i] - b[i]) ** 2, 0) / free.length);
+  const even = new Float32Array(n).fill(1), speckle = Float32Array.from(even, (_, i) => ((i * 0.618034) % 1) - 0.5), broad = Float32Array.from(even, (_, i) => Math.sin(flow.x[i]) * Math.cos(flow.y[i])), none = new Float32Array(n), left = gap(Tunnel.softened(flow, speckle), none) / gap(speckle, none), bent = gap(Tunnel.softened(flow, broad), broad) / gap(broad, none);
+  check('averaging the viscosity picture', gap(Tunnel.softened(flow, even), even) < 1e-6 && left < 0.4 && bent < 0.04, `speckle falls to ${(100 * left).toFixed(0)}%, a broad shape changes by ${(100 * bent).toFixed(1)}%`);
+}
 if (part === 'cylinder' || part === 'wing') {
   const round = part === 'cylinder', flow = round ? new Tunnel.Flow(Tunnel.roundMesh(1), Tunnel.roundOptions(100)) : new Tunnel.Flow(Tunnel.wingMesh(20, 1), { angle: 8 }), places = round ? [[-1.5, 0.3], [1.2, 0.5], [2, -0.4], [3, 0.6], [4, 0.2], [0.2, 0.75]] : [[-4, 0.5], [0, 1.4], [4, 0.2], [5, -0.5], [6, 0]]; let rest = 0, size = 0;
   for (let i = 0; i < (round ? 500 : 250); i++) { if (round) flow.roll = 2 * Tunnel.nudge(flow.time); flow.step(); if (i > 150 && i % 10 === 0) for (const [x, y] of places) { const t = Tunnel.meshTerms(flow, x, y); for (const d of [0, 1]) { rest += (t.change[d] + t.carried[d] - t.pressure[d] - t.friction[d]) ** 2; size += Tunnel.TERMS.reduce((s, k) => s + t[k][d] ** 2, 0); } } }

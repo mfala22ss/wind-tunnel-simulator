@@ -1,13 +1,13 @@
 /* Draws the air (colour, mesh, arrows) with WebGL and the wing on a second canvas above it. */
 (function () {
-  const VORTICITY = [[-15, 0, 0, 255], [-10, 0, 136, 255], [-6, 0, 240, 255], [-2.6, 74, 74, 255], [-0.9, 0, 240, 255], [-0.3, 218, 218, 218, 0], [0.3, 218, 218, 218, 0], [0.9, 255, 246, 0], [2.4, 255, 84, 66], [5, 255, 250, 0], [10, 255, 136, 0], [15, 255, 0, 0]];
+  const VORTICITY = [[-15, 0, 0, 255], [-10, 0, 136, 255], [-6, 0, 240, 255], [-2.6, 74, 74, 255], [-1, 0, 240, 255], [-0.22, 218, 218, 218, 0], [0.22, 218, 218, 218, 0], [1, 255, 246, 0], [2.4, 255, 84, 66], [5, 255, 250, 0], [10, 255, 136, 0], [15, 255, 0, 0]];
   const TURBO = [[48, 18, 59], [70, 105, 224], [41, 187, 236], [49, 241, 153], [163, 253, 60], [237, 208, 58], [251, 128, 34], [210, 49, 5], [122, 4, 3]];
   const SCALES = {
     vorticity: { name: 'Vorticity', low: -15, high: 15, ticks: [15, 10, 5, 0, -5, -10, -15], stops: VORTICITY },
     pressure: { name: 'Pressure', low: -0.8, high: 0.5, ticks: [0.5, 0.25, 0, -0.25, -0.5, -0.8], stops: TURBO.map((c, i) => [-0.8 + (1.3 * i) / 8, ...c]) },
   };
   /* Friction inside the air, measured along the way it moves. */
-  SCALES.friction = { name: 'Viscosity', low: -1, high: 1, ticks: [1, 0.5, 0, -0.5, -1], stops: [[-1, 74, 16, 122], [-0.35, 140, 72, 204], [-0.09, 170, 120, 220], [-0.02, 218, 218, 218, 0], [0.02, 218, 218, 218, 0], [0.09, 96, 190, 120], [0.35, 26, 150, 78], [1, 0, 84, 44]] };
+  SCALES.friction = { name: 'Viscosity', low: -1, high: 1, ticks: [1, 0.5, 0, -0.5, -1], stops: [[-1, 74, 16, 122], [-0.45, 134, 66, 198], [-0.18, 164, 112, 216], [-0.01, 218, 218, 218, 0], [0.01, 218, 218, 218, 0], [0.18, 88, 184, 114], [0.45, 24, 144, 74], [1, 0, 84, 44]] };
   /* On the aeroplane: pressure difference between the two sides, over the pressure of the wind. */
   SCALES.load = { name: 'Pressure', low: -1, high: 2, ticks: [2, 1.5, 1, 0.5, 0, -0.5, -1], stops: [[-1, 0, 70, 204], [-0.45, 96, 158, 236], [0, 246, 246, 244], [0.6, 255, 196, 92], [1.2, 240, 96, 40], [2, 176, 0, 24]] };
   Tunnel.SCALES = SCALES;
@@ -119,11 +119,11 @@
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
       for (const name of ['tail', 'reach', 'strength', 'corner']) { gl.vertexAttribDivisor(at[name], 0); gl.disableVertexAttribArray(at[name]); }
     }
-    /* Solid shapes, each a list of points; marks are dots painted on them to show turning. */
+    /* Solid shapes, each a list of points; marks are thin lines painted on them to show turning. */
     drawShapes(shapes, marks = [], { walls } = {}) {
       const { pen, ratio } = this, trace = (points) => { pen.beginPath(); points.forEach((q, k) => { const [x, y] = this.toScreen(q); if (k) pen.lineTo(x, y); else pen.moveTo(x, y); }); }; pen.setTransform(ratio, 0, 0, ratio, 0, 0); pen.clearRect(0, 0, this.width, this.height); pen.fillStyle = walls ? '#c2c6c7' : '#fff'; pen.strokeStyle = '#10181b'; pen.lineWidth = 1; pen.lineJoin = 'round';
       for (const points of shapes) { trace(points); pen.closePath(); pen.fill(); pen.stroke(); }
-      pen.fillStyle = '#10181b'; for (const q of marks) { pen.beginPath(); pen.arc(...this.toScreen(q), 0.035 * this.scale, 0, 7); pen.fill(); }
+      for (const line of marks) { trace(line); pen.stroke(); }
     }
   };
 })();

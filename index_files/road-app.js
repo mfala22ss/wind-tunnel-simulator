@@ -1,13 +1,13 @@
 /* The vehicles tab: plays back the 3D air, carries arrows and smoke along in it, and turns the sheet of colour towards the person. */
 (function () {
   const still = matchMedia('(prefers-reduced-motion: reduce)'), TEAL = [0, 0.36, 0.38], AHEAD = 5, LEAST_RATE = 3, MOST_RATE = 24;
-  const ARROWS = 620, LIFE = 7, RAKE = 34, PUFFS = 150, JOLT = 12, CLEAR = 0.1, START_UP = 60, RECENT = 400, SETTLING = 0.45;
+  const ARROWS = 620, LIFE = 7, RAKE = 34, PUFFS = 150, JOLT = 12, START_UP = 60, RECENT = 400, SETTLING = 0.45;
   /* Where the eye starts: angles in radians, then how far off and what it looks at, in metres. */
   const HOME = { car: { off: 13.2, target: [0.75, 0, 0.62] }, racer: { off: 12.8, target: [0.65, 0, 0.45] }, lorry: { off: 30, target: [1.6, 0, 1.7] }, convoy: { off: 30, target: [1.2, 0, 1.1] } }, AROUND = -0.6, ABOVE = 0.2;
   const seen = (i, k) => (i * [0.8191725, 0.6710436, 0.5497005][k]) % 1;
 
   Tunnel.RoadApp = class {
-    constructor(canvas, controls, chart, equation, send) { Object.assign(this, { controls, chart, send, equation, spots: {}, wait: [], asked: 0, clock: 0, rate: 12, view: new Tunnel.RoadView(canvas), arrows: [], puffs: [], travelled: 0, eye: { around: AROUND, above: ABOVE, off: 13, far: 1, target: [0, 0, 0.6] }, kept: new Map(), told: '' }); }
+    constructor(canvas, controls, chart, equation, send) { Object.assign(this, { controls, chart, send, equation, wait: [], asked: 0, clock: 0, rate: 12, view: new Tunnel.RoadView(canvas), arrows: [], puffs: [], travelled: 0, eye: { around: AROUND, above: ABOVE, off: 13, far: 1, target: [0, 0, 0.6] }, kept: new Map(), told: '' }); }
     enter(name, scene) { Object.assign(this, { name, scene, wait: [], asked: 0, clock: 0, grid: null, steadyFrom: START_UP, told: '', made: [], arrows: [], puffs: [], pressed: null }); this.view.wearing = null; this.home(true); }
     home(now) { const { off, target } = HOME[this.name], phone = innerWidth < 760 ? 0.86 : 1; this.zoomed = 1; this.going = { around: AROUND, above: ABOVE, off: off * phone, target: [...target] }; if (now || still.matches) { Object.assign(this.eye, this.going, { target: [...target] }); this.going = null; } }
     orbit(dx, dy) { this.going = null; this.eye.around -= dx * 0.006; this.eye.above = Math.max(0.03, Math.min(1.52, this.eye.above + dy * 0.006)); }
@@ -20,25 +20,27 @@
 
     receive(m) {
       if (m.type === 'skin') { this.view.skin(m.key, m.data, m.triangles); return; } if (m.scene !== this.name) return;
-      if (m.type === 'grid') { this.grid = { ...m, size: m.mids.map((a) => a.length), finders: m.mids.map((a) => finder(a)) }; this.wait = []; this.asked = 0; this.clock = 0; this.chart.clear(); this.steadyFrom = START_UP; this.arrows = []; this.puffs = []; this.made = []; this.choose(); this.probe(this.spots[this.name] || this.scene.spot); return; }
+      if (m.type === 'grid') { this.grid = { ...m, size: m.mids.map((a) => a.length), finders: m.mids.map((a) => finder(a)) }; this.wait = []; this.asked = 0; this.clock = 0; this.chart.clear(); this.steadyFrom = START_UP; this.arrows = []; this.puffs = []; this.made = []; this.choose(); this.probe(this.scene.spot); return; }
       if (m.type === 'dressed') { if (this.view.wearing?.scene === m.scene && this.wait.length) this.pending = m; else this.wear(m); return; }
       if (m.type !== 'state' || m.grid !== this.grid?.id) return; if (this.pending) { m.dress = this.pending; this.pending = null; } if (m.step) { this.asked--; this.made.push(performance.now()); if (this.made.length > 12) this.made.shift(); } this.wait.push(m);
     }
     /* Which way the sheet faces: up when seen from above, along the road when seen from in front or behind, otherwise sideways. It holds on a little so it does not flicker between two. */
     choose() {
       const { eye, kept, sheet: was } = this, flat = Math.abs(Math.sin(eye.around)), pull = (n) => (was?.axis === n ? 0.06 : 0), axis = eye.above > 0.95 - pull(2) ? 2 : flat > 0.93 - pull(0) ? 0 : 1; if (was?.axis === axis && was.grid === this.grid.id && was.worn === this.view.wearing) return was;
-      const { mids, size } = this.grid, high = { car: 0.65, racer: 0.5, lorry: 1.9, convoy: 1.3 }[this.name], place = axis === 1 ? 0 : axis === 2 ? high : { car: 2.75, racer: 2.95, lorry: 5.6, convoy: -0.3 }[this.name], n = axis === 1 ? size[1] / 2 : mids[axis].findIndex((v) => v > place), [a, b] = [0, 1, 2].filter((d) => d !== axis), A = size[a], B = size[b], points = new Float32Array(3 * A * B), index = [], lines = [];
+      const { mids, size } = this.grid, level = { car: 0.65, racer: 0.5, lorry: 1.9, convoy: 1.3 }[this.name], place = axis === 1 ? 0 : axis === 2 ? level : { car: 2.75, racer: 2.95, lorry: 5.6, convoy: -0.3 }[this.name], n = axis === 1 ? size[1] / 2 : mids[axis].findIndex((v) => v > place), [a, b] = [0, 1, 2].filter((d) => d !== axis), A = size[a], B = size[b], points = new Float32Array(3 * A * B), index = [], lines = [];
       for (let q = 0, o = 0; q < B; q++) for (let p = 0; p < A; p++, o += 3) { points[o + a] = mids[a][p]; points[o + b] = mids[b][q]; points[o + axis] = axis === 1 ? 0 : mids[axis][n]; const c = q * A + p; if (p < A - 1 && q < B - 1) index.push(c, c + 1, c + A, c + 1, c + A + 1, c + A); if (p < A - 1) lines.push(c, c + 1); if (q < B - 1) lines.push(c, c + A); }
       const { solid } = this.view.wearing || {}, away = new Float32Array(A * B); for (let i = 0; i < away.length; i++) away[i] = solid ? solid(points[3 * i], points[3 * i + 1], points[3 * i + 2]) : 1;
-      kept.clear(); return (this.sheet = { id: `${this.grid.id}/${axis}/${this.view.wearing?.setting}`, worn: this.view.wearing, away, grid: this.grid.id, axis, n, a, b, A, B, place: points, index: Uint32Array.from(index), lines: Uint32Array.from(lines) });
+      /* The colour fades out towards the borders of the sheet, except at the road. */
+      const low = [0, 1, 2].map((d) => (d === axis ? -1e6 : d === 2 ? mids[2][0] - 1e6 : mids[d][0])), high = [0, 1, 2].map((d) => (d === axis ? 1e6 : mids[d].at(-1))), soft = [0, 1, 2].map((d) => 0.22 * (mids[d].at(-1) - mids[d][0]));
+      kept.clear(); return (this.sheet = { low, high, soft, id: `${this.grid.id}/${axis}/${this.view.wearing?.setting}`, worn: this.view.wearing, away, grid: this.grid.id, axis, n, a, b, A, B, place: points, index: Uint32Array.from(index), lines: Uint32Array.from(lines) });
     }
     /* Colour of every point of the sheet. Swirl is the turning seen by someone looking at the sheet: anticlockwise is positive. */
     values(state, colour) {
       const { sheet: { axis, n, a, b, A, B, id }, grid: { size: [X, Y], mids } } = this, key = `${colour}/${id}`; state.drawn ||= {}; if (state.drawn[key]) return state.drawn[key]; const step = [1, X, X * Y], out = (state.drawn[key] = new Float32Array(A * B)), one = step[axis], fields = [state.u, state.v, state.w], half = axis === 1; /* the middle of the vehicle lies between two layers of boxes */
       const read = (f, c) => (half ? 0.5 * (f[c] + f[c - one]) : f[c]), from = colour === 'pressure' ? state.p : colour === 'friction' ? state.f : null, side = axis === 1 ? 1 : axis === 2 ? 1 : Math.sin(this.eye.around) > 0 ? 1 : -1;
       for (let q = 0; q < B; q++) for (let p = 0; p < A; p++) { const c = p * step[a] + q * step[b] + n * one; if (from) { out[q * A + p] = read(from, c); continue; } if (!colour) continue; const l = p ? 1 : 0, r = p < A - 1 ? 1 : 0, d = q ? 1 : 0, t = q < B - 1 ? 1 : 0; out[q * A + p] = side * ((read(fields[b], c + r * step[a]) - read(fields[b], c - l * step[a])) / (mids[a][p + r] - mids[a][p - l]) - (read(fields[a], c + t * step[b]) - read(fields[a], c - d * step[b])) / (mids[b][q + t] - mids[b][q - d])); }
-      /* Points inside the body take the value of the air beside them, so colours do not smear at the skin. */
-      const { away } = this.sheet; for (let i = 0; i < out.length; i++) if (away[i] < 0) { let sum = 0, n = 0; for (const j of [i - 1, i + 1, i - A, i + A]) if (away[j] >= 0) { sum += out[j]; n++; } if (n) out[i] = sum / n; }
+      /* Points inside the body take the value of the air beside them, a few boxes deep, so colours do not smear at the skin. */
+      const known = Float32Array.from(this.sheet.away, (v) => (v < 0 ? 0 : 1)); for (let ring = 0; ring < 3; ring++) { const found = []; for (let i = 0; i < out.length; i++) if (!known[i]) { let sum = 0, count = 0; for (const j of [i - 1, i + 1, i - A, i + A]) if (known[j]) { sum += out[j]; count++; } if (count) found.push([i, sum / count]); } for (const [i, v] of found) { out[i] = v; known[i] = 1; } }
       return out;
     }
     /* Speed of the air at a point, blended in space and between two moments. */
@@ -55,8 +57,10 @@
       if (running || wait.length < 2) while (wait.length + this.asked < AHEAD) { this.asked++; this.send({ type: 'steps', count: 1 }); }
       const [s, t = s] = wait, f = this.clock, moved = s.now.road + f * (t.now.road - s.now.road), flow = passed * (t.now.road - s.now.road || grid.pace); this.shownNow = Object.fromEntries(Object.keys(s.now).map((k) => [k, s.now[k] + f * (t.now[k] - s.now[k])])); for (const { key } of this.scene.dials) controls.paint(key, this.shownNow[key]);
       const colour = controls.colour === 'friction' && !(s.f && t.f) ? null : controls.colour, sheet = this.choose(), scale = HOME[this.name].off / 2.6;
+      /* When a drag turns the sheet to face another way, its colour comes in gently. */
+      if (this.axis !== sheet.axis) { this.fresh = this.axis === undefined || still.matches ? 1 : 0; this.axis = sheet.axis; } this.fresh = Math.min(1, this.fresh + 3 * seconds);
       view.look(eye); view.drawRoad(moved, scale); view.drawVehicle(moved, layers.pressure ? this.loads(s) : null, [-0.8 * this.scene.pressure, 0.5 * this.scene.pressure]);
-      if (colour || layers.mesh) view.drawSheet(sheet, this.values(s, colour), this.values(t, colour), f, { colour, strength: this.scene[colour] || 1, mesh: layers.mesh, clear: 0.88 });
+      if (colour || layers.mesh) view.drawSheet(sheet, this.values(s, colour), this.values(t, colour), f, { colour, strength: this.scene[colour] || 1, mesh: layers.mesh, clear: 0.88 * this.fresh });
       if (layers.smoke) this.smoke(flow); else this.puffs = []; if (layers.velocity) this.pins(); if (layers.arrows) this.drift(flow);
       this.average();
     }
@@ -69,7 +73,6 @@
       const { view: { wearing, skins }, grid } = this; if (this.pressed && !this.freshLoads && this.pressed.of === wearing) { this.pressed.fresh = false; return this.pressed; } this.freshLoads = false; const out = { fresh: true, of: wearing }, reach = 0.9 * grid.faces[0].reduce((m, v, i, l) => (i ? Math.min(m, v - l[i - 1]) : m), 9), [fx, fy, fz] = grid.finders, [X, Y] = grid.size, { p } = s;
       wearing.at.forEach((shift, c) => wearing.keys.forEach((key, k) => { const skin = skins.get(key); if (!skin) return; const { data } = skin, n = data.length / 6, list = new Float32Array(n); for (let v = 0, o = 0; v < n; v++, o += 6) { const [i, a] = fx(data[o] + shift + reach * data[o + 3]), [j, b] = fy(data[o + 1] + reach * data[o + 4]), [m, g] = fz(data[o + 2] + reach * data[o + 5]), q = i + X * (j + Y * m), z = X * Y; list[v] = (1 - g) * ((1 - b) * ((1 - a) * p[q] + a * p[q + 1]) + b * ((1 - a) * p[q + X] + a * p[q + X + 1])) + g * ((1 - b) * ((1 - a) * p[q + z] + a * p[q + z + 1]) + b * ((1 - a) * p[q + z + X] + a * p[q + z + X + 1])); } out[`${c}/${k}`] = list; })); return (this.pressed = out);
     }
-    get place() { return this.spot && this.grid ? this.view.project(this.spot) : null; }
     get space() { const { off, target } = HOME[this.name], k = off / 13; return { left: target[0] - 6.4 * k, right: target[0] + 7.4 * k, side: 3.4 * k, high: 3.1 * k, k }; }
     /* Arrows carried by the air: most close to the vehicle, some further out, and a third in the open wind all around, so that every part of the view has some. Beyond the worked-out air the wind is undisturbed. Each keeps its place in an even spread, lives a few seconds and fades in and out, so none pops up or vanishes. */
     drift(flow) {
@@ -99,10 +102,8 @@
     }
     average() { const now = performance.now(); if (now < (this.toldAt || 0)) return; this.toldAt = now + 400; const { chart, steadyFrom, scene } = this, mean = (l) => { const r = l.slice(Math.max(steadyFrom, l.length - RECENT)); return r.reduce((a, b) => a + b, 0) / r.length; }; this.told = chart.lift.length > steadyFrom + this.crossing ? scene.facts({ ...this.shownNow, area: this.wait[0].area }, { lift: mean(chart.lift), drag: mean(chart.drag) }) : 'Averaging, once the new air has gone past'; }
     words() { return this.told ? `${this.told}.` : ''; }
-    /* The box nearest to a place on the sheet the person pointed at, for the equation. */
-    boxAt(px, py) { const { sheet: { place, away, A, B }, view } = this; let best = 1e9, hit = null; for (let i = 0; i < A * B; i += 1) { const p = [place[3 * i], place[3 * i + 1], place[3 * i + 2]], s = view.project(p); if (!s || away[i] < CLEAR) continue; const d = (s[0] - px) ** 2 + (s[1] - py) ** 2; if (d < best) { best = d; hit = p; } } return hit && best < 900 ? hit : null; }
     /* Works out the equation at the box nearest to this place from now on. */
-    probe(point) { if (!point || !this.grid) return; const { box, point: at } = this.pick(point); this.spot = at; this.spots[this.name] = at; this.send({ type: 'set', values: { spot: box } }); }
+    probe(point) { if (!point || !this.grid) return; const { box, point: at } = this.pick(point); this.spot = at; this.send({ type: 'set', values: { spot: box } }); }
     learn(s) { if (s.terms && this.view.wearing.solid(...this.spot) < 0) this.equation.take(null); else if (s.terms) this.equation.take(s.terms, s.thicker, (s.now.speed / 3.6) ** 2); }
     pick(point) { const box = point.map((v, d) => { const [i, f] = this.grid.finders[d](v); return Math.max(1, Math.min(this.grid.size[d] - 2, i + (f > 0.5 ? 1 : 0))); }); return { box, point: box.map((i, d) => this.grid.mids[d][i]) }; }
     peek() { const s = this.wait[0]; return { waiting: this.wait.length, step: s?.step, lift: s?.lift, drag: s?.drag, ...s?.now, rate: this.rate, eye: { ...this.eye }, sheet: this.sheet?.axis, darts: this.arrows.length, boxes: this.grid?.size.reduce((a, b) => a * b, 1), told: this.told }; }

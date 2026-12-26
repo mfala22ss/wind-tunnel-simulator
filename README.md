@@ -100,9 +100,13 @@ Two rules for the skin. Air sticks to the square bodies (cube, lorry, vans). It 
 
 Limits: the egg shows that smooth shapes still depend on the grid. The car's drag is too high and still falling with smaller boxes. The roof fairing saves 3 to 6% here against 12 to 30% reported for real lorries. The race car's wings push far less than real ones. The bump at 4 m between the vans may be the coarse grid; it was not checked on a finer one. The vehicle shapes themselves are not compared with experiment. In very thick, slow air the time step shortens to stay sound, so the motion slows.
 
+### How the colours are smoothed
+
+This touches the picture only, never the solver, the forces or the equation's numbers. On the vehicles a cubic spline runs through the boxes and the sheet fades out at its borders. In the flat scenes colour is blended across each triangle, and the viscosity layer is first averaged twice with its neighbours: `terms.cjs exact` shows speckle falling to 22% while a broad shape changes by 2.6%.
+
 ### The equation strip
 
-`terms.js` works out change, carried, pressure and friction separately at the ring. On the basic flows they balance to 7e-9. In the solved flows the two sides differ by under 2% at a typical point; `terms.cjs points` lists the worst tenth. Near a wing, where every term is tiny, the solver's own smoothing can show; the strip then says so.
+`terms.js` works out change, carried, pressure and friction separately at one fixed spot in each scene, named under the numbers. On the basic flows they balance to 7e-9. In the solved flows the two sides differ by under 2% at a typical point; `terms.cjs points` lists the worst tenth. Near a wing, where every term is tiny, the solver's own smoothing can show; the strip then says so.
 
 ### Aeroplane tab
 

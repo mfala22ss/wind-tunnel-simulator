@@ -97,7 +97,6 @@ input[type=range]:focus-visible::-moz-range-thumb { outline: 3px solid var(--ink
 [data-term=pressure] :is(math, output) { color: #a33206; } [data-term=pressure] i { background: #c2410c; } [data-term=friction] :is(math, output) { color: #5f2a9c; } [data-term=friction] i { background: #7a35c4; }
 .equation figcaption { margin-top: 5px; font-size: 13px; line-height: 1.35; min-height: 36px; text-wrap: balance; } .equation.lost ol { opacity: .35; }
 @container (max-width: 470px) { .equation math { font-size: 18px; } .equation .sign { font-size: 18px; } .equation output { font-size: 16px; } .equation li { font-size: 12px; } .equation ol { column-gap: 4px; } }
-#ring { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; padding: 0; border: 0; background: none; pointer-events: none; } #ring::before { content: ""; position: absolute; inset: 13px; border: 3px solid var(--ink); border-radius: 50%; box-shadow: 0 0 0 2px #fff, inset 0 0 0 1.5px #fff; }
 
 .card { right: 60px; bottom: 60px; width: 420px; margin: 0; border: 1px solid #5d6a6f; border-radius: 10px; background: rgb(222 222 222 / .84); overflow: hidden; }
 .chart { height: 262px; }
