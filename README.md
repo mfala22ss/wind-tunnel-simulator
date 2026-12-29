@@ -387,7 +387,7 @@ The idea came from the Explore mode of [Digital Dynamics Studio](https://www.dig
 
 - **Code: [MIT](LICENSE).** Every copy or substantial part must keep the copyright notice with my name.
 - **Words and pictures: [CC BY 4.0](LICENSE-CC-BY-4.0.txt).** You must credit me, link to the licence and say what you changed.
-- **In a paper, thesis, talk or product, please cite it as:** Meshaal Alenezi (2026). https://github.com/mfala22ss/wind-tunnel-simulator. GitHub's "Cite this repository" button gives other formats, from [CITATION.cff](CITATION.cff).
+- **In a paper, thesis, talk or product, please cite it as:** Meshaal Alenezi (2026). https://github.com/mfala22ss/wind-tunnel-simulator. More forms, including LaTeX, are at the end of [LICENSE](LICENSE), from [CITATION.cff](CITATION.cff).
 
 A few parts belong to others and keep their own terms:
 

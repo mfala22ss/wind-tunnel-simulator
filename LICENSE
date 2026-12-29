@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Meshaal Alenezi
+Copyright (c) 2026 Meshaal Alenezi (please cite this work: see "How to cite" below)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +19,86 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+END OF TERMS AND CONDITIONS
+
+------------------------------------------------------------------------
+HOW TO CITE THIS WORK
+------------------------------------------------------------------------
+
+Please cite Meshaal Alenezi if you use this work, or if its ideas, methods or
+findings inspired yours: in a paper, thesis, talk, post, website or
+software. Copy the form you need.
+
+This section is a request to credit the author. It is not part of the MIT
+License above and does not change its terms. The copyright notice at the
+top must be kept in every copy, as the license says.
+
+LaTeX (BibTeX): put this in your .bib file, then write \cite{alenezi2026windtunnel}
+(needs \usepackage{url} or \usepackage{hyperref})
+
+  @misc{alenezi2026windtunnel,
+    author       = {Alenezi, Meshaal},
+    title        = {{Wind tunnel simulator}},
+    year         = {2026},
+    month        = dec,
+    howpublished = {\url{https://github.com/mfala22ss/wind-tunnel-simulator}},
+    note         = {GitHub repository}
+  }
+
+LaTeX (biblatex)
+
+  @online{alenezi2026windtunnel,
+    author       = {Alenezi, Meshaal},
+    title        = {{Wind tunnel simulator}},
+    date         = {2026-12-29},
+    organization = {GitHub},
+    url          = {https://github.com/mfala22ss/wind-tunnel-simulator}
+  }
+
+LaTeX without a .bib file
+
+  \bibitem{alenezi2026windtunnel}
+  M. Alenezi, \emph{Wind tunnel simulator}. GitHub, 2026.
+  \url{https://github.com/mfala22ss/wind-tunnel-simulator}
+
+Plain text
+
+  Meshaal Alenezi (2026). Wind tunnel simulator. https://github.com/mfala22ss/wind-tunnel-simulator
+
+APA (7th edition)
+
+  Alenezi, M. (2026). Wind tunnel simulator. GitHub. https://github.com/mfala22ss/wind-tunnel-simulator
+
+MLA (9th edition)
+
+  Alenezi, Meshaal. Wind tunnel simulator. GitHub, 29 Dec. 2026, github.com/mfala22ss/wind-tunnel-simulator.
+
+Chicago (author-date)
+
+  Alenezi, Meshaal. 2026. "Wind tunnel simulator." GitHub. December 29, 2026. https://github.com/mfala22ss/wind-tunnel-simulator.
+
+Harvard
+
+  Alenezi, M. (2026) Wind tunnel simulator. GitHub. Available at: https://github.com/mfala22ss/wind-tunnel-simulator (Accessed: DAY MONTH YEAR).
+
+IEEE
+
+  M. Alenezi, "Wind tunnel simulator," GitHub, 2026. [Online]. Available: https://github.com/mfala22ss/wind-tunnel-simulator
+
+Vancouver
+
+  Alenezi M. Wind tunnel simulator [Internet]. GitHub; 2026 [cited YEAR MONTH DAY]. Available from: https://github.com/mfala22ss/wind-tunnel-simulator
+
+RIS (EndNote, Zotero, Mendeley): save as a .ris file and import it
+
+  TY  - COMP
+  AU  - Alenezi, Meshaal
+  TI  - Wind tunnel simulator
+  PY  - 2026
+  DA  - 2026/12/29
+  PB  - GitHub
+  UR  - https://github.com/mfala22ss/wind-tunnel-simulator
+  ER  - 
+
+GitHub's "Cite this repository" button also gives APA and BibTeX.
