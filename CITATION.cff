@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this work, credit Meshaal Alenezi and cite it as below."
+title: "Wind tunnel simulator"
+type: software
+authors:
+  - family-names: Alenezi
+    given-names: Meshaal
+    alias: mfala22ss
+repository-code: "https://github.com/mfala22ss/wind-tunnel-simulator"
+license:
+  - MIT
+  - CC-BY-4.0
+date-released: "2026-12-29"

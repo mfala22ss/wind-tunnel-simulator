@@ -383,7 +383,13 @@ The idea came from the Explore mode of [Digital Dynamics Studio](https://www.dig
 
 ## Licence
 
-The code, words and pictures made for this project are free to use, change and share under the [MIT licence](LICENSE). A few parts belong to others and keep their own terms:
+**Free to use, but credit Meshaal Alenezi.**
+
+- **Code: [MIT](LICENSE).** Every copy or substantial part must keep the copyright notice with my name.
+- **Words and pictures: [CC BY 4.0](LICENSE-CC-BY-4.0.txt).** You must credit me, link to the licence and say what you changed.
+- **In a paper, thesis, talk or product, please cite it as:** Meshaal Alenezi (2026). https://github.com/mfala22ss/wind-tunnel-simulator. GitHub's "Cite this repository" button gives other formats, from [CITATION.cff](CITATION.cff).
+
+A few parts belong to others and keep their own terms:
 
 | Part | Licence |
 | --- | --- |
